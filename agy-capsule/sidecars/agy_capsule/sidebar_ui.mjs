@@ -857,7 +857,13 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     #sidebar-stats[data-stale="true"] .stats-layout { opacity: .75; }
     #sidebar-stats[data-context-pending] .stats-layout { visibility: hidden; }
     .cdp-notice[hidden] { display: none; }
-    .cdp-notice-title { font-weight: 600; color: var(--foreground, #ebebeb); margin-bottom: 3px; }
+    .cdp-notice-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+    .cdp-notice-title { font-weight: 600; color: var(--foreground, #ebebeb); min-width: 0; }
+    #cdp-notice-dismiss { display: grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px; margin: -2px -2px 0 0; border: 0; border-radius: 5px; padding: 0; color: var(--muted-foreground, #8e8e93); background: transparent; cursor: pointer; }
+    #cdp-notice-dismiss[hidden] { display: none; }
+    #cdp-notice-dismiss:hover { color: var(--foreground, #ebebeb); background: color-mix(in srgb, var(--foreground, #ebebeb) 10%, transparent); }
+    #cdp-notice-dismiss svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    @media(pointer:coarse) { #cdp-notice-dismiss { width: 44px; height: 44px; margin: -8px -8px 0 0; } }
     .cdp-notice p { margin: 0 0 4px; }
     .cdp-notice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 5px 0; }
     .cdp-notice-actions[hidden] { display: none; }
@@ -1070,7 +1076,10 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     </div>
   </div>
   <aside class="cdp-notice" id="cdp-notice" role="status" aria-atomic="true" hidden>
-    <div class="cdp-notice-title" id="cdp-notice-title" data-cdp-i18n="cdpTitle">底栏胶囊未启用</div>
+    <div class="cdp-notice-head">
+      <div class="cdp-notice-title" id="cdp-notice-title" data-cdp-i18n="cdpTitle">底栏胶囊未启用</div>
+      <button type="button" id="cdp-notice-dismiss" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
     <p id="cdp-notice-body" data-cdp-i18n="cdpBody"></p>
     <div class="cdp-notice-actions" id="cdp-notice-actions" hidden>
       <button type="button" class="cdp-fix-btn" id="cdp-fix-btn" data-cdp-i18n="cdpFixShortcutBtn"></button>
@@ -3083,10 +3092,18 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       const stats = document.getElementById('sidebar-stats');
       if (stats.dataset.stale !== String(stale)) stats.dataset.stale = String(stale);
       const code = stale ? 'S2' : healthCode;
-      notice.hidden = !code || panelLocked;
+      const suppressed = code === 'F1' && prefs.dismissCdpNotice === true;
+      notice.hidden = !code || suppressed || panelLocked;
       if (notice.hidden) return;
       const dict = sidebarView === 'stats' ? labels : settingsLabels;
       notice.lang = sidebarView === 'stats' ? document.body.dataset.language : prefs.settingsLanguage;
+      const dismissBtn = document.getElementById('cdp-notice-dismiss');
+      if (dismissBtn) {
+        dismissBtn.hidden = code !== 'F1';
+        const dismissLabel = dict.versionClose || 'Dismiss notice';
+        dismissBtn.setAttribute('aria-label', dismissLabel);
+        dismissBtn.title = dismissLabel;
+      }
       const badge = document.getElementById('health-code');
       const badgeText = dict.healthCode + ' ' + code;
       if (badge.textContent !== badgeText) badge.textContent = badgeText;
@@ -3145,6 +3162,13 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         const value = dict?.[node.dataset.cdpI18n];
         if (value && node.textContent !== value) node.textContent = value;
       }
+    }
+    const cdpNoticeDismiss = document.getElementById('cdp-notice-dismiss');
+    if (cdpNoticeDismiss) {
+      cdpNoticeDismiss.addEventListener('click', () => {
+        void saveSettings({ dismissCdpNotice: true });
+        document.querySelector('.sidebar-tabs [aria-selected="true"]')?.focus();
+      });
     }
 
     function updateControlState() {
