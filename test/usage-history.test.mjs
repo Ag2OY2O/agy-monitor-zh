@@ -455,6 +455,9 @@ function createSidebarStub(width, height, withFx) {
   const documentListeners = new Map();
   const frameCallbacks = new Map();
   let nextFrameId = 1;
+  const timeoutCallbacks = new Map();
+  let nextTimeoutId = 1;
+  dom.timers = timeoutCallbacks;
   const events = listeners => ({
     addEventListener(type, cb) {
       if (!listeners.has(type)) listeners.set(type, new Set());
@@ -524,6 +527,8 @@ function createSidebarStub(width, height, withFx) {
     cancelAnimationFrame(id) { frameCallbacks.delete(id); },
     Date: class extends Date { static now() { return dom.now; } },
     setInterval(cb) { dom.tick = cb; return 1; }, clearInterval() { dom.tick = null; },
+    setTimeout(cb, ms = 0) { const id = nextTimeoutId++; timeoutCallbacks.set(id, { cb, ms }); return id; },
+    clearTimeout(id) { timeoutCallbacks.delete(id); },
     console, URLSearchParams, AbortSignal,
   };
   return dom;
@@ -553,8 +558,14 @@ const openSidebar = async (data, usage, { onFetch, width = 320, height = 500, wi
   const context = vm.createContext({ ...dom.globals, fetch });
   vm.runInContext('globalThis.window = globalThis;', context);
   let listener = null;
+  const rootListeners = new Map();
   const root = dom.document.getElementById('usage-root');
-  root.addEventListener = (type, handler) => { if (type === 'click') listener = handler; };
+  root.addEventListener = (type, handler) => {
+    if (type === 'click') listener = handler;
+    if (!rootListeners.has(type)) rootListeners.set(type, new Set());
+    rootListeners.get(type).add(handler);
+  };
+  const emitRoot = (type, event = {}) => { for (const cb of rootListeners.get(type) ?? []) cb(event); };
   const focused = [];
   const query = dom.document.querySelector;
   dom.document.querySelector = selector => {
@@ -585,7 +596,13 @@ const openSidebar = async (data, usage, { onFetch, width = 320, height = 500, wi
     dom.emitDocument('visibilitychange');
   };
   const click = dataset => listener({ target: { closest: () => ({ dataset, disabled: false }) } });
-  return { context, poll, settle, usageCalls, contextCalls, resize, setHidden, pendingFrames: dom.pendingFrames, focused, root, click, activity, models };
+  const tooltip = dom.document.getElementById('usage-tooltip');
+  const flushTimeouts = () => {
+    const entries = [...dom.timers.entries()];
+    dom.timers.clear();
+    for (const [, { cb }] of entries) cb();
+  };
+  return { context, poll, settle, usageCalls, contextCalls, resize, setHidden, pendingFrames: dom.pendingFrames, focused, root, click, emitRoot, emitWindow: dom.emitWindow, activity, models, tooltip, timers: dom.timers, flushTimeouts };
 };
 
 test('the sidebar leaves the history alone while it is off and reads it about once a minute while it is shown', async () => {
@@ -808,4 +825,119 @@ test('both history blocks sit in the dedicated bottom Settings section with one 
   assert.match(UI_HTML, /\.usage-total > b \{ overflow: hidden; text-overflow: ellipsis;/);
   assert.match(UI_HTML, /<section class="stats-usage" id="usage-root" hidden>\s*<div class="usage-block" id="usage-activity" hidden><\/div>\s*<div class="usage-block" id="usage-models" hidden><\/div>/);
   assert.match(UI_HTML, /\.stats-usage\[hidden\], \.usage-block\[hidden\] \{ display: none; \}/);
+});
+
+test('usage charts emit custom data-usage-tip attributes and format structured tooltip HTML safely', () => {
+  const actHtml = usageUi.activityHtml(history, { today: '2026-11-19', language: 'en' });
+  assert.match(actHtml, /class="usage-cell" data-level="2" data-usage-tip="2026-11-19 · 1,500 tokens · 2 request\(s\)\nUncached 500 · Cache read 600 · Cache write 200 · Output 200"/);
+  assert.doesNotMatch(actHtml, /class="usage-cell"[^>]*\btitle=/, 'heatmap cells must not use native title tooltips');
+  assert.doesNotMatch(actHtml, /class="usage-total"[^>]*\btitle=/, 'total cards must not use native title tooltips');
+
+  const modHtml = usageUi.modelsHtml(history, { today: '2026-11-19', period: 'day', language: 'en' });
+  assert.match(modHtml, /class="usage-bar" data-usage-tip="2026-11-19 · 1,500 tokens · 2 request\(s\)\nClaude Opus 5\.5: 500\nGemini 4 Argon: 1,000" data-usage-tip-colors="#388bfd\|#e86a24"/);
+  assert.doesNotMatch(modHtml, /class="usage-bar"[^>]*\btitle=/, 'model bars must not use native title tooltips');
+  assert.doesNotMatch(modHtml, /class="usage-model"[^>]*\btitle=/, 'model rows must not use native title tooltips');
+
+  const cellTipHtml = usageUi.tooltipHtml('2026-11-19 · 1,500 tokens · 2 request(s)\nUncached 500 · Cache read 600 · Cache write 200 · Output 200');
+  assert.match(cellTipHtml, /class="usage-tip-title">2026-11-19<\/span>/);
+  assert.match(cellTipHtml, /class="usage-tip-meta">2 request\(s\)<\/span>/);
+  assert.match(cellTipHtml, /class="usage-tip-total">1,500 tokens<\/div>/);
+  assert.match(cellTipHtml, /class="usage-tip-k">Uncached<\/span><span class="usage-tip-v">500<\/span>/);
+  assert.match(cellTipHtml, /class="usage-tip-k">Cache read<\/span><span class="usage-tip-v">600<\/span>/);
+
+  const barTipHtml = usageUi.tooltipHtml(
+    '2026-11-19 · 1,500 tokens · 2 request(s)\nGemini <4>: 1,000\nOther models: 500',
+    '#388bfd|rgba(142, 142, 147, 0.55)',
+  );
+  assert.match(barTipHtml, /style="background:#388bfd"><\/i>Gemini &lt;4&gt;<\/span><span class="usage-tip-v">1,000<\/span>/);
+  assert.match(barTipHtml, /style="background:rgba\(142, 142, 147, 0\.55\)"><\/i>Other models<\/span><span class="usage-tip-v">500<\/span>/);
+
+  const unsafeColorHtml = usageUi.tooltipHtml('2026-11-19 · 100 tokens · 1 request(s)\nModel: 100', 'red;background:url(x)');
+  assert.doesNotMatch(unsafeColorHtml, /usage-tip-dot/, 'invalid CSS colors are stripped');
+
+  const rowTipHtml = usageUi.tooltipHtml('非缓存输入 500 · 缓存读取 800 · 缓存写入 300 · 输出 400 · 2 次请求\nHigh: 1,000 (50%) · 1 次请求');
+  assert.match(rowTipHtml, /class="usage-tip-meta">2 次请求<\/span>/);
+  assert.match(rowTipHtml, /class="usage-tip-k">非缓存输入<\/span><span class="usage-tip-v">500<\/span>/);
+  assert.match(rowTipHtml, /class="usage-tip-k">High<\/span><span class="usage-tip-v">1,000 \(50%\) · 1 次请求<\/span>/);
+
+  assert.match(usageUi.tooltipHtml('2026-11-18'), /class="usage-tip-prose">2026-11-18<\/div>/);
+});
+
+test('the sidebar floating usage tooltip positions within viewport bounds and hides on leave, scroll, redraw, and tab switch', async () => {
+  const data = snapshot({ showUsageActivity: true, showModelUsage: true });
+  const { context, poll, emitRoot, emitWindow, tooltip, click } = await openSidebar(data, { enabled: true, ...history }, { width: 320, height: 500 });
+  await poll();
+  await poll();
+  assert.equal(tooltip.hidden, true);
+
+  const attrs = new Map([
+    ['data-usage-tip', '2026-11-19 · 1,500 tokens · 2 request(s)\nGemini 4 Argon: 1,000'],
+    ['data-usage-tip-colors', '#388bfd'],
+  ]);
+  const hovered = {
+    getAttribute: k => attrs.get(k) ?? null,
+    setAttribute: (k, v) => attrs.set(k, String(v)),
+    removeAttribute: k => attrs.delete(k),
+    getBoundingClientRect: () => ({ left: 300, top: 20, right: 312, bottom: 32, width: 12, height: 12 }),
+  };
+  tooltip.getBoundingClientRect = () => ({ left: 0, top: 0, right: 200, bottom: 80, width: 200, height: 80 });
+
+  emitRoot('pointerover', { target: { closest: sel => (sel === '[data-usage-tip]' ? hovered : null) } });
+  assert.equal(tooltip.hidden, false);
+  assert.equal(attrs.has('data-tip-active'), true);
+  assert.match(tooltip.innerHTML, /Gemini 4 Argon/);
+  assert.equal(tooltip.style.left, '112px', 'clamps horizontally inside 320px viewport (320 - 200 - 8)');
+  assert.equal(tooltip.style.top, '40px', 'flips below anchor when top would overflow above viewport');
+
+  emitWindow('scroll');
+  assert.equal(tooltip.hidden, true);
+  assert.equal(attrs.has('data-tip-active'), false);
+
+  emitRoot('pointerover', { target: { closest: sel => (sel === '[data-usage-tip]' ? hovered : null) } });
+  assert.equal(tooltip.hidden, false);
+  vm.runInContext("selectSidebarView('settings')", context);
+  assert.equal(tooltip.hidden, true, 'hides when switching away from stats tab');
+
+  vm.runInContext("selectSidebarView('stats')", context);
+  emitRoot('pointerover', { target: { closest: sel => (sel === '[data-usage-tip]' ? hovered : null) } });
+  assert.equal(tooltip.hidden, false);
+  click({ usageScale: 'week' });
+  assert.equal(tooltip.hidden, true, 'hides when usage block redraws');
+
+  emitRoot('pointerover', { target: { closest: sel => (sel === '[data-usage-tip]' ? hovered : null) } });
+  assert.equal(tooltip.hidden, false);
+  emitRoot('pointerleave');
+  assert.equal(tooltip.hidden, true, 'hides when pointer leaves usage area');
+});
+
+test('usageTooltipDelay defaults to false and delays pointer hover by 1s when enabled', async () => {
+  assert.equal(DEFAULT_SETTINGS.usageTooltipDelay, false);
+  assert.match(UI_HTML, /data-setting-card="usageTooltipDelay" data-checked="false"/);
+  const data = snapshot({ showUsageActivity: true, usageTooltipDelay: true });
+  const { poll, emitRoot, tooltip, timers, flushTimeouts } = await openSidebar(data, { enabled: true, ...history }, { width: 320, height: 500 });
+  await poll();
+  await poll();
+
+  const attrs = new Map([['data-usage-tip', '2026-11-19 · 1,500 tokens · 2 request(s)']]);
+  const hovered = {
+    getAttribute: k => attrs.get(k) ?? null,
+    setAttribute: (k, v) => attrs.set(k, String(v)),
+    removeAttribute: k => attrs.delete(k),
+    getBoundingClientRect: () => ({ left: 100, top: 100, right: 112, bottom: 112, width: 12, height: 12 }),
+  };
+  tooltip.getBoundingClientRect = () => ({ left: 0, top: 0, right: 180, bottom: 60, width: 180, height: 60 });
+
+  emitRoot('pointerover', { target: { closest: sel => (sel === '[data-usage-tip]' ? hovered : null) } });
+  assert.equal(tooltip.hidden, true, 'stays hidden until 1s timer fires');
+  assert.equal(timers.size, 1);
+  assert.equal([...timers.values()][0].ms, 1000);
+
+  emitRoot('pointerleave');
+  assert.equal(timers.size, 0, 'leaving before 1s cancels pending tooltip');
+  assert.equal(tooltip.hidden, true);
+
+  emitRoot('pointerover', { target: { closest: sel => (sel === '[data-usage-tip]' ? hovered : null) } });
+  flushTimeouts();
+  assert.equal(tooltip.hidden, false, 'appears once 1s timer completes');
+  assert.match(tooltip.innerHTML, /2026-11-19/);
 });
