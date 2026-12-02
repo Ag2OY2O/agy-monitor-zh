@@ -131,7 +131,7 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
   }
   function activityHtml(data, { today = localDay(), scale = 'day', language = 'en' } = {}) {
     const t = dictionaries[language] || dictionaries.en;
-    const head = `<div class="usage-head"><span class="usage-title" title="${escapeHtml(t.usageScopeTip)}">${escapeHtml(t.usageActivity)}</span><span class="usage-seg" role="group">`
+    const head = `<div class="usage-head"><span class="usage-title" data-usage-tip="${escapeHtml(t.usageScopeTip)}">${escapeHtml(t.usageActivity)}</span><span class="usage-seg" role="group">`
       + [['day', t.usageDaily], ['week', t.usageWeekly]].map(([value, label]) => `<button type="button" data-usage-scale="${value}" aria-pressed="${value === scale}">${escapeHtml(label)}</button>`).join('')
       + '</span></div>';
     if (!data) return head + `<div class="usage-note">${escapeHtml(t.usageLoading)}</div>`;
@@ -148,13 +148,13 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
       if (extra) lines.push(extra);
       return lines.join('\n');
     };
-    const total = (key, value, part, extra = '') => `<div class="usage-total" title="${escapeHtml(totalTip(value, part, extra))}"><span>${escapeHtml(t[key])}</span><b>${formatTokens(value)}</b></div>`;
+    const total = (key, value, part, extra = '') => `<div class="usage-total" data-usage-tip="${escapeHtml(totalTip(value, part, extra))}"><span>${escapeHtml(t[key])}</span><b>${formatTokens(value)}</b></div>`;
     const span = item => (item.from === item.to ? item.from : `${item.from} – ${item.to}`);
     const cellTip = item => (item.tokens
       ? `${span(item)} · ${exact(item.tokens)} tokens · ${requestsText(item.requests, t)}\n${breakdownLine(item, t)}`
       : span(item));
     const cell = item => (item.future ? '<i class="usage-cell" data-future></i>'
-      : `<i class="usage-cell" data-level="${item.level}" title="${escapeHtml(cellTip(item))}"></i>`);
+      : `<i class="usage-cell" data-level="${item.level}" data-usage-tip="${escapeHtml(cellTip(item))}"></i>`);
     const since = [totals.since && t.usageSince.replace('{date}', totals.since), requestsText(totals.requests, t)].filter(Boolean).join(' · ');
     return head
       + `<div class="usage-totals">${total('usageToday', totals.today, totals.parts.today)}${total('usageThisWeek', totals.week, totals.parts.week)}${total('usageThisMonth', totals.month, totals.parts.month)}${total('usageAllTime', totals.all, totals.parts.all, t.usageAllTimeNote)}</div>`
@@ -315,7 +315,7 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
   function modelsHtml(data, { today = localDay(), period = 'day', shift = 0, language = 'en', showUnread = true } = {}) {
     const unit = SPANS[period] ? period : 'day';
     const t = dictionaries[language] || dictionaries.en;
-    const head = `<div class="usage-head"><span class="usage-title" title="${escapeHtml(t.usageScopeTip)}">${escapeHtml(t.usageByModel)}</span><span class="usage-seg" role="group">`
+    const head = `<div class="usage-head"><span class="usage-title" data-usage-tip="${escapeHtml(t.usageScopeTip)}">${escapeHtml(t.usageByModel)}</span><span class="usage-seg" role="group">`
       + [['day', t.usageDay], ['week', t.usageWeek], ['month', t.usageMonth]].map(([value, label]) => `<button type="button" data-usage-period="${value}" aria-pressed="${value === unit}">${escapeHtml(label)}</button>`).join('')
       + '</span></div>';
     const note = text => `<div class="usage-note">${escapeHtml(text)}</div>`;
@@ -329,8 +329,16 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
     const stride = unit === 'week' ? 2 : 1;
     const bar = (item, index) => {
       const weight = view.max > 0 ? Math.round(item.tokens / view.max * 1000) : 0;
-      const lines = item.tokens ? [`${item.name} · ${exact(item.tokens)} tokens · ${requestsText(item.requests, t)}`, ...item.parts.map((tokens, slot) => (tokens ? `${nameOf(view.series[slot])}: ${exact(tokens)}` : '')).filter(Boolean)] : [item.name];
-      return `<div class="usage-bar" title="${escapeHtml(lines.join('\n'))}"><span style="flex:${1000 - weight} 0 0"></span>`
+      const barColors = [];
+      const lines = item.tokens
+        ? [`${item.name} · ${exact(item.tokens)} tokens · ${requestsText(item.requests, t)}`, ...item.parts.map((tokens, slot) => {
+          if (!tokens) return '';
+          barColors.push(view.series[slot].color);
+          return `${nameOf(view.series[slot])}: ${exact(tokens)}`;
+        }).filter(Boolean)]
+        : [item.name];
+      const colorsAttr = barColors.length ? ` data-usage-tip-colors="${escapeHtml(barColors.join('|'))}"` : '';
+      return `<div class="usage-bar" data-usage-tip="${escapeHtml(lines.join('\n'))}"${colorsAttr}><span style="flex:${1000 - weight} 0 0"></span>`
         + (item.tokens ? `<span class="usage-bar-stack" style="flex:${weight} 0 0">${item.parts.map((tokens, slot) => (tokens ? `<i style="flex:${Math.max(1, Math.round(tokens / item.tokens * 1000))} 0 0;background:${view.series[slot].color}"></i>` : '')).join('')}</span>` : '')
         + ((view.bars.length - 1 - index) % stride === 0 ? `<span class="usage-bar-x">${escapeHtml(item.label)}</span>` : '')
         + '</div>';
@@ -350,7 +358,7 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
       }
       return lines.join('\n');
     };
-    const row = entry => `<div class="usage-model" title="${escapeHtml(rowTip(entry))}">`
+    const row = entry => `<div class="usage-model" data-usage-tip="${escapeHtml(rowTip(entry))}">`
       + `<span class="usage-dot" style="background:${entry.color}"></span><span class="usage-model-name">${escapeHtml(nameOf(entry))}</span>`
       + `<span class="usage-model-share">${Math.round(entry.tokens / view.tokens * 100)}%</span><span class="usage-model-tokens">${formatTokens(entry.tokens)}</span></div>`;
     const totalTip = view.tokens > 0
@@ -358,10 +366,70 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
       : '0 tokens';
     return head
       + `<div class="usage-nav">${step(-1, t.usageOlder, view.older)}<span class="usage-range" title="${escapeHtml(view.range)}">${escapeHtml(view.range)}</span>${step(1, t.usageNewer, view.newer)}`
-      + `<span class="usage-nav-total" title="${escapeHtml(totalTip)}">${formatTokens(view.tokens)} · ${escapeHtml(requestsText(view.requests, t))}</span></div>`
+      + `<span class="usage-nav-total" data-usage-tip="${escapeHtml(totalTip)}">${formatTokens(view.tokens)} · ${escapeHtml(requestsText(view.requests, t))}</span></div>`
       + `<div class="usage-bars" role="img" aria-label="${escapeHtml(t.usageByModel)}">${view.bars.map(bar).join('')}</div>`
       + (view.models.length ? `<div class="usage-models">${view.models.map(row).join('')}</div>` : note(t.usageNoneInRange))
       + unread;
   }
-  return { dictionaries, localDay, usageTotals, activityView, activityHtml, splitModelName, modelView, modelsHtml };
+  const SAFE_COLOR_RE = /^(?:#[0-9a-f]{3,8}|rgba?\([\d.,\s%]+\))$/i;
+  const BREAKDOWN_PART_RE = /^(.+?)\s+([\d,]+)$/;
+  function parseBreakdown(line) {
+    const parts = line.split(' · ');
+    if (parts.length < 4) return null;
+    const rows = [];
+    for (let index = 0; index < 4; index++) {
+      const match = BREAKDOWN_PART_RE.exec(parts[index]);
+      if (!match) return null;
+      rows.push([match[1], match[2]]);
+    }
+    return { rows, trailing: parts.slice(4).join(' · ') };
+  }
+  function tooltipHtml(text, colorsAttr = '') {
+    const lines = String(text || '').split('\n').map(line => line.trim()).filter(Boolean);
+    if (!lines.length) return '';
+    const colors = colorsAttr ? String(colorsAttr).split('|').map(c => (SAFE_COLOR_RE.test(c.trim()) ? c.trim() : '')) : [];
+    const chunks = [];
+    const renderRows = rows => `<div class="usage-tip-rows">${rows.map(({ label, value, color }) => `<div class="usage-tip-row"><span class="usage-tip-k">${color ? `<i class="usage-tip-dot" style="background:${color}"></i>` : ''}${escapeHtml(label)}</span><span class="usage-tip-v">${escapeHtml(value)}</span></div>`).join('')}</div>`;
+    const first = lines[0];
+    const firstBreakdown = parseBreakdown(first);
+    let bodyStart = 1;
+    if (firstBreakdown) {
+      if (firstBreakdown.trailing) chunks.push(`<div class="usage-tip-head"><span class="usage-tip-meta">${escapeHtml(firstBreakdown.trailing)}</span></div>`);
+      chunks.push(renderRows(firstBreakdown.rows.map(([label, value]) => ({ label, value, color: '' }))));
+    } else if (lines.length === 1 && !first.includes(' · ')) {
+      chunks.push(`<div class="usage-tip-prose">${escapeHtml(first)}</div>`);
+      bodyStart = lines.length;
+    } else {
+      const headParts = first.split(' · ');
+      if (headParts.length >= 3) {
+        chunks.push(`<div class="usage-tip-head"><span class="usage-tip-title">${escapeHtml(headParts[0])}</span><span class="usage-tip-meta">${escapeHtml(headParts.slice(2).join(' · '))}</span></div>`);
+        chunks.push(`<div class="usage-tip-total">${escapeHtml(headParts[1])}</div>`);
+      } else if (headParts.length === 2) {
+        chunks.push(`<div class="usage-tip-head"><span class="usage-tip-title">${escapeHtml(headParts[0])}</span><span class="usage-tip-meta">${escapeHtml(headParts[1])}</span></div>`);
+      } else {
+        chunks.push(`<div class="usage-tip-head"><span class="usage-tip-title">${escapeHtml(first)}</span></div>`);
+      }
+    }
+    const kvRows = [];
+    const notes = [];
+    let colorIndex = 0;
+    for (let index = bodyStart; index < lines.length; index++) {
+      const line = lines[index];
+      const breakdown = parseBreakdown(line);
+      if (breakdown) {
+        chunks.push(renderRows(breakdown.rows.map(([label, value]) => ({ label, value, color: '' }))));
+        continue;
+      }
+      const sep = line.indexOf(': ');
+      if (sep > 0) {
+        kvRows.push({ label: line.slice(0, sep), value: line.slice(sep + 2), color: colors[colorIndex++] || '' });
+      } else {
+        notes.push(line);
+      }
+    }
+    if (kvRows.length) chunks.push(renderRows(kvRows));
+    for (const note of notes) chunks.push(`<div class="usage-tip-foot">${escapeHtml(note)}</div>`);
+    return chunks.join('');
+  }
+  return { dictionaries, localDay, usageTotals, activityView, activityHtml, splitModelName, modelView, modelsHtml, tooltipHtml };
 }
