@@ -355,6 +355,23 @@ test('usage by model aggregates effort tiers into model families, merges respons
   assert.equal(months.range, '2025-12 – 2026-11');
   assert.deepEqual([months.older, months.newer, months.tokens], [false, false, 11500]);
 
+  const fullYear = usageUi.modelView({
+    days: [
+      { date: '2025-12-31', ...bucket(1, 300, 0, 0, 0), models: [{ name: 'Gemini 4 Argon (High)', ...bucket(1, 300, 0, 0, 0) }] },
+      ...history.days,
+    ],
+  }, { today: '2026-12-02', period: 'month', shift: 0 });
+  assert.equal(fullYear.range, '2026', 'a full Jan–Dec calendar year displays just the year');
+  assert.deepEqual([fullYear.older, fullYear.newer], [true, false], '2025 record enables stepping back from 2026');
+  const prevYear = usageUi.modelView({
+    days: [
+      { date: '2025-12-31', ...bucket(1, 300, 0, 0, 0), models: [{ name: 'Gemini 4 Argon (High)', ...bucket(1, 300, 0, 0, 0) }] },
+      ...history.days,
+    ],
+  }, { today: '2026-12-02', period: 'month', anchor: usageUi.stepAnchor('2026-12-02', 'month', -1, '2026-12-02') });
+  assert.equal(prevYear.range, '2025');
+  assert.deepEqual([prevYear.older, prevYear.newer, prevYear.tokens], [false, true, 300]);
+
   // Multiple Gemini thinking tiers do not crowd Claude out of the 6-colour palette, and
   // standalone response_model fallbacks (gemini-3.8-flash) are preserved and grouped cleanly.
   const realistic = {
@@ -442,7 +459,7 @@ test('the model block renders effort-tier tooltips, stacked bars, paging control
     'standalone empty Usage by model still reports unread files',
   );
   const html = usageUi.modelsHtml({ ...history, unread: 3 }, { today: '2026-11-19', period: 'day', language: 'zh-CN' });
-  assert.match(html, /class="usage-range" title="2026-11-06 – 11-19">2026-11-06 – 11-19<\/span>/);
+  assert.match(html, /class="usage-range" data-usage-calendar-toggle aria-haspopup="dialog" aria-expanded="false" title="选择日期 · 2026-11-06 – 11-19"><span class="usage-range-text">2026-11-06 – 11-19<\/span>/);
   assert.match(html, /data-usage-shift="-1" aria-label="更早">‹/);
   assert.match(html, /data-usage-shift="1" aria-label="更晚" disabled>›/);
   assert.match(html, /class="usage-model-name">Gemini 4 Argon<\/span><span class="usage-model-share">80%<\/span><span class="usage-model-tokens">2\.0K<\/span>/);
@@ -475,7 +492,7 @@ function createSidebarStub(width, height, withFx) {
       listeners.get(type).add(cb);
       if (listeners === windowListeners) listenerOptions.set(type, opts);
     },
-    emit(type) { for (const cb of listeners.get(type) ?? []) cb(); },
+    emit(type, event) { for (const cb of listeners.get(type) ?? []) cb(event); },
   });
   const windowEvents = events(windowListeners);
   const documentEvents = events(documentListeners);
@@ -578,6 +595,12 @@ const openSidebar = async (data, usage, { onFetch, width = 320, height = 500, wi
     if (!rootListeners.has(type)) rootListeners.set(type, new Set());
     rootListeners.get(type).add(handler);
   };
+  let calListener = null;
+  const calendar = dom.document.getElementById('usage-calendar');
+  calendar.hidden = true;
+  calendar.addEventListener = (type, handler) => {
+    if (type === 'click') calListener = handler;
+  };
   const emitRoot = (type, event = {}) => { for (const cb of rootListeners.get(type) ?? []) cb(event); };
   const focused = [];
   const query = dom.document.querySelector;
@@ -609,13 +632,14 @@ const openSidebar = async (data, usage, { onFetch, width = 320, height = 500, wi
     dom.emitDocument('visibilitychange');
   };
   const click = dataset => listener({ target: { closest: () => ({ dataset, disabled: false }) } });
+  const clickCalendar = dataset => calListener?.({ target: { closest: () => ({ dataset, disabled: false }) } });
   const tooltip = dom.document.getElementById('usage-tooltip');
   const flushTimeouts = () => {
     const entries = [...dom.timers.entries()];
     dom.timers.clear();
     for (const [, { cb }] of entries) cb();
   };
-  return { context, poll, settle, usageCalls, contextCalls, resize, setHidden, pendingFrames: dom.pendingFrames, focused, root, click, emitRoot, emitWindow: dom.emitWindow, windowListenerOptions: dom.windowListenerOptions, activity, models, tooltip, timers: dom.timers, flushTimeouts };
+  return { context, poll, settle, usageCalls, contextCalls, resize, setHidden, pendingFrames: dom.pendingFrames, focused, root, click, clickCalendar, emitRoot, emitWindow: dom.emitWindow, emitDocument: dom.emitDocument, windowListenerOptions: dom.windowListenerOptions, activity, models, tooltip, calendar, timers: dom.timers, flushTimeouts };
 };
 
 test('the sidebar leaves the history alone while it is off and reads it about once a minute while it is shown', async () => {
@@ -804,13 +828,13 @@ test('the model block shares the one history request and changes period and page
   await poll();
   assert.equal(usageCalls().length, 1);
   assert.equal(activity.hidden, true, 'the activity block stays off');
-  assert.match(models.innerHTML, /<span class="usage-range" title="2026-11-06 – 11-19">2026-11-06 – 11-19<\/span>/);
+  assert.match(models.innerHTML, /<span class="usage-range-text">2026-11-06 – 11-19<\/span>/);
   assert.match(models.innerHTML, /1 conversation file\(s\) could not be read/);
 
   click({ usageShift: '-1' });
-  assert.match(models.innerHTML, /<span class="usage-range" title="2026-10-23 – 11-05">2026-10-23 – 11-05<\/span>/);
+  assert.match(models.innerHTML, /<span class="usage-range-text">2026-10-23 – 11-05<\/span>/);
   click({ usagePeriod: 'month' });
-  assert.match(models.innerHTML, /<span class="usage-range" title="2025-12 – 2026-11">2025-12 – 2026-11<\/span>/, 'a new period starts at the current page');
+  assert.match(models.innerHTML, /<span class="usage-range" title="2025-12 – 2026-11">2025-12 – 2026-11<\/span>/, 'a new period starts at the current page and month view has no calendar trigger');
   click({ usageShift: '1' });
   assert.match(models.innerHTML, /<span class="usage-range" title="2025-12 – 2026-11">2025-12 – 2026-11<\/span>/, 'there is no page after today');
   assert.equal(usageCalls().length, 1);
@@ -992,4 +1016,84 @@ test('usageTooltipDelay defaults to false and delays pointer hover by 1s when en
   flushTimeouts();
   assert.equal(tooltip.hidden, false, 'appears once 1s timer completes');
   assert.match(tooltip.innerHTML, /2026-11-19/);
+});
+
+test('usage calendar picker renders day grid for day view, 12-month grid for week view, none for month view, and keeps open on nav clicks', async () => {
+  // Pure calendarHtml checks: day grid marks data dots, active range, selected day, disabled future days.
+  const dayCal = usageUi.calendarHtml(history, { today: '2026-11-19', period: 'day', anchor: '2026-11-19', cursor: '2026-11', language: 'zh-CN' });
+  assert.match(dayCal, /data-usage-cal-pick="2026-11-19" data-in-range data-selected data-today data-has-data/);
+  assert.match(dayCal, /data-usage-cal-pick="2026-11-16" data-in-range data-has-data/);
+  assert.match(dayCal, /data-usage-cal-pick="2026-11-20" disabled/);
+  assert.match(dayCal, /data-usage-cal-today disabled>回到最新/);
+
+  // Week mode renders a 12-month grid for the cursor year; month mode has no calendar grid.
+  const weekCal = usageUi.calendarHtml(history, { today: '2026-11-19', period: 'week', anchor: '2026-10-31', cursor: '2026', language: 'en' });
+  assert.match(weekCal, /class="usage-cal-title">2026<\/span>/);
+  assert.match(weekCal, /data-usage-cal-pick="2026-10-31" data-in-range data-selected data-has-data/);
+  assert.match(weekCal, /data-usage-cal-pick="2026-12-31" disabled/);
+  assert.match(weekCal, /data-usage-cal-today>Latest/);
+  assert.equal(usageUi.calendarHtml(history, { today: '2026-11-19', period: 'month', anchor: '2026-11-19', language: 'en' }), '');
+
+  // Interactive sidebar flow: open calendar, navigate month without closing, pick date, jump to latest, week 12-month grid, Escape closes.
+  const multiYearHistory = {
+    days: [
+      { date: '2025-06-15', ...bucket(1, 500, 0, 0, 0), models: [{ name: 'Gemini 4 Argon (High)', ...bucket(1, 500, 0, 0, 0) }] },
+      ...history.days,
+    ],
+  };
+  const data = snapshot({ showModelUsage: true });
+  const { poll, click, clickCalendar, emitDocument, models, calendar } = await openSidebar(data, { enabled: true, ...multiYearHistory }, { width: 320, height: 500 });
+  await poll();
+  await poll();
+  assert.equal(calendar.hidden, true);
+
+  click({ usageCalendarToggle: '' });
+  assert.equal(calendar.hidden, false, 'clicking the date range opens the calendar popover');
+  assert.match(models.innerHTML, /aria-expanded="true"/);
+  assert.match(calendar.innerHTML, /data-usage-cal-pick="2026-11-19"/);
+
+  // Simulate nav click inside calendar and verify it stops propagation and stays open.
+  let stopped = false;
+  calendar.addEventListener && clickCalendar({ usageCalNav: '-1' });
+  assert.equal(calendar.hidden, false, 'navigating months keeps the calendar open');
+  assert.match(calendar.innerHTML, /data-usage-cal-pick="2026-10-20"/, 'navigating previous month shows October');
+  // Even if a bubbling document click fires with a detached target whose composedPath includes calendar, it stays open.
+  emitDocument('click', { target: { closest: () => null }, composedPath: () => [calendar], stopPropagation() { stopped = true; } });
+  assert.equal(calendar.hidden, false, 'composedPath containing calendar does not close it');
+  assert.equal(stopped, false);
+
+  clickCalendar({ usageCalPick: '2026-10-25' });
+  assert.equal(calendar.hidden, true, 'picking a date closes the calendar');
+  assert.match(models.innerHTML, /<span class="usage-range-text">2026-10-12 – 10-25<\/span>/);
+  assert.doesNotMatch(models.innerHTML, /data-usage-shift="1"[^>]*disabled/, 'newer button is enabled after picking an earlier date');
+
+  // Reopen and jump back to Latest.
+  click({ usageCalendarToggle: '' });
+  assert.equal(calendar.hidden, false);
+  clickCalendar({ usageCalToday: '' });
+  assert.equal(calendar.hidden, true);
+  assert.match(models.innerHTML, /<span class="usage-range-text">2026-11-06 – 11-19<\/span>/);
+
+  // Switch to week mode: opens 12-month grid, navigates to previous year (2025), picks June 2025.
+  click({ usagePeriod: 'week' });
+  click({ usageCalendarToggle: '' });
+  assert.equal(calendar.hidden, false);
+  assert.match(calendar.innerHTML, /class="usage-cal-months"/);
+  clickCalendar({ usageCalNav: '-1' });
+  assert.equal(calendar.hidden, false, 'navigating years in week mode keeps the calendar open');
+  assert.match(calendar.innerHTML, /class="usage-cal-title">2025<\/span>/);
+  clickCalendar({ usageCalPick: '2025-06-30' });
+  assert.equal(calendar.hidden, true);
+  assert.match(models.innerHTML, /<span class="usage-range-text">2025-04-14 – 07-06<\/span>/);
+
+  // Switch to month mode: no calendar toggle rendered.
+  click({ usagePeriod: 'month' });
+  assert.doesNotMatch(models.innerHTML, /data-usage-calendar-toggle/);
+
+  // Escape closes the open calendar in day mode.
+  click({ usagePeriod: 'day' });
+  click({ usageCalendarToggle: '' });
+  assert.equal(calendar.hidden, false);
+  emitDocument('keydown', { key: 'Escape' });
+  assert.equal(calendar.hidden, true);
 });

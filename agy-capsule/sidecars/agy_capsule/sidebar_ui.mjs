@@ -757,12 +757,45 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .usage-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .usage-foot > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .usage-legend { display: inline-flex; flex-shrink: 0; align-items: center; gap: 3px; }
-    .usage-nav { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted-foreground, #8e8e93); }
-    .usage-nav button { flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
-    .usage-nav button:hover:enabled { color: var(--foreground, #ebebeb); background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); }
-    .usage-nav button:disabled { opacity: .35; cursor: default; }
-    .usage-nav button:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
-    .usage-range { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .usage-nav { display: flex; align-items: center; gap: 4px; min-height: 20px; font-size: 11.5px; color: var(--muted-foreground, #8e8e93); }
+    .usage-nav button[data-usage-shift] { flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+    .usage-nav button[data-usage-shift]:hover:enabled { color: var(--foreground, #ebebeb); background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); }
+    .usage-nav button[data-usage-shift]:disabled { opacity: .35; cursor: default; }
+    .usage-nav button[data-usage-shift]:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
+    .usage-range { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; height: 20px; padding: 0 5px; font-size: 11.5px; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    button.usage-range { gap: 3px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background .1s ease, color .1s ease; }
+    button.usage-range:hover, button.usage-range[aria-expanded="true"] { color: var(--foreground, #ebebeb); background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); }
+    button.usage-range:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
+    .usage-range-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .usage-range-caret { flex: none; font-size: 9px; opacity: .7; transition: transform .14s ease; }
+    .usage-range[aria-expanded="true"] .usage-range-caret { transform: rotate(180deg); }
+    .usage-calendar { position: fixed; top: 0; left: 0; z-index: 65; box-sizing: border-box; width: 224px; max-width: calc(100vw - 16px); padding: 8px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.32)) 90%, transparent); background: color-mix(in srgb, var(--card, #222225) 97%, var(--background, #141414)); color: var(--foreground, #ebebeb); box-shadow: 0 8px 24px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .22); font-size: 11.5px; font-variant-numeric: tabular-nums; backdrop-filter: blur(8px); }
+    .usage-calendar[hidden] { display: none; }
+    .usage-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+    .usage-cal-title { font-weight: 600; font-size: 12px; color: var(--foreground, #ebebeb); }
+    .usage-cal-nav { flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--muted-foreground, #8e8e93); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+    .usage-cal-nav:hover:enabled { color: var(--foreground, #ebebeb); background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); }
+    .usage-cal-nav:disabled { opacity: .3; cursor: default; }
+    .usage-cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 3px; text-align: center; font-size: 10px; color: var(--muted-foreground, #8e8e93); }
+    .usage-cal-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+    .usage-cal-months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+    .usage-cal-cell { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 26px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--foreground, #ebebeb); font: inherit; font-size: 11px; line-height: 1; cursor: pointer; }
+    .usage-cal-month { height: 30px; font-size: 11.5px; }
+    .usage-cal-cell:hover:enabled { background: color-mix(in srgb, var(--foreground, #ebebeb) 10%, transparent); }
+    .usage-cal-cell[data-outside] { color: var(--muted-foreground, #8e8e93); opacity: .55; }
+    .usage-cal-cell[data-in-range] { background: color-mix(in srgb, #388bfd 16%, transparent); }
+    .usage-cal-cell[data-today] { box-shadow: inset 0 0 0 1px color-mix(in srgb, #388bfd 65%, transparent); }
+    .usage-cal-cell[data-selected] { background: #388bfd; color: #fff; font-weight: 600; opacity: 1; }
+    .usage-cal-cell:disabled { opacity: .28; cursor: default; }
+    .usage-cal-cell:focus-visible, .usage-cal-nav:focus-visible, .usage-cal-today:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
+    .usage-cal-dot { width: 4px; height: 4px; border-radius: 50%; background: #388bfd; margin-top: 2px; flex: none; }
+    .usage-cal-cell[data-selected] .usage-cal-dot { background: #fff; }
+    .usage-cal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.24)) 70%, transparent); font-size: 10.5px; color: var(--muted-foreground, #8e8e93); }
+    .usage-cal-legend { display: inline-flex; align-items: center; gap: 4px; }
+    .usage-cal-legend .usage-cal-dot { margin-top: 0; }
+    .usage-cal-today { padding: 2px 6px; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); color: var(--foreground, #ebebeb); font: inherit; font-size: 10.5px; cursor: pointer; }
+    .usage-cal-today:hover:enabled { background: color-mix(in srgb, var(--foreground, #ebebeb) 14%, transparent); }
+    .usage-cal-today:disabled { opacity: .35; cursor: default; }
     .usage-nav-total { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: auto; white-space: nowrap; color: var(--foreground, #ebebeb); color: color-mix(in srgb, var(--foreground, #ebebeb) 88%, transparent); }
     /* A bar is a column: free space, then the stack, sharing the height by tokens. Its label hangs below. */
     .usage-bars { display: flex; gap: 3px; height: 72px; margin-bottom: 14px; border-bottom: 1px solid var(--border, rgba(142, 142, 147, 0.24)); }
@@ -1177,6 +1210,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         <div class="usage-block" id="usage-models" hidden></div>
       </section>
       <div class="usage-tooltip" id="usage-tooltip" role="tooltip" hidden></div>
+      <div class="usage-calendar" id="usage-calendar" role="dialog" aria-modal="false" hidden></div>
     </div>
   </div>
 
@@ -1703,7 +1737,9 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     let usageBusy = false;
     let usageScale = 'day';
     let usagePeriod = 'day';
-    let usageShift = 0;
+    let usageAnchor = null;
+    let usageCalendarOpen = false;
+    let usageCalendarCursor = null;
     const usageKeys = { activity: '', models: '' };
     let usageTipTarget = null;
     let usageTipTimer = null;
@@ -1781,16 +1817,70 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       const shown = usageBlocks();
       return shown.activity || shown.models;
     }
+    function positionUsageCalendar() {
+      const cal = document.getElementById('usage-calendar');
+      const anchor = document.querySelector('[data-usage-calendar-toggle]');
+      if (!cal || cal.hidden || !anchor) return;
+      const rect = anchor.getBoundingClientRect();
+      const box = cal.getBoundingClientRect();
+      const pad = 8, gap = 6;
+      const vw = window.innerWidth || 320;
+      const vh = window.innerHeight || 500;
+      let top = rect.bottom + gap;
+      if (top + box.height > vh - pad && rect.top - gap - box.height >= pad) top = rect.top - box.height - gap;
+      top = Math.max(pad, Math.min(vh - box.height - pad, top));
+      let left = rect.left;
+      left = Math.max(pad, Math.min(vw - box.width - pad, left));
+      cal.style.left = Math.round(left) + 'px';
+      cal.style.top = Math.round(top) + 'px';
+    }
+    function renderUsageCalendar() {
+      const cal = document.getElementById('usage-calendar');
+      if (!cal) return;
+      if (!usageCalendarOpen || !usageData || !usageBlocks().models || usagePeriod === 'month') {
+        cal.hidden = true;
+        return;
+      }
+      const today = usageUi.localDay(Date.now());
+      cal.innerHTML = usageUi.calendarHtml(usageData, {
+        today,
+        period: usagePeriod,
+        anchor: usageAnchor,
+        cursor: usageCalendarCursor,
+        language: document.body.dataset.language,
+      });
+      cal.hidden = false;
+      positionUsageCalendar();
+    }
+    function closeUsageCalendar({ redraw = true } = {}) {
+      if (!usageCalendarOpen) return;
+      usageCalendarOpen = false;
+      usageCalendarCursor = null;
+      const cal = document.getElementById('usage-calendar');
+      if (cal) cal.hidden = true;
+      if (redraw) renderUsage();
+    }
+    function openUsageCalendar() {
+      if (!usageData || !usageBlocks().models || usagePeriod === 'month') return;
+      hideUsageTip();
+      const today = usageUi.localDay(Date.now());
+      const effective = usageAnchor || today;
+      usageCalendarOpen = true;
+      usageCalendarCursor = usagePeriod === 'week' ? effective.slice(0, 4) : effective.slice(0, 7);
+      renderUsage();
+      renderUsageCalendar();
+    }
     function renderUsage() {
       const shown = usageBlocks();
       const root = document.getElementById('usage-root');
       const hidden = !usageEnabled();
       if (root.hidden !== hidden) {
         root.hidden = hidden;
-        if (hidden) hideUsageTip();
+        if (hidden) { hideUsageTip(); closeUsageCalendar({ redraw: false }); }
       }
+      if (!shown.models) closeUsageCalendar({ redraw: false });
       const common = { today: usageUi.localDay(Date.now()), language: document.body.dataset.language };
-      const views = { activity: { ...common, scale: usageScale }, models: { ...common, period: usagePeriod, shift: usageShift, showUnread: !shown.activity } };
+      const views = { activity: { ...common, scale: usageScale }, models: { ...common, period: usagePeriod, anchor: usageAnchor, calendarOpen: usageCalendarOpen, showUnread: !shown.activity } };
       for (const name of ['activity', 'models']) {
         const block = document.getElementById('usage-' + name);
         if (block.hidden === shown[name]) block.hidden = !shown[name];
@@ -1801,6 +1891,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         hideUsageTip();
         block.innerHTML = name === 'activity' ? usageUi.activityHtml(usageData, views.activity) : usageUi.modelsHtml(usageData, views.models);
       }
+      if (usageCalendarOpen) renderUsageCalendar();
     }
     function isSidebarVisible() {
       // The host can keep a collapsed iframe at 0×0 and still report the document as visible.
@@ -1826,17 +1917,79 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       }
     }
     document.getElementById('usage-root').addEventListener('click', event => {
-      const control = event.target.closest('[data-usage-scale], [data-usage-period], [data-usage-shift]');
+      const control = event.target?.closest?.('[data-usage-scale], [data-usage-period], [data-usage-shift], [data-usage-calendar-toggle]');
       if (!control || control.disabled) return;
+      if ('usageCalendarToggle' in control.dataset) {
+        event.stopPropagation?.();
+        if (usageCalendarOpen) closeUsageCalendar();
+        else openUsageCalendar();
+        return;
+      }
       const { usageScale: scale, usagePeriod: period, usageShift: shift } = control.dataset;
       if (scale) usageScale = scale;
-      if (period) { usagePeriod = period; usageShift = 0; }
-      if (shift) usageShift = Math.min(0, usageShift + Number(shift));
+      if (period) { usagePeriod = period; usageAnchor = null; closeUsageCalendar({ redraw: false }); }
+      if (shift) {
+        const today = usageUi.localDay(Date.now());
+        const next = usageUi.stepAnchor(usageAnchor || today, usagePeriod, Number(shift), today);
+        usageAnchor = next >= today ? null : next;
+        closeUsageCalendar({ redraw: false });
+      }
       renderUsage();
       // The block was redrawn: keep the keyboard on the control that was used, or on the other
       // arrow once paging has run into its end.
       const used = document.querySelector(scale ? '[data-usage-scale="' + scale + '"]' : period ? '[data-usage-period="' + period + '"]' : '[data-usage-shift="' + shift + '"]');
       (used?.disabled ? document.querySelector('[data-usage-shift]:enabled') : used)?.focus();
+    });
+    const usageCalendarEl = document.getElementById('usage-calendar');
+    usageCalendarEl?.addEventListener('click', event => {
+      event.stopPropagation?.();
+      const control = event.target?.closest?.('[data-usage-cal-nav], [data-usage-cal-pick], [data-usage-cal-today]');
+      if (!control || control.disabled) return;
+      const today = usageUi.localDay(Date.now());
+      const earliest = (usageData?.days || []).find(d => d?.date && d.date <= today)?.date || '2000-01-01';
+      if (control.dataset.usageCalNav) {
+        const delta = Number(control.dataset.usageCalNav) || 0;
+        if (usagePeriod === 'week') {
+          const maxYear = Number(today.slice(0, 4));
+          const minYear = Math.min(maxYear, Number(earliest.slice(0, 4)));
+          const cur = Number(String(usageCalendarCursor || (usageAnchor || today).slice(0, 4)).slice(0, 4));
+          usageCalendarCursor = String(Math.max(minYear, Math.min(maxYear, cur + delta)));
+        } else {
+          const maxYm = today.slice(0, 7);
+          const minYm = earliest.slice(0, 7) < maxYm ? earliest.slice(0, 7) : maxYm;
+          const cur = usageCalendarCursor || (usageAnchor || today).slice(0, 7);
+          const next = usageUi.addMonths(cur, delta);
+          usageCalendarCursor = next > maxYm ? maxYm : next < minYm ? minYm : next;
+        }
+        renderUsageCalendar();
+        return;
+      }
+      if (control.dataset.usageCalPick) {
+        const picked = control.dataset.usageCalPick;
+        usageAnchor = picked >= today ? null : picked;
+        closeUsageCalendar({ redraw: false });
+        renderUsage();
+        document.querySelector('[data-usage-calendar-toggle]')?.focus();
+        return;
+      }
+      if ('usageCalToday' in control.dataset) {
+        usageAnchor = null;
+        closeUsageCalendar({ redraw: false });
+        renderUsage();
+        document.querySelector('[data-usage-calendar-toggle]')?.focus();
+      }
+    });
+    document.addEventListener('click', event => {
+      if (!usageCalendarOpen) return;
+      const path = event?.composedPath?.();
+      if (path && usageCalendarEl && path.includes(usageCalendarEl)) return;
+      if (event?.target?.closest?.('#usage-calendar, [data-usage-calendar-toggle]')) return;
+      closeUsageCalendar();
+    });
+    document.addEventListener('keydown', event => {
+      if (!usageCalendarOpen || event?.key !== 'Escape') return;
+      closeUsageCalendar();
+      document.querySelector('[data-usage-calendar-toggle]')?.focus();
     });
     const usageRootEl = document.getElementById('usage-root');
     usageRootEl.addEventListener('pointerover', event => {
@@ -1853,8 +2006,14 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       }
     });
     usageRootEl.addEventListener('focusout', hideUsageTip);
-    window.addEventListener('scroll', hideUsageTip, { passive: true, capture: true });
-    window.addEventListener('resize', hideUsageTip);
+    window.addEventListener('scroll', event => {
+      hideUsageTip();
+      if (usageCalendarOpen && !event?.target?.closest?.('#usage-calendar')) closeUsageCalendar();
+    }, { passive: true, capture: true });
+    window.addEventListener('resize', () => {
+      hideUsageTip();
+      if (usageCalendarOpen) positionUsageCalendar();
+    });
     const SIDEBAR_VIEWS = ['stats', 'settings', 'fx'];
     const sidebarTabs = document.querySelector('.sidebar-tabs');
     const fxSection = document.getElementById('sidebar-fx');
@@ -1898,6 +2057,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
           replayStats();
         } else {
           hideUsageTip();
+          closeUsageCalendar({ redraw: false });
         }
         fxPreview.setActive(view === 'fx');
         renderHealthNotice();

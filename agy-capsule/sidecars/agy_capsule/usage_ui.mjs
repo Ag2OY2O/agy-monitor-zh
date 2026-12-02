@@ -13,6 +13,9 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
       usageLoading: 'Reading local conversations…', usageEmpty: 'No usage recorded yet.', usageUnread: '{n} conversation file(s) could not be read.',
       usageByModel: 'Usage by model', usageDay: 'Day', usageWeek: 'Week', usageMonth: 'Month', usageOlder: 'Older', usageNewer: 'Newer',
       usageUnknownModel: 'Unknown model', usageOtherModels: 'Other models', usageDefaultTier: 'Default', usageNoneInRange: 'No usage in this period.',
+      usagePickDate: 'Pick date', usagePrevMonth: 'Previous month', usageNextMonth: 'Next month',
+      usagePrevYear: 'Previous year', usageNextYear: 'Next year', usageJumpLatest: 'Latest', usageHasData: 'Has usage',
+      usageWeekdays: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
     },
     'zh-CN': {
       usageActivity: 'Token 活动',
@@ -25,6 +28,9 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
       usageLoading: '正在读取本机对话…', usageEmpty: '暂无用量记录。', usageUnread: '{n} 个对话文件未能读取。',
       usageByModel: '按模型统计', usageDay: '日', usageWeek: '周', usageMonth: '月', usageOlder: '更早', usageNewer: '更晚',
       usageUnknownModel: '未知模型', usageOtherModels: '其他模型', usageDefaultTier: '默认', usageNoneInRange: '这段时间没有用量。',
+      usagePickDate: '选择日期', usagePrevMonth: '上个月', usageNextMonth: '下个月',
+      usagePrevYear: '上一年', usageNextYear: '下一年', usageJumpLatest: '回到最新', usageHasData: '有用量',
+      usageWeekdays: ['一', '二', '三', '四', '五', '六', '日'],
     },
     'zh-TW': {
       usageActivity: 'Token 活動',
@@ -37,6 +43,9 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
       usageLoading: '正在讀取本機對話…', usageEmpty: '尚無用量記錄。', usageUnread: '{n} 個對話檔案未能讀取。',
       usageByModel: '按模型統計', usageDay: '日', usageWeek: '週', usageMonth: '月', usageOlder: '更早', usageNewer: '更晚',
       usageUnknownModel: '未知模型', usageOtherModels: '其他模型', usageDefaultTier: '預設', usageNoneInRange: '這段時間沒有用量。',
+      usagePickDate: '選擇日期', usagePrevMonth: '上個月', usageNextMonth: '下個月',
+      usagePrevYear: '上一年', usageNextYear: '下一年', usageJumpLatest: '回到最新', usageHasData: '有用量',
+      usageWeekdays: ['一', '二', '三', '四', '五', '六', '日'],
     },
   };
   const WEEKS = 53;
@@ -207,24 +216,53 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
     return { key, family, tier, isDisplay };
   }
 
+  const MIN_DAY = '2000-01-01';
+  const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const MONTH_RE = /^\d{4}-\d{2}$/;
   const addMonths = (month, count) => {
     const date = toDate(month + '-01');
     date.setUTCMonth(date.getUTCMonth() + count);
     return toDay(date).slice(0, 7);
   };
-  // One page of bars, oldest first: 14 days, 12 weeks or 12 months, ending `shift` pages before today.
-  function usagePeriods(today, period, shift) {
+  const monthEnd = month => addDays(addMonths(month, 1) + '-01', -1);
+  function clampAnchor(anchor, today = localDay()) {
+    if (!DAY_RE.test(String(anchor || ''))) return today;
+    if (anchor > today) return today;
+    if (anchor < MIN_DAY) return MIN_DAY;
+    return anchor;
+  }
+  function stepAnchor(anchor, period, delta, today = localDay()) {
     const unit = SPANS[period] ? period : 'day';
     const count = SPANS[unit];
+    const base = clampAnchor(anchor, today);
+    const dir = Number(delta) || 0;
+    if (!dir) return base;
     if (unit === 'month') {
-      const last = addMonths(today.slice(0, 7), count * shift);
+      const target = addMonths(base.slice(0, 7), count * dir);
+      if (target >= today.slice(0, 7)) return today;
+      const end = monthEnd(target);
+      return end < MIN_DAY ? MIN_DAY : end;
+    }
+    const step = unit === 'week' ? 7 : 1;
+    const next = addDays(base, step * count * dir);
+    if (unit === 'week' && weekStart(next) >= weekStart(today)) return today;
+    return clampAnchor(next, today);
+  }
+  // One page of bars, oldest first: 14 days, 12 weeks or 12 months, ending at `anchor` (or `shift` pages before it).
+  function usagePeriods(today, period, shift = 0, anchor = null) {
+    const unit = SPANS[period] ? period : 'day';
+    const count = SPANS[unit];
+    const effective = clampAnchor(anchor, today);
+    const pageShift = Math.min(0, shift || 0);
+    if (unit === 'month') {
+      const last = addMonths(effective.slice(0, 7), count * pageShift);
       return Array.from({ length: count }, (_, index) => {
         const month = addMonths(last, index - count + 1);
-        return { from: month + '-01', to: addDays(addMonths(month, 1) + '-01', -1), name: month, label: String(Number(month.slice(5))) };
+        return { from: month + '-01', to: monthEnd(month), name: month, label: String(Number(month.slice(5))) };
       });
     }
     const step = unit === 'week' ? 7 : 1;
-    const last = addDays(unit === 'week' ? weekStart(today) : today, step * count * shift);
+    const last = addDays(unit === 'week' ? weekStart(effective) : effective, step * count * pageShift);
     return Array.from({ length: count }, (_, index) => {
       const from = addDays(last, step * (index - count + 1));
       const to = addDays(from, step - 1);
@@ -234,7 +272,7 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
   // Stacked bars for one page and the model families behind them. A family's colour follows its
   // all-time rank so it stays the same from page to page; families beyond the palette share the
   // last slot, while effort tiers stay available for hover details.
-  function modelView(data = {}, { today = localDay(), period = 'day', shift = 0 } = {}) {
+  function modelView(data = {}, { today = localDay(), period = 'day', shift = 0, anchor = null } = {}) {
     const unit = SPANS[period] ? period : 'day';
     const days = (data.days || []).filter(day => !(day.date > today));
     const allTime = new Map();
@@ -262,7 +300,7 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
         familiesMap: new Map(),
       };
     });
-    const bars = usagePeriods(today, unit, Math.min(0, shift)).map(span => ({ ...span, tokens: 0, requests: 0, parts: series.map(() => 0) }));
+    const bars = usagePeriods(today, unit, Math.min(0, shift), anchor).map(span => ({ ...span, tokens: 0, requests: 0, parts: series.map(() => 0) }));
     const pageParts = emptyParts();
     for (const day of days) {
       const bar = bars.find(span => span.from <= day.date && day.date <= span.to);
@@ -306,7 +344,15 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
     };
     const [first, last] = [bars[0], bars.at(-1)];
     const [start, end] = unit === 'month' ? [first.name, last.name] : [first.from, last.to];
+    const range = unit === 'month' && start.slice(0, 4) === end.slice(0, 4) && start.endsWith('-01') && end.endsWith('-12')
+      ? start.slice(0, 4)
+      : `${start} – ${end.slice(0, 4) === start.slice(0, 4) ? end.slice(5) : end}`;
     const finalized = series.map(finalize);
+    const newer = unit === 'month'
+      ? last.name < today.slice(0, 7)
+      : unit === 'week'
+        ? last.from < weekStart(today)
+        : last.to < today;
     return {
       bars,
       series: finalized,
@@ -317,12 +363,15 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
       models: finalized
         .filter(entry => entry.tokens > 0)
         .sort((a, b) => (a.name === null) - (b.name === null) || b.tokens - a.tokens),
-      range: `${start} – ${end.slice(0, 4) === start.slice(0, 4) ? end.slice(5) : end}`,
+      range,
+      startDate: first.from,
+      endDate: last.to,
+      anchor: newer ? clampAnchor(last.to, today) : today,
       older: days.length > 0 && first.from > days[0].date,
-      newer: shift < 0,
+      newer,
     };
   }
-  function modelsHtml(data, { today = localDay(), period = 'day', shift = 0, language = 'en', showUnread = true } = {}) {
+  function modelsHtml(data, { today = localDay(), period = 'day', shift = 0, anchor = null, calendarOpen = false, language = 'en', showUnread = true } = {}) {
     const unit = SPANS[period] ? period : 'day';
     const t = dictionaries[language] || dictionaries.en;
     const head = `<div class="usage-head"><span class="usage-title"${tipAttr({ prose: t.usageScopeTip })}>${escapeHtml(t.usageByModel)}</span><span class="usage-seg" role="group">`
@@ -332,7 +381,7 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
     if (!data) return head + note(t.usageLoading);
     const unread = showUnread && data.unread > 0 ? note(t.usageUnread.replace('{n}', exact(data.unread))) : '';
     if (!(data.days || []).length) return head + note(t.usageEmpty) + unread;
-    const view = modelView(data, { today, period: unit, shift });
+    const view = modelView(data, { today, period: unit, shift, anchor });
     const nameOf = entry => (entry.name === null ? t.usageOtherModels : entry.name || t.usageUnknownModel);
     const step = (delta, label, enabled) => `<button type="button" data-usage-shift="${delta}" aria-label="${escapeHtml(label)}"${enabled ? '' : ' disabled'}>${delta < 0 ? '‹' : '›'}</button>`;
     // Week labels are wider than a bar, so every other one is left out.
@@ -375,12 +424,94 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
     const totalTip = view.tokens > 0
       ? { title: `${exact(view.tokens)} tokens`, meta: requestsText(view.requests, t), groups: [breakdownRows(view.parts, t)] }
       : { prose: '0 tokens' };
+    const rangeControl = unit === 'month'
+      ? `<span class="usage-range" title="${escapeHtml(view.range)}">${escapeHtml(view.range)}</span>`
+      : `<button type="button" class="usage-range" data-usage-calendar-toggle aria-haspopup="dialog" aria-expanded="${calendarOpen ? 'true' : 'false'}" title="${escapeHtml(`${t.usagePickDate} · ${view.range}`)}"><span class="usage-range-text">${escapeHtml(view.range)}</span><span class="usage-range-caret" aria-hidden="true">▾</span></button>`;
     return head
-      + `<div class="usage-nav">${step(-1, t.usageOlder, view.older)}<span class="usage-range" title="${escapeHtml(view.range)}">${escapeHtml(view.range)}</span>${step(1, t.usageNewer, view.newer)}`
+      + `<div class="usage-nav">${step(-1, t.usageOlder, view.older)}${rangeControl}${step(1, t.usageNewer, view.newer)}`
       + `<span class="usage-nav-total"${tipAttr(totalTip)}>${formatTokens(view.tokens)} · ${escapeHtml(requestsText(view.requests, t))}</span></div>`
       + `<div class="usage-bars" role="img" aria-label="${escapeHtml(t.usageByModel)}">${view.bars.map(bar).join('')}</div>`
       + (view.models.length ? `<div class="usage-models">${view.models.map(row).join('')}</div>` : note(t.usageNoneInRange))
       + unread;
+  }
+  function calendarHtml(data, { today = localDay(), period = 'day', anchor = null, cursor = null, language = 'en' } = {}) {
+    const unit = SPANS[period] ? period : 'day';
+    if (unit === 'month') return '';
+    const t = dictionaries[language] || dictionaries.en;
+    const effective = clampAnchor(anchor, today);
+    const bars = usagePeriods(today, unit, 0, effective);
+    const [first, last] = [bars[0], bars.at(-1)];
+    const isLatest = unit === 'week' ? last.from >= weekStart(today) : last.to >= today;
+    const activeDays = new Set();
+    const activeMonths = new Set();
+    let earliestDay = '';
+    for (const day of data?.days || []) {
+      if (!day?.date || day.date > today) continue;
+      if (!earliestDay || day.date < earliestDay) earliestDay = day.date;
+      if (tokensOf(day) <= 0) continue;
+      activeDays.add(day.date);
+      activeMonths.add(day.date.slice(0, 7));
+    }
+    const footer = `<div class="usage-cal-foot"><span class="usage-cal-legend"><i class="usage-cal-dot" aria-hidden="true"></i>${escapeHtml(t.usageHasData)}</span>`
+      + `<button type="button" class="usage-cal-today" data-usage-cal-today${isLatest ? ' disabled' : ''}>${escapeHtml(t.usageJumpLatest)}</button></div>`;
+    if (unit === 'week') {
+      const maxYear = Number(today.slice(0, 4));
+      const minYear = Math.min(maxYear, Number((earliestDay || MIN_DAY).slice(0, 4)));
+      const rawYear = Number(String(cursor || effective.slice(0, 4)).slice(0, 4));
+      const year = Math.max(minYear, Math.min(maxYear, Number.isFinite(rawYear) ? rawYear : maxYear));
+      const monthFmt = new Intl.DateTimeFormat(language, { month: 'short', timeZone: 'UTC' });
+      const head = `<div class="usage-cal-head">`
+        + `<button type="button" class="usage-cal-nav" data-usage-cal-nav="-1" aria-label="${escapeHtml(t.usagePrevYear)}"${year <= minYear ? ' disabled' : ''}>‹</button>`
+        + `<span class="usage-cal-title">${year}</span>`
+        + `<button type="button" class="usage-cal-nav" data-usage-cal-nav="1" aria-label="${escapeHtml(t.usageNextYear)}"${year >= maxYear ? ' disabled' : ''}>›</button>`
+        + `</div>`;
+      const rangeStartYm = first.from.slice(0, 7);
+      const rangeEndYm = last.to.slice(0, 7);
+      const selectedYm = effective.slice(0, 7);
+      const cells = Array.from({ length: 12 }, (_, index) => {
+        const ym = `${year}-${pad(index + 1)}`;
+        const future = ym > today.slice(0, 7);
+        const inRange = ym >= rangeStartYm && ym <= rangeEndYm;
+        const selected = ym === selectedYm;
+        const isCurrent = ym === today.slice(0, 7);
+        const hasData = activeMonths.has(ym);
+        const pick = isCurrent ? today : monthEnd(ym);
+        const label = monthFmt.format(toDate(ym + '-01'));
+        return `<button type="button" class="usage-cal-cell usage-cal-month" data-usage-cal-pick="${pick}"`
+          + `${inRange ? ' data-in-range' : ''}${selected ? ' data-selected' : ''}${isCurrent ? ' data-today' : ''}${hasData ? ' data-has-data' : ''}${future ? ' disabled' : ''}>`
+          + `<span>${escapeHtml(label)}</span>${hasData ? '<i class="usage-cal-dot" aria-hidden="true"></i>' : ''}</button>`;
+      }).join('');
+      return head + `<div class="usage-cal-months">${cells}</div>` + footer;
+    }
+    const maxYm = today.slice(0, 7);
+    const minYm = earliestDay ? (earliestDay.slice(0, 7) < maxYm ? earliestDay.slice(0, 7) : maxYm) : MIN_DAY.slice(0, 7);
+    let ym = MONTH_RE.test(String(cursor || '')) ? String(cursor) : effective.slice(0, 7);
+    if (ym > maxYm) ym = maxYm;
+    if (ym < minYm) ym = minYm;
+    const titleFmt = new Intl.DateTimeFormat(language, { year: 'numeric', month: 'short', timeZone: 'UTC' });
+    const head = `<div class="usage-cal-head">`
+      + `<button type="button" class="usage-cal-nav" data-usage-cal-nav="-1" aria-label="${escapeHtml(t.usagePrevMonth)}"${ym <= minYm ? ' disabled' : ''}>‹</button>`
+      + `<span class="usage-cal-title">${escapeHtml(titleFmt.format(toDate(ym + '-01')))}</span>`
+      + `<button type="button" class="usage-cal-nav" data-usage-cal-nav="1" aria-label="${escapeHtml(t.usageNextMonth)}"${ym >= maxYm ? ' disabled' : ''}>›</button>`
+      + `</div>`;
+    const weekdays = `<div class="usage-cal-weekdays">${t.usageWeekdays.map(label => `<span>${escapeHtml(label)}</span>`).join('')}</div>`;
+    const gridStart = weekStart(ym + '-01');
+    const lastOfMonth = monthEnd(ym);
+    const totalDays = Math.round((toDate(lastOfMonth) - toDate(gridStart)) / 86_400_000) + 1;
+    const cellCount = Math.ceil(totalDays / 7) * 7;
+    const cells = Array.from({ length: cellCount }, (_, index) => {
+      const date = addDays(gridStart, index);
+      const outside = date.slice(0, 7) !== ym;
+      const future = date > today;
+      const inRange = date >= first.from && date <= last.to;
+      const selected = date === effective;
+      const isToday = date === today;
+      const hasData = activeDays.has(date);
+      return `<button type="button" class="usage-cal-cell" data-usage-cal-pick="${date}"`
+        + `${outside ? ' data-outside' : ''}${inRange ? ' data-in-range' : ''}${selected ? ' data-selected' : ''}${isToday ? ' data-today' : ''}${hasData ? ' data-has-data' : ''}${future ? ' disabled' : ''}>`
+        + `<span>${Number(date.slice(8))}</span>${hasData ? '<i class="usage-cal-dot" aria-hidden="true"></i>' : ''}</button>`;
+    }).join('');
+    return head + weekdays + `<div class="usage-cal-days">${cells}</div>` + footer;
   }
   const SAFE_COLOR_RE = /^(?:#[0-9a-f]{3,8}|rgba?\([\d.,\s%]+\))$/i;
   function parseTooltipSpec(input) {
@@ -418,5 +549,5 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
     for (const note of notes) chunks.push(`<div class="usage-tip-foot">${escapeHtml(note)}</div>`);
     return chunks.join('');
   }
-  return { dictionaries, localDay, usageTotals, activityView, activityHtml, splitModelName, modelView, modelsHtml, tooltipHtml };
+  return { dictionaries, localDay, addMonths, stepAnchor, usageTotals, activityView, activityHtml, splitModelName, modelView, modelsHtml, calendarHtml, tooltipHtml };
 }
