@@ -1763,13 +1763,13 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     function showUsageTip(target) {
       const tip = document.getElementById('usage-tooltip');
       if (!tip) return;
-      const text = target.getAttribute('data-usage-tip');
-      if (!text) { hideUsageTip(); return; }
+      const raw = target.getAttribute('data-usage-tip');
+      if (!raw) { hideUsageTip(); return; }
       if (usageTipTarget !== target) {
         if (usageTipTarget) usageTipTarget.removeAttribute('data-tip-active');
         usageTipTarget = target;
         target.setAttribute('data-tip-active', '');
-        tip.innerHTML = usageUi.tooltipHtml(text, target.getAttribute('data-usage-tip-colors') || '');
+        tip.innerHTML = usageUi.tooltipHtml(raw);
       }
       tip.hidden = false;
       positionUsageTip(target, tip);
@@ -1853,7 +1853,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       }
     });
     usageRootEl.addEventListener('focusout', hideUsageTip);
-    window.addEventListener('scroll', hideUsageTip, { passive: true });
+    window.addEventListener('scroll', hideUsageTip, { passive: true, capture: true });
     window.addEventListener('resize', hideUsageTip);
     const SIDEBAR_VIEWS = ['stats', 'settings', 'fx'];
     const sidebarTabs = document.querySelector('.sidebar-tabs');

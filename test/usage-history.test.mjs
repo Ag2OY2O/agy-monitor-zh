@@ -316,14 +316,19 @@ test('activity is laid out one week per column, newest last, and weekly cells su
   assert.equal(thisWeek.to, '2026-11-22');
 });
 
+const parseTips = html => [...html.matchAll(/data-usage-tip="([^"]*)"/g)].map(match => JSON.parse(
+  match[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'),
+));
+
 test('the activity block renders four-part tooltips, All-time scope note, and loading/empty/unread states', () => {
   assert.match(usageUi.activityHtml(null, { language: 'zh-CN' }), /正在读取本机对话/);
   assert.match(usageUi.activityHtml({ days: [], undated: bucket(0, 0, 0, 0, 0), unread: 2 }, { language: 'en' }), /No usage recorded yet.*2 conversation file\(s\)/);
   const html = usageUi.activityHtml({ ...history, unread: 1 }, { today: '2026-11-19', language: 'zh-CN' });
+  const tips = parseTips(html);
   assert.match(html, /今日<\/span><b>1\.5K<\/b>/);
-  assert.match(html, /非缓存输入 500 · 缓存读取 600 · 缓存写入 200 · 输出 200/);
-  assert.match(html, /仅统计现存本机对话/);
-  assert.match(html, /2026-11-19 · 1,500 tokens · 2 次请求\n非缓存输入 500 · 缓存读取 600 · 缓存写入 200 · 输出 200/);
+  assert.ok(tips.some(tip => tip.title === '1,500 tokens' && tip.meta === '2 次请求' && tip.groups?.[0]?.[0]?.label === '非缓存输入' && tip.groups[0][0].value === '500' && tip.groups[0][1].value === '600' && tip.groups[0][2].value === '200' && tip.groups[0][3].value === '200'));
+  assert.ok(tips.some(tip => tip.notes?.some(note => note.includes('仅统计现存本机对话'))));
+  assert.ok(tips.some(tip => tip.title === '2026-11-19' && tip.total === '1,500 tokens' && tip.meta === '2 次请求' && tip.groups?.[0]?.[0]?.value === '500'));
   assert.match(html, /始于 2026-10-20 · 6 次请求/);
   assert.match(html, /1 个对话文件未能读取/);
 });
@@ -442,7 +447,12 @@ test('the model block renders effort-tier tooltips, stacked bars, paging control
   assert.match(html, /data-usage-shift="1" aria-label="更晚" disabled>›/);
   assert.match(html, /class="usage-model-name">Gemini 4 Argon<\/span><span class="usage-model-share">80%<\/span><span class="usage-model-tokens">2\.0K<\/span>/);
   assert.match(html, /class="usage-model-name">Claude Opus 5\.5<\/span><span class="usage-model-share">20%<\/span><span class="usage-model-tokens">500<\/span>/);
-  assert.match(html, /非缓存输入 500 · 缓存读取 800 · 缓存写入 300 · 输出 400 · 2 次请求\nHigh: 1,000 \(50%\) · 1 次请求\nMedium: 1,000 \(50%\) · 1 次请求/);
+  const modelTips = parseTips(html);
+  assert.ok(modelTips.some(tip => tip.meta === '2 次请求'
+    && tip.groups?.[0]?.[0]?.label === '非缓存输入' && tip.groups[0][0].value === '500'
+    && tip.groups[0][1].value === '800' && tip.groups[0][2].value === '300' && tip.groups[0][3].value === '400'
+    && tip.groups[1]?.[0]?.label === 'High' && tip.groups[1][0].value === '1,000 (50%) · 1 次请求'
+    && tip.groups[1]?.[1]?.label === 'Medium' && tip.groups[1][1].value === '1,000 (50%) · 1 次请求'));
   assert.match(html, /3 个对话文件未能读取/, 'standalone populated Usage by model also renders the unread notice');
   assert.doesNotMatch(usageUi.modelsHtml({ ...history, unread: 3 }, { today: '2026-11-19', period: 'day', language: 'zh-CN', showUnread: false }), /未能读取/);
   assert.match(usageUi.modelsHtml({ days: [{ date: '2026-11-19', ...bucket(1, 10, 0, 0, 0), models: [{ name: '', ...bucket(1, 10, 0, 0, 0) }] }] }, { today: '2026-11-19', language: 'zh-CN' }), /未知模型/);
@@ -458,16 +468,19 @@ function createSidebarStub(width, height, withFx) {
   const timeoutCallbacks = new Map();
   let nextTimeoutId = 1;
   dom.timers = timeoutCallbacks;
+  const listenerOptions = new Map();
   const events = listeners => ({
-    addEventListener(type, cb) {
+    addEventListener(type, cb, opts) {
       if (!listeners.has(type)) listeners.set(type, new Set());
       listeners.get(type).add(cb);
+      if (listeners === windowListeners) listenerOptions.set(type, opts);
     },
     emit(type) { for (const cb of listeners.get(type) ?? []) cb(); },
   });
   const windowEvents = events(windowListeners);
   const documentEvents = events(documentListeners);
   dom.emitWindow = windowEvents.emit;
+  dom.windowListenerOptions = listenerOptions;
   dom.emitDocument = documentEvents.emit;
   dom.pendingFrames = () => frameCallbacks.size;
   const makeElement = (tag = 'div') => {
@@ -602,7 +615,7 @@ const openSidebar = async (data, usage, { onFetch, width = 320, height = 500, wi
     dom.timers.clear();
     for (const [, { cb }] of entries) cb();
   };
-  return { context, poll, settle, usageCalls, contextCalls, resize, setHidden, pendingFrames: dom.pendingFrames, focused, root, click, emitRoot, emitWindow: dom.emitWindow, activity, models, tooltip, timers: dom.timers, flushTimeouts };
+  return { context, poll, settle, usageCalls, contextCalls, resize, setHidden, pendingFrames: dom.pendingFrames, focused, root, click, emitRoot, emitWindow: dom.emitWindow, windowListenerOptions: dom.windowListenerOptions, activity, models, tooltip, timers: dom.timers, flushTimeouts };
 };
 
 test('the sidebar leaves the history alone while it is off and reads it about once a minute while it is shown', async () => {
@@ -827,52 +840,91 @@ test('both history blocks sit in the dedicated bottom Settings section with one 
   assert.match(UI_HTML, /\.stats-usage\[hidden\], \.usage-block\[hidden\] \{ display: none; \}/);
 });
 
-test('usage charts emit custom data-usage-tip attributes and format structured tooltip HTML safely', () => {
+test('usage charts emit structured data-usage-tip attributes and format tooltip HTML safely', () => {
   const actHtml = usageUi.activityHtml(history, { today: '2026-11-19', language: 'en' });
-  assert.match(actHtml, /class="usage-cell" data-level="2" data-usage-tip="2026-11-19 · 1,500 tokens · 2 request\(s\)\nUncached 500 · Cache read 600 · Cache write 200 · Output 200"/);
+  const cellMatch = actHtml.match(/class="usage-cell" data-level="2" data-usage-tip="([^"]*)"/);
+  assert.ok(cellMatch, 'heatmap cells emit structured data-usage-tip');
   assert.doesNotMatch(actHtml, /class="usage-cell"[^>]*\btitle=/, 'heatmap cells must not use native title tooltips');
   assert.doesNotMatch(actHtml, /class="usage-total"[^>]*\btitle=/, 'total cards must not use native title tooltips');
 
   const modHtml = usageUi.modelsHtml(history, { today: '2026-11-19', period: 'day', language: 'en' });
-  assert.match(modHtml, /class="usage-bar" data-usage-tip="2026-11-19 · 1,500 tokens · 2 request\(s\)\nClaude Opus 5\.5: 500\nGemini 4 Argon: 1,000" data-usage-tip-colors="#388bfd\|#e86a24"/);
+  const modTips = parseTips(modHtml);
+  const barSpec = modTips.find(tip => tip.title === '2026-11-19' && tip.total === '1,500 tokens');
+  assert.deepEqual(barSpec?.groups?.[0], [
+    { label: 'Claude Opus 5.5', value: '500', color: '#388bfd' },
+    { label: 'Gemini 4 Argon', value: '1,000', color: '#e86a24' },
+  ]);
+  assert.doesNotMatch(modHtml, /data-usage-tip-colors=/, 'colors travel inside the structured tip payload');
   assert.doesNotMatch(modHtml, /class="usage-bar"[^>]*\btitle=/, 'model bars must not use native title tooltips');
   assert.doesNotMatch(modHtml, /class="usage-model"[^>]*\btitle=/, 'model rows must not use native title tooltips');
 
-  const cellTipHtml = usageUi.tooltipHtml('2026-11-19 · 1,500 tokens · 2 request(s)\nUncached 500 · Cache read 600 · Cache write 200 · Output 200');
+  const cellTipHtml = usageUi.tooltipHtml(JSON.stringify({
+    title: '2026-11-19',
+    meta: '2 request(s)',
+    total: '1,500 tokens',
+    groups: [[
+      { label: 'Uncached', value: '500' },
+      { label: 'Cache read', value: '600' },
+      { label: 'Cache write', value: '200' },
+      { label: 'Output', value: '200' },
+    ]],
+  }));
   assert.match(cellTipHtml, /class="usage-tip-title">2026-11-19<\/span>/);
   assert.match(cellTipHtml, /class="usage-tip-meta">2 request\(s\)<\/span>/);
   assert.match(cellTipHtml, /class="usage-tip-total">1,500 tokens<\/div>/);
   assert.match(cellTipHtml, /class="usage-tip-k">Uncached<\/span><span class="usage-tip-v">500<\/span>/);
   assert.match(cellTipHtml, /class="usage-tip-k">Cache read<\/span><span class="usage-tip-v">600<\/span>/);
 
-  const barTipHtml = usageUi.tooltipHtml(
-    '2026-11-19 · 1,500 tokens · 2 request(s)\nGemini <4>: 1,000\nOther models: 500',
-    '#388bfd|rgba(142, 142, 147, 0.55)',
-  );
+  const barTipHtml = usageUi.tooltipHtml({
+    title: '2026-11-19',
+    meta: '2 request(s)',
+    total: '1,500 tokens',
+    groups: [[
+      { label: 'Gemini <4>', value: '1,000', color: '#388bfd' },
+      { label: 'Other models', value: '500', color: 'rgba(142, 142, 147, 0.55)' },
+    ]],
+  });
   assert.match(barTipHtml, /style="background:#388bfd"><\/i>Gemini &lt;4&gt;<\/span><span class="usage-tip-v">1,000<\/span>/);
   assert.match(barTipHtml, /style="background:rgba\(142, 142, 147, 0\.55\)"><\/i>Other models<\/span><span class="usage-tip-v">500<\/span>/);
 
-  const unsafeColorHtml = usageUi.tooltipHtml('2026-11-19 · 100 tokens · 1 request(s)\nModel: 100', 'red;background:url(x)');
+  const unsafeColorHtml = usageUi.tooltipHtml({
+    title: '2026-11-19',
+    groups: [[{ label: 'Model', value: '100', color: 'red;background:url(x)' }]],
+  });
   assert.doesNotMatch(unsafeColorHtml, /usage-tip-dot/, 'invalid CSS colors are stripped');
 
-  const rowTipHtml = usageUi.tooltipHtml('非缓存输入 500 · 缓存读取 800 · 缓存写入 300 · 输出 400 · 2 次请求\nHigh: 1,000 (50%) · 1 次请求');
+  const rowTipHtml = usageUi.tooltipHtml({
+    meta: '2 次请求',
+    groups: [
+      [{ label: '非缓存输入', value: '500' }],
+      [{ label: 'High', value: '1,000 (50%) · 1 次请求' }],
+    ],
+  });
   assert.match(rowTipHtml, /class="usage-tip-meta">2 次请求<\/span>/);
   assert.match(rowTipHtml, /class="usage-tip-k">非缓存输入<\/span><span class="usage-tip-v">500<\/span>/);
   assert.match(rowTipHtml, /class="usage-tip-k">High<\/span><span class="usage-tip-v">1,000 \(50%\) · 1 次请求<\/span>/);
 
-  assert.match(usageUi.tooltipHtml('2026-11-18'), /class="usage-tip-prose">2026-11-18<\/div>/);
+  assert.match(usageUi.tooltipHtml(JSON.stringify({ prose: '2026-11-18' })), /class="usage-tip-prose">2026-11-18<\/div>/);
+  assert.match(usageUi.tooltipHtml('2026-11-18'), /class="usage-tip-prose">2026-11-18<\/div>/, 'plain string falls back to prose');
 });
 
 test('the sidebar floating usage tooltip positions within viewport bounds and hides on leave, scroll, redraw, and tab switch', async () => {
   const data = snapshot({ showUsageActivity: true, showModelUsage: true });
-  const { context, poll, emitRoot, emitWindow, tooltip, click } = await openSidebar(data, { enabled: true, ...history }, { width: 320, height: 500 });
+  const { context, poll, emitRoot, emitWindow, windowListenerOptions, tooltip, click } = await openSidebar(data, { enabled: true, ...history }, { width: 320, height: 500 });
   await poll();
   await poll();
   assert.equal(tooltip.hidden, true);
+  const scrollOpts = windowListenerOptions.get('scroll');
+  assert.equal(scrollOpts?.passive, true, 'scroll listener stays passive');
+  assert.equal(scrollOpts?.capture, true, 'scroll listener captures inner container scrolls');
 
   const attrs = new Map([
-    ['data-usage-tip', '2026-11-19 · 1,500 tokens · 2 request(s)\nGemini 4 Argon: 1,000'],
-    ['data-usage-tip-colors', '#388bfd'],
+    ['data-usage-tip', JSON.stringify({
+      title: '2026-11-19',
+      meta: '2 request(s)',
+      total: '1,500 tokens',
+      groups: [[{ label: 'Gemini 4 Argon', value: '1,000', color: '#388bfd' }]],
+    })],
   ]);
   const hovered = {
     getAttribute: k => attrs.get(k) ?? null,

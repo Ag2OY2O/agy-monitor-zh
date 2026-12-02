@@ -63,7 +63,13 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
   const tokensOf = (bucket = {}) => (bucket.uncached || 0) + (bucket.cacheRead || 0) + (bucket.cacheWrite || 0) + (bucket.output || 0);
   const exact = value => Number(value || 0).toLocaleString('en-US');
   const requestsText = (count, t) => t.usageRequests.replace('{n}', exact(count));
-  const breakdownLine = (bucket, t) => `${t.usageUncached} ${exact(bucket.uncached)} · ${t.usageCacheRead} ${exact(bucket.cacheRead)} · ${t.usageCacheWrite} ${exact(bucket.cacheWrite)} · ${t.usageOutput} ${exact(bucket.output)}`;
+  const breakdownRows = (bucket, t) => [
+    { label: t.usageUncached, value: exact(bucket.uncached) },
+    { label: t.usageCacheRead, value: exact(bucket.cacheRead) },
+    { label: t.usageCacheWrite, value: exact(bucket.cacheWrite) },
+    { label: t.usageOutput, value: exact(bucket.output) },
+  ];
+  const tipAttr = spec => ` data-usage-tip="${escapeHtml(JSON.stringify(spec))}"`;
 
   function usageTotals(data = {}, today = localDay()) {
     const week = weekStart(today);
@@ -131,7 +137,7 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
   }
   function activityHtml(data, { today = localDay(), scale = 'day', language = 'en' } = {}) {
     const t = dictionaries[language] || dictionaries.en;
-    const head = `<div class="usage-head"><span class="usage-title" data-usage-tip="${escapeHtml(t.usageScopeTip)}">${escapeHtml(t.usageActivity)}</span><span class="usage-seg" role="group">`
+    const head = `<div class="usage-head"><span class="usage-title"${tipAttr({ prose: t.usageScopeTip })}>${escapeHtml(t.usageActivity)}</span><span class="usage-seg" role="group">`
       + [['day', t.usageDaily], ['week', t.usageWeekly]].map(([value, label]) => `<button type="button" data-usage-scale="${value}" aria-pressed="${value === scale}">${escapeHtml(label)}</button>`).join('')
       + '</span></div>';
     if (!data) return head + `<div class="usage-note">${escapeHtml(t.usageLoading)}</div>`;
@@ -142,19 +148,23 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
     const view = activityView(data, { today, scale });
     const monthName = new Intl.DateTimeFormat(language, { month: 'short', timeZone: 'UTC' });
     const totalTip = (value, part, extra = '') => {
-      const lines = value > 0
-        ? [`${exact(value)} tokens · ${requestsText(part.requests, t)}`, breakdownLine(part, t)]
-        : ['0 tokens'];
-      if (extra) lines.push(extra);
-      return lines.join('\n');
+      if (value > 0) {
+        return {
+          title: `${exact(value)} tokens`,
+          meta: requestsText(part.requests, t),
+          groups: [breakdownRows(part, t)],
+          ...(extra ? { notes: [extra] } : {}),
+        };
+      }
+      return extra ? { title: '0 tokens', notes: [extra] } : { prose: '0 tokens' };
     };
-    const total = (key, value, part, extra = '') => `<div class="usage-total" data-usage-tip="${escapeHtml(totalTip(value, part, extra))}"><span>${escapeHtml(t[key])}</span><b>${formatTokens(value)}</b></div>`;
+    const total = (key, value, part, extra = '') => `<div class="usage-total"${tipAttr(totalTip(value, part, extra))}><span>${escapeHtml(t[key])}</span><b>${formatTokens(value)}</b></div>`;
     const span = item => (item.from === item.to ? item.from : `${item.from} – ${item.to}`);
     const cellTip = item => (item.tokens
-      ? `${span(item)} · ${exact(item.tokens)} tokens · ${requestsText(item.requests, t)}\n${breakdownLine(item, t)}`
-      : span(item));
+      ? { title: span(item), meta: requestsText(item.requests, t), total: `${exact(item.tokens)} tokens`, groups: [breakdownRows(item, t)] }
+      : { prose: span(item) });
     const cell = item => (item.future ? '<i class="usage-cell" data-future></i>'
-      : `<i class="usage-cell" data-level="${item.level}" data-usage-tip="${escapeHtml(cellTip(item))}"></i>`);
+      : `<i class="usage-cell" data-level="${item.level}"${tipAttr(cellTip(item))}></i>`);
     const since = [totals.since && t.usageSince.replace('{date}', totals.since), requestsText(totals.requests, t)].filter(Boolean).join(' · ');
     return head
       + `<div class="usage-totals">${total('usageToday', totals.today, totals.parts.today)}${total('usageThisWeek', totals.week, totals.parts.week)}${total('usageThisMonth', totals.month, totals.parts.month)}${total('usageAllTime', totals.all, totals.parts.all, t.usageAllTimeNote)}</div>`
@@ -315,7 +325,7 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
   function modelsHtml(data, { today = localDay(), period = 'day', shift = 0, language = 'en', showUnread = true } = {}) {
     const unit = SPANS[period] ? period : 'day';
     const t = dictionaries[language] || dictionaries.en;
-    const head = `<div class="usage-head"><span class="usage-title" data-usage-tip="${escapeHtml(t.usageScopeTip)}">${escapeHtml(t.usageByModel)}</span><span class="usage-seg" role="group">`
+    const head = `<div class="usage-head"><span class="usage-title"${tipAttr({ prose: t.usageScopeTip })}>${escapeHtml(t.usageByModel)}</span><span class="usage-seg" role="group">`
       + [['day', t.usageDay], ['week', t.usageWeek], ['month', t.usageMonth]].map(([value, label]) => `<button type="button" data-usage-period="${value}" aria-pressed="${value === unit}">${escapeHtml(label)}</button>`).join('')
       + '</span></div>';
     const note = text => `<div class="usage-note">${escapeHtml(text)}</div>`;
@@ -329,105 +339,82 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
     const stride = unit === 'week' ? 2 : 1;
     const bar = (item, index) => {
       const weight = view.max > 0 ? Math.round(item.tokens / view.max * 1000) : 0;
-      const barColors = [];
-      const lines = item.tokens
-        ? [`${item.name} · ${exact(item.tokens)} tokens · ${requestsText(item.requests, t)}`, ...item.parts.map((tokens, slot) => {
-          if (!tokens) return '';
-          barColors.push(view.series[slot].color);
-          return `${nameOf(view.series[slot])}: ${exact(tokens)}`;
-        }).filter(Boolean)]
-        : [item.name];
-      const colorsAttr = barColors.length ? ` data-usage-tip-colors="${escapeHtml(barColors.join('|'))}"` : '';
-      return `<div class="usage-bar" data-usage-tip="${escapeHtml(lines.join('\n'))}"${colorsAttr}><span style="flex:${1000 - weight} 0 0"></span>`
+      const barTip = item.tokens
+        ? {
+          title: item.name,
+          meta: requestsText(item.requests, t),
+          total: `${exact(item.tokens)} tokens`,
+          groups: [item.parts.map((tokens, slot) => (tokens
+            ? { label: nameOf(view.series[slot]), value: exact(tokens), color: view.series[slot].color }
+            : null)).filter(Boolean)],
+        }
+        : { prose: item.name };
+      return `<div class="usage-bar"${tipAttr(barTip)}><span style="flex:${1000 - weight} 0 0"></span>`
         + (item.tokens ? `<span class="usage-bar-stack" style="flex:${weight} 0 0">${item.parts.map((tokens, slot) => (tokens ? `<i style="flex:${Math.max(1, Math.round(tokens / item.tokens * 1000))} 0 0;background:${view.series[slot].color}"></i>` : '')).join('')}</span>` : '')
         + ((view.bars.length - 1 - index) % stride === 0 ? `<span class="usage-bar-x">${escapeHtml(item.label)}</span>` : '')
         + '</div>';
     };
     const rowTip = entry => {
-      const lines = [`${breakdownLine(entry, t)} · ${requestsText(entry.requests, t)}`];
+      const groups = [breakdownRows(entry, t)];
       if (entry.name === null && entry.families.length) {
-        for (const fam of entry.families) {
-          const pct = Math.round(fam.tokens / entry.tokens * 100);
-          lines.push(`${fam.name || t.usageUnknownModel}: ${exact(fam.tokens)} (${pct}%) · ${requestsText(fam.requests, t)}`);
-        }
+        groups.push(entry.families.map(fam => ({
+          label: fam.name || t.usageUnknownModel,
+          value: `${exact(fam.tokens)} (${Math.round(fam.tokens / entry.tokens * 100)}%) · ${requestsText(fam.requests, t)}`,
+        })));
       } else if (entry.tiers.some(item => item.tier)) {
-        for (const item of entry.tiers) {
-          const pct = Math.round(item.tokens / entry.tokens * 100);
-          lines.push(`${item.tier || t.usageDefaultTier}: ${exact(item.tokens)} (${pct}%) · ${requestsText(item.requests, t)}`);
-        }
+        groups.push(entry.tiers.map(item => ({
+          label: item.tier || t.usageDefaultTier,
+          value: `${exact(item.tokens)} (${Math.round(item.tokens / entry.tokens * 100)}%) · ${requestsText(item.requests, t)}`,
+        })));
       }
-      return lines.join('\n');
+      return { meta: requestsText(entry.requests, t), groups };
     };
-    const row = entry => `<div class="usage-model" data-usage-tip="${escapeHtml(rowTip(entry))}">`
+    const row = entry => `<div class="usage-model"${tipAttr(rowTip(entry))}>`
       + `<span class="usage-dot" style="background:${entry.color}"></span><span class="usage-model-name">${escapeHtml(nameOf(entry))}</span>`
       + `<span class="usage-model-share">${Math.round(entry.tokens / view.tokens * 100)}%</span><span class="usage-model-tokens">${formatTokens(entry.tokens)}</span></div>`;
     const totalTip = view.tokens > 0
-      ? `${exact(view.tokens)} tokens · ${requestsText(view.requests, t)}\n${breakdownLine(view.parts, t)}`
-      : '0 tokens';
+      ? { title: `${exact(view.tokens)} tokens`, meta: requestsText(view.requests, t), groups: [breakdownRows(view.parts, t)] }
+      : { prose: '0 tokens' };
     return head
       + `<div class="usage-nav">${step(-1, t.usageOlder, view.older)}<span class="usage-range" title="${escapeHtml(view.range)}">${escapeHtml(view.range)}</span>${step(1, t.usageNewer, view.newer)}`
-      + `<span class="usage-nav-total" data-usage-tip="${escapeHtml(totalTip)}">${formatTokens(view.tokens)} · ${escapeHtml(requestsText(view.requests, t))}</span></div>`
+      + `<span class="usage-nav-total"${tipAttr(totalTip)}>${formatTokens(view.tokens)} · ${escapeHtml(requestsText(view.requests, t))}</span></div>`
       + `<div class="usage-bars" role="img" aria-label="${escapeHtml(t.usageByModel)}">${view.bars.map(bar).join('')}</div>`
       + (view.models.length ? `<div class="usage-models">${view.models.map(row).join('')}</div>` : note(t.usageNoneInRange))
       + unread;
   }
   const SAFE_COLOR_RE = /^(?:#[0-9a-f]{3,8}|rgba?\([\d.,\s%]+\))$/i;
-  const BREAKDOWN_PART_RE = /^(.+?)\s+([\d,]+)$/;
-  function parseBreakdown(line) {
-    const parts = line.split(' · ');
-    if (parts.length < 4) return null;
-    const rows = [];
-    for (let index = 0; index < 4; index++) {
-      const match = BREAKDOWN_PART_RE.exec(parts[index]);
-      if (!match) return null;
-      rows.push([match[1], match[2]]);
+  function parseTooltipSpec(input) {
+    if (!input) return null;
+    if (typeof input === 'object') return input;
+    const raw = String(input).trim();
+    if (!raw) return null;
+    if (raw.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+      } catch {}
     }
-    return { rows, trailing: parts.slice(4).join(' · ') };
+    return { prose: raw };
   }
-  function tooltipHtml(text, colorsAttr = '') {
-    const lines = String(text || '').split('\n').map(line => line.trim()).filter(Boolean);
-    if (!lines.length) return '';
-    const colors = colorsAttr ? String(colorsAttr).split('|').map(c => (SAFE_COLOR_RE.test(c.trim()) ? c.trim() : '')) : [];
+  function tooltipHtml(input) {
+    const spec = parseTooltipSpec(input);
+    if (!spec) return '';
     const chunks = [];
-    const renderRows = rows => `<div class="usage-tip-rows">${rows.map(({ label, value, color }) => `<div class="usage-tip-row"><span class="usage-tip-k">${color ? `<i class="usage-tip-dot" style="background:${color}"></i>` : ''}${escapeHtml(label)}</span><span class="usage-tip-v">${escapeHtml(value)}</span></div>`).join('')}</div>`;
-    const first = lines[0];
-    const firstBreakdown = parseBreakdown(first);
-    let bodyStart = 1;
-    if (firstBreakdown) {
-      if (firstBreakdown.trailing) chunks.push(`<div class="usage-tip-head"><span class="usage-tip-meta">${escapeHtml(firstBreakdown.trailing)}</span></div>`);
-      chunks.push(renderRows(firstBreakdown.rows.map(([label, value]) => ({ label, value, color: '' }))));
-    } else if (lines.length === 1 && !first.includes(' · ')) {
-      chunks.push(`<div class="usage-tip-prose">${escapeHtml(first)}</div>`);
-      bodyStart = lines.length;
-    } else {
-      const headParts = first.split(' · ');
-      if (headParts.length >= 3) {
-        chunks.push(`<div class="usage-tip-head"><span class="usage-tip-title">${escapeHtml(headParts[0])}</span><span class="usage-tip-meta">${escapeHtml(headParts.slice(2).join(' · '))}</span></div>`);
-        chunks.push(`<div class="usage-tip-total">${escapeHtml(headParts[1])}</div>`);
-      } else if (headParts.length === 2) {
-        chunks.push(`<div class="usage-tip-head"><span class="usage-tip-title">${escapeHtml(headParts[0])}</span><span class="usage-tip-meta">${escapeHtml(headParts[1])}</span></div>`);
-      } else {
-        chunks.push(`<div class="usage-tip-head"><span class="usage-tip-title">${escapeHtml(first)}</span></div>`);
-      }
+    const renderRows = rows => `<div class="usage-tip-rows">${rows.map(row => {
+      const color = row?.color && SAFE_COLOR_RE.test(String(row.color).trim()) ? String(row.color).trim() : '';
+      return `<div class="usage-tip-row"><span class="usage-tip-k">${color ? `<i class="usage-tip-dot" style="background:${color}"></i>` : ''}${escapeHtml(row?.label ?? '')}</span><span class="usage-tip-v">${escapeHtml(row?.value ?? '')}</span></div>`;
+    }).join('')}</div>`;
+    const groups = Array.isArray(spec.groups) ? spec.groups.filter(g => Array.isArray(g) && g.length) : [];
+    const notes = Array.isArray(spec.notes) ? spec.notes.filter(Boolean) : [];
+    if (spec.prose && !spec.title && !spec.meta && !spec.total && !groups.length && !notes.length) {
+      return `<div class="usage-tip-prose">${escapeHtml(spec.prose)}</div>`;
     }
-    const kvRows = [];
-    const notes = [];
-    let colorIndex = 0;
-    for (let index = bodyStart; index < lines.length; index++) {
-      const line = lines[index];
-      const breakdown = parseBreakdown(line);
-      if (breakdown) {
-        chunks.push(renderRows(breakdown.rows.map(([label, value]) => ({ label, value, color: '' }))));
-        continue;
-      }
-      const sep = line.indexOf(': ');
-      if (sep > 0) {
-        kvRows.push({ label: line.slice(0, sep), value: line.slice(sep + 2), color: colors[colorIndex++] || '' });
-      } else {
-        notes.push(line);
-      }
+    if (spec.title || spec.meta) {
+      chunks.push(`<div class="usage-tip-head">${spec.title ? `<span class="usage-tip-title">${escapeHtml(spec.title)}</span>` : ''}${spec.meta ? `<span class="usage-tip-meta">${escapeHtml(spec.meta)}</span>` : ''}</div>`);
     }
-    if (kvRows.length) chunks.push(renderRows(kvRows));
+    if (spec.total) chunks.push(`<div class="usage-tip-total">${escapeHtml(spec.total)}</div>`);
+    if (spec.prose) chunks.push(`<div class="usage-tip-prose">${escapeHtml(spec.prose)}</div>`);
+    for (const group of groups) chunks.push(renderRows(group));
     for (const note of notes) chunks.push(`<div class="usage-tip-foot">${escapeHtml(note)}</div>`);
     return chunks.join('');
   }
