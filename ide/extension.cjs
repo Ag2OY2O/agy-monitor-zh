@@ -138,7 +138,7 @@ exports.activate = async function activate(context) {
       const paygo = !pools?.stale && quotaAvailability(pools?.groups, mode) === 'paygo';
       const cli = !pools?.groups.length && !paygo && cliSample && Date.now() - cliSample.at < 120_000 ? cliSample : null;
       return { ...data, conversationId: id, prefs, quotaGroups: pools?.groups.length ? pools.groups : cli?.groups ?? [],
-        quotaStaleAt: !cli && pools?.stale ? pools.at : null, cloudPaygo: paygo,
+        quotaStaleAt: !cli && pools?.stale ? pools.at : null, quotaPaused: !cli && pools?.paused === true, cloudPaygo: paygo,
         ideInfo: { paygo, cliAt: cli?.at, unavailable: cli?.unavailable,
           canReadCli: !paygo && !pools?.groups.length, cloud: !!remote,
           diagnostic: remote && ['uninitialized','waiting-for-data'].includes(diag.state) ? 'cloud' : diag.state, root: roots.root,

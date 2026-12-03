@@ -23,6 +23,7 @@ import { buildLaunchView, createWallpaperStore, launchSignature } from './launch
 import { PET_STATES, buildPetView, createPetImageStore, petSignature } from './input_pet.mjs';
 import { CURRENT_VERSION, RELEASES_URL, VERSION_ROUTE, createVersionChecker } from './version_check.mjs';
 import { createPluginUpdater, UPDATE_ROUTE } from './version_update.mjs';
+import { classifyQuotaFailure, createQuotaScheduler } from './quota_scheduler.mjs';
 
 const settingsStore = createSettingsStore();
 const bubbleColorStore = createBubbleColorStore();
@@ -53,27 +54,19 @@ function conversationDirectories(dataDir) {
 const conversationDirs = conversationDirectories(process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR);
 const petSupported = process.platform === 'win32' && basename(dirname(conversationDirs[0])).toLowerCase() === 'antigravity';
 
-const NO_QUOTA = { quotaGroups: [], cloudPaygo: false, hideQuota: false };
+const NO_QUOTA = { quotaGroups: [], cloudPaygo: false, hideQuota: false, quotaPaused: false, quotaStaleAt: null };
 let cachedQuota = null;
-let lastQuotaFetchMs = 0;
-const QUOTA_TTL_MS = 5000;
-let quotaPromise = null;
+let lastQuotaSuccessAt = 0;
+let quotaManaged = false;
+let deckPageActive = false;
+let sidebarLastSeenAt = 0;
+const SIDEBAR_ACTIVE_TTL_MS = 3500;
+const convTurnState = new Map();
 
-async function fetchQuota() {
-  const now = Date.now();
-  if (cachedQuota && now - lastQuotaFetchMs < QUOTA_TTL_MS) {
-    return cachedQuota;
-  }
-  if (quotaPromise) return quotaPromise;
-  quotaPromise = loadQuota();
-  try { return await quotaPromise; }
-  finally { quotaPromise = null; }
-}
-
-async function loadQuota() {
+async function loadQuotaOnce() {
   const lsAddr = process.env.ANTIGRAVITY_LS_ADDRESS;
   const csrf = process.env.ANTIGRAVITY_CSRF_TOKEN;
-  if (!lsAddr || !csrf) return cachedQuota || NO_QUOTA;
+  if (!lsAddr || !csrf) return { ok: false, kind: 'transient' };
   const request = method => loopbackFetch(`http://${lsAddr}/exa.language_server_pb.LanguageServerService/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-codeium-csrf-token': csrf },
@@ -82,9 +75,15 @@ async function loadQuota() {
   });
   try {
     const res = await request('RetrieveUserQuotaSummary');
-    if (!res.ok) return cachedQuota || NO_QUOTA;
+    if (!res.ok) {
+      let body = null;
+      try { body = await res.json(); } catch {}
+      return { ok: false, kind: classifyQuotaFailure({ status: res.status, body }), status: res.status, body };
+    }
     const data = await res.json();
-    if (!data || typeof data !== 'object' || Array.isArray(data)) return cachedQuota || NO_QUOTA;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return { ok: false, kind: 'transient' };
+    }
     const groups = data?.response?.groups ?? data?.groups;
     const quotaGroups = Array.isArray(groups) ? groups : [];
     let cloudPaygo = false;
@@ -98,11 +97,64 @@ async function loadQuota() {
       } catch {} // Optional detection must not restart the sidecar.
     }
     cachedQuota = { quotaGroups, cloudPaygo, hideQuota: quotaGroups.length === 0 };
-    lastQuotaFetchMs = Date.now();
-    return cachedQuota;
-  } catch {
-    return cachedQuota || NO_QUOTA;
+    lastQuotaSuccessAt = Date.now();
+    return { ok: true, quota: cachedQuota };
+  } catch (error) {
+    return { ok: false, kind: classifyQuotaFailure({ error }), error };
   }
+}
+
+const quotaScheduler = createQuotaScheduler({
+  fetcher: loadQuotaOnce,
+  initialActive: false,
+});
+
+function syncQuotaActivity() {
+  if (!quotaManaged) return;
+  const sidebarActive = sidebarLastSeenAt > 0 && Date.now() - sidebarLastSeenAt < SIDEBAR_ACTIVE_TTL_MS;
+  quotaScheduler.setActive(deckPageActive || sidebarActive);
+}
+
+function observeConversationCompletion(convId, snapshot) {
+  if (!quotaManaged || !convId || !snapshot?.turnSpeed) return;
+  const isActive = snapshot.turnSpeed.hasActiveStep === true;
+  const completedAtMs = Number(snapshot.turnSpeed.completedAtMs || 0);
+  const prev = convTurnState.get(convId);
+  if (prev) {
+    if ((prev.active && !isActive) || (!isActive && completedAtMs > prev.completedAtMs)) {
+      quotaScheduler.notifyCompletion();
+    }
+  }
+  if (convTurnState.size > 64 && !convTurnState.has(convId)) convTurnState.clear();
+  convTurnState.set(convId, { active: isActive, completedAtMs });
+}
+
+function buildQuotaPayload() {
+  const st = quotaScheduler.getState();
+  const base = cachedQuota || NO_QUOTA;
+  const paused = st.paused === true;
+  const stale = paused || (st.consecutiveErrors > 0 && lastQuotaSuccessAt > 0);
+  return {
+    quotaGroups: base.quotaGroups,
+    cloudPaygo: base.cloudPaygo,
+    hideQuota: paused ? false : base.hideQuota,
+    quotaPaused: paused,
+    quotaStaleAt: stale && lastQuotaSuccessAt > 0 ? lastQuotaSuccessAt : null,
+  };
+}
+
+async function fetchQuota() {
+  // In managed sidecar mode, readers strictly read cached memory and never
+  // bypass the scheduler to hit upstream on 1s ticks.
+  if (quotaManaged) return buildQuotaPayload();
+  // Unmanaged mode (e.g. direct unit tests importing inspectConversation):
+  // allow on-demand fetch when cache is cold or due.
+  const st = quotaScheduler.getState();
+  const now = Date.now();
+  if (!st.paused && (lastQuotaSuccessAt === 0 || now >= st.nextDueAt)) {
+    await quotaScheduler.refreshNow({ reason: 'on-demand', force: true });
+  }
+  return buildQuotaPayload();
 }
 
 let lastDeckConvId = null; // '' when on New Conversation page, or uuid when on /c/<uuid>
@@ -207,6 +259,7 @@ async function readSelectedConversation(convId, allowLatest, subagentOnly = fals
   touchActiveConversation(basename(dbPath, '.db'));
 
   const snapshot = conversationCache.read(dbPath, wantsTurnMetrics(prefs));
+  if (snapshot && !subagentOnly) observeConversationCompletion(basename(dbPath, '.db'), snapshot);
   // Desktop pet reads the same cache. Keep turn metrics hidden in the capsule
   // payload when their own setting is turned off.
   // 'side': a full conversation shown in a side chat tab. Render it through the
@@ -474,6 +527,8 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
   app.api('/api/context', () => ({ status: 405, headers: { Allow: 'POST' }, contentType: 'application/json',
     body: JSON.stringify({ uiVersion: PANEL_VERSION }) }), 'GET');
   app.api('/api/context', async (data) => {
+    sidebarLastSeenAt = Date.now();
+    syncQuotaActivity();
     const deckCdp = deckInjector?.status?.() ?? 'unknown';
     // Full View changes the sidecar's conversation; opening a child tab
     // beside its parent does not. Neither should depend on the last CDP footer.
@@ -485,6 +540,10 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
       deckCdpInfo: cdpNotice.info(deckCdp),
       availableModels: deckInjector?.models?.(conversationId) ?? [],
     };
+  }, 'POST');
+  app.api('/api/quota/refresh', () => {
+    quotaScheduler.requestManualRefresh();
+    return { ok: true };
   }, 'POST');
   app.api('/api/usage', (data) => inspectUsage(settingsStore.read(), data?.conversationId ?? app.config?.conversationId ?? ''), 'POST');
   app.api('/api/settings', (data) => {
@@ -503,11 +562,14 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
   return app;
 }
 if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SIDECAR_WEB_PORT)) {
+  quotaManaged = true;
   const injector = deckInjector = startDeckInjector(inspectConversation, {
     productRoots: conversationDirs.map(dir => dirname(dir)),
     needsCloudTelemetry: convId => !resolveConversationDb(convId, false),
     onCloudTelemetry: rememberCloudTelemetry,
     onStatus: state => cdpNotice.observe(state),
+    onActivityState: active => { deckPageActive = active === true; syncQuotaActivity(); },
+    onManualQuotaRefresh: () => quotaScheduler.requestManualRefresh(),
     onEffortSettingsPatch: patch => settingsStore.update(patch),
     onBubbleColorPatch: patches => bubbleColorStore.applyPatches(patches),
     readBubbleColors: convId => bubbleColorStore.readConversation(convId),
@@ -549,6 +611,7 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
     stopping = true;
     stopLsWatchdog();
     stopWatching();
+    quotaScheduler.dispose();
     clearInterval(petTimer);
     desktopPet?.stop();
     console.log('[agy-capsule] restarting/stopping:', reason);

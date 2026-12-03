@@ -3165,19 +3165,23 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         }
       });
     }
-    function renderQuota(groups, now, staleAt) {
+    function renderQuota(groups, now, staleAt, paused = false) {
       const root = document.getElementById('quota-root');
       const quotaGroups = presentation.quotaView(groups, prefs, labels, now);
       const useBar = presentation.appearance(prefs).quotaIndicator === 'bar';
-      const staleNote = presentation.quotaStaleNote(staleAt, prefs);
-      const sig = JSON.stringify([prefs.language, useBar, quotaGroups, staleNote]);
+      const staleNote = presentation.quotaStaleNote(staleAt, prefs, paused === true);
+      const sig = JSON.stringify([prefs.language, useBar, quotaGroups, staleNote, paused === true]);
       if (sig === quotaSig) return;
-      if (quotaGroups.length === 0) {
+      if (quotaGroups.length === 0 && !paused) {
         root.replaceChildren();
         quotaSig = sig;
         return;
       }
-      let html = staleNote ? '<small>' + presentation.escapeHtml(staleNote) + '</small>' : '';
+      let html = staleNote
+        ? (paused
+            ? '<small data-quota-retry="1" style="cursor:pointer" title="Click to retry">' + presentation.escapeHtml(staleNote) + '</small>'
+            : '<small>' + presentation.escapeHtml(staleNote) + '</small>')
+        : '';
       for (const g of quotaGroups) {
         html += '<div class="quota-group">';
         html += '<div class="quota-group-title">' + presentation.escapeHtml(g.title) + '</div>';
@@ -3196,6 +3200,12 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         html += '</div>';
       }
       root.innerHTML = html;
+      const retryEl = root.querySelector('[data-quota-retry]');
+      if (retryEl) {
+        retryEl.addEventListener('click', () => {
+          void postApi('/api/quota/refresh', {}, AbortSignal.timeout(4000)).catch(() => {});
+        });
+      }
       presentation.applyQuotaTooltips(root, labels);
       quotaSig = sig;
     }
@@ -3299,7 +3309,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         statsSig = sig;
       }
       renderCache(d, now);
-      renderQuota(d.quotaGroups, now, d.quotaStaleAt);
+      renderQuota(d.quotaGroups, now, d.quotaStaleAt, d.quotaPaused === true);
     }
 
     function renderCache(d, now) {

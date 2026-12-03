@@ -16,6 +16,7 @@ import { LAUNCH_PANEL_CSS, createLaunchPanelRuntime } from './launch_panel.mjs';
 import { INPUT_PET_CSS, PET_SPRITE_SVG, createInputPetRuntime } from './input_pet.mjs';
 import { createUpstreamEffort } from './effort_upstream.mjs';
 import { readCloudTrajectory } from './cloud_telemetry.mjs';
+import { classifyQuotaFailure, createQuotaScheduler } from './quota_scheduler.mjs';
 import { createPresentation, getPresentationScript } from './ui.mjs';
 
 const { escapeHtml, appearance, cacheView, contextBreakdown, quotaView, quotaStaleNote, makeRingSvg } = createPresentation();
@@ -1092,6 +1093,9 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
       grp.querySelector('.dk-pill').addEventListener('click', (event) => {
         event.stopPropagation();
         root._refreshCacheTooltip?.();
+        if (grp.dataset.el === 'grpQuota') {
+          try { window.__agyCapsuleQuotaManualRefresh?.(); } catch {}
+        }
         const wasPinned = root._pinnedGroup === grp;
         closePinned();
         if (wasPinned) {
@@ -1694,7 +1698,7 @@ function toView(d) {
   const quotaSummaryGroups = quotaGroups.map(({ title, rawName, modelsInGroup, q5h, qWk }) => ({ title, rawName, modelsInGroup, q5h, qWk }));
   const useBar = appearance(d.prefs).quotaIndicator === 'bar';
   let quotaHtml = '<div class="dk-panel-content">';
-  const staleNote = quotaStaleNote(d.quotaStaleAt, d.prefs);
+  const staleNote = quotaStaleNote(d.quotaStaleAt, d.prefs, d.quotaPaused === true);
   if (staleNote) quotaHtml += '<small>' + escapeHtml(staleNote) + '</small>';
   for (const g of quotaGroups) {
     quotaHtml += '<div class="dk-q-group" data-pool="' + escapeHtml(g.rawName) + '">';
@@ -1776,12 +1780,22 @@ export function createQuotaSnapshot(now = Date.now) {
   return {
     observe(sample) {
       if (sample && Array.isArray(sample.groups) && Number.isFinite(sample.at)) {
-        last = sample; // An authoritative empty list clears any former paid quotas.
-      } else if (last) last = { ...last, stale: true };
+        last = { ...sample, stale: Boolean(sample.stale), paused: Boolean(sample.paused) }; // An authoritative empty list clears any former paid quotas.
+      } else if (sample && sample.paused) {
+        last = last
+          ? { ...last, stale: true, paused: true }
+          : { groups: [], at: 0, billingMode: 'unknown', stale: true, paused: true };
+      } else if (last) {
+        last = { ...last, stale: true, paused: Boolean(sample?.paused) };
+      }
     },
     read() {
-      if (!last || now() - last.at >= 120_000) { last = null; return null; }
-      return now() - last.at >= 30_000 ? { ...last, stale: true } : last;
+      if (!last) return null;
+      if (last.paused) return { ...last, stale: true, paused: true };
+      // With 60s +/- 15s jitter and background pause, do not drop valid data
+      // after 2 minutes; only mark stale on explicit errors or prolonged age.
+      if (last.at > 0 && now() - last.at >= 10 * 60_000) return { ...last, stale: true };
+      return last;
     },
   };
 }
@@ -1831,8 +1845,47 @@ function installRuntime(owner, hash) {
   let nextPaneId = 1;
   const mainHosts = new Map();
   const quotas = createQuotaSnapshot();
-  let nextQuotaRead = 0, readingQuota = false;
+  const composerTurnState = new Map();
   let disposed = false;
+  let manualQuotaRefreshSeq = 0;
+  let activeQuotaEntry = null;
+  const isPageActive = () => !document.hidden && (typeof document.hasFocus !== 'function' || document.hasFocus());
+  const composerQuotaScheduler = createQuotaScheduler({
+    initialActive: false,
+    fetcher: async () => {
+      const entry = activeQuotaEntry;
+      if (!entry || !entry.footer?.isConnected) return { ok: false, kind: 'transient' };
+      const billingMode = readBillingMode?.(entry.footer) || 'unknown';
+      try {
+        const groups = await readComposerQuota(entry.footer);
+        if (!groups) {
+          quotas.observe({ stale: true, paused: false });
+          return { ok: false, kind: 'transient' };
+        }
+        quotas.observe({ groups, at: Date.now(), billingMode });
+        return { ok: true };
+      } catch (error) {
+        const kind = classifyQuotaFailure({ error });
+        quotas.observe({ stale: true, paused: kind === 'rate_limited' });
+        return { ok: false, kind, error };
+      }
+    },
+    onUpdate: () => { if (!disposed) sync(true); },
+  });
+  const syncPageActivity = () => {
+    if (disposed) return;
+    composerQuotaScheduler.setActive(Boolean(activeQuotaEntry) && isPageActive());
+  };
+  const onPageActivityChange = () => syncPageActivity();
+  document.addEventListener?.('visibilitychange', onPageActivityChange);
+  window.addEventListener?.('blur', onPageActivityChange);
+  window.addEventListener?.('focus', onPageActivityChange);
+  const triggerManualQuotaRefresh = () => {
+    if (disposed) return;
+    manualQuotaRefreshSeq += 1;
+    if (activeQuotaEntry) composerQuotaScheduler.requestManualRefresh();
+  };
+  window.__agyCapsuleQuotaManualRefresh = triggerManualQuotaRefresh;
   const bubbleColors = createBubbleColorRuntime(BUBBLE_COLOR_PRESETS, BUBBLE_COLOR_CSS);
   const timeline = createTimelineRuntime(TIMELINE_CSS);
   const launchPanel = createLaunchPanelRuntime(LAUNCH_PANEL_CSS, findMainFooters);
@@ -1923,12 +1976,20 @@ function installRuntime(owner, hash) {
       const quotaEntry = candidates.find(entry => entry.primary && entry.footer.querySelector('button[data-testid="model-selector-trigger"]'))
         || candidates.find(entry => entry.footer.querySelector('button[data-testid="model-selector-trigger"]'))
         || candidates.find(entry => entry.primary)
-        || candidates[0];
-      if (quotaEntry && !readingQuota && Date.now() >= nextQuotaRead) {
-        readingQuota = true;
-        const billingMode = readBillingMode?.(quotaEntry.footer) || 'unknown';
-        readComposerQuota(quotaEntry.footer).then(groups => quotas.observe(groups && { groups, at: Date.now(), billingMode }), () => quotas.observe(null))
-          .finally(() => { readingQuota = false; nextQuotaRead = Date.now() + 15_000; });
+        || candidates[0]
+        || null;
+      activeQuotaEntry = quotaEntry;
+      syncPageActivity();
+      if (quotaEntry?.data?.turnSpeed) {
+        const key = quotaEntry.conversationId || quotaEntry.key;
+        const isActiveTurn = quotaEntry.data.turnSpeed.hasActiveStep === true;
+        const completedAtMs = Number(quotaEntry.data.turnSpeed.completedAtMs || 0);
+        const prev = composerTurnState.get(key);
+        if (prev && ((prev.active && !isActiveTurn) || (!isActiveTurn && completedAtMs > prev.completedAtMs))) {
+          composerQuotaScheduler.notifyCompletion();
+        }
+        if (composerTurnState.size > 32 && !composerTurnState.has(key)) composerTurnState.clear();
+        composerTurnState.set(key, { active: isActiveTurn, completedAtMs });
       }
     }
     for (const entry of mainHosts.values()) {
@@ -1936,8 +1997,10 @@ function installRuntime(owner, hash) {
         entry.footer.querySelector(':scope > [data-agy-capsule-main]')?._dispose?.();
       } else if (render) {
         const sample = entry.data.useComposerQuota && quotas.read();
+        const paused = entry.data.useComposerQuota ? Boolean(sample?.paused) : entry.data.quotaPaused === true;
         pageMount(toView(entry.data.useComposerQuota ? { ...entry.data, quotaGroups: sample?.groups ?? [],
-          quotaStaleAt: sample?.stale ? sample.at : null, hideQuota: !sample?.groups.length } : entry.data),
+          quotaStaleAt: sample?.stale && sample.at > 0 ? sample.at : null, quotaPaused: paused,
+          hideQuota: !paused && !sample?.groups.length } : entry.data),
           null, { footer: entry.footer, primary: entry.primary });
         window.__agyCapsuleCleanup = cleanupAllMain;
       }
@@ -2008,6 +2071,8 @@ function installRuntime(owner, hash) {
       let bubbleColorSync = null;
       try { bubbleColorSync = bubbleColors.readPendingPatches(); } catch {}
       return { owner, hash, path: location.pathname, hasFooter: !!primaryEntry,
+        pageActive: isPageActive(),
+        manualQuotaRefreshSeq,
         modelConversationId: primaryMeta.modelConversationId,
         modelFamilies: primaryMeta.modelFamilies,
         effortSync,
@@ -2096,6 +2161,13 @@ function installRuntime(owner, hash) {
       if (disposed) return;
       disposed = true;
       clearInterval(timer);
+      document.removeEventListener?.('visibilitychange', onPageActivityChange);
+      window.removeEventListener?.('blur', onPageActivityChange);
+      window.removeEventListener?.('focus', onPageActivityChange);
+      composerQuotaScheduler.dispose();
+      if (window.__agyCapsuleQuotaManualRefresh === triggerManualQuotaRefresh) {
+        delete window.__agyCapsuleQuotaManualRefresh;
+      }
       bubbleColors.dispose();
       timeline.dispose();
       launchPanel.dispose();
@@ -2114,7 +2186,7 @@ function installRuntime(owner, hash) {
 }
 
 export function buildRuntimeBundle(owner = INSTANCE_TS, readBilling) {
-  const functions = [toView, findMainFooters, findFooterLeft, conversationIdOf, readCompactionEstimate, findSubagentAnchors, resolveInheritedLabel, readPickerState, readAgentState, renderAgentEntry, createMotionThemes, motionThemes, createUpstreamEffort, effortEffects, mountEffortBar, mountOrchestratorSwitch, createBubbleColorRuntime, createTimelineRuntime, createLaunchPanelRuntime, createInputPetRuntime, syncModelPicker, readCloudTrajectory, createQuotaSnapshot, readComposerQuota, pageMount, installRuntime].map(fn => fn.toString()).join('\n');
+  const functions = [toView, findMainFooters, findFooterLeft, conversationIdOf, readCompactionEstimate, findSubagentAnchors, resolveInheritedLabel, readPickerState, readAgentState, renderAgentEntry, createMotionThemes, motionThemes, createUpstreamEffort, effortEffects, mountEffortBar, mountOrchestratorSwitch, createBubbleColorRuntime, createTimelineRuntime, createLaunchPanelRuntime, createInputPetRuntime, syncModelPicker, readCloudTrajectory, classifyQuotaFailure, createQuotaScheduler, createQuotaSnapshot, readComposerQuota, pageMount, installRuntime].map(fn => fn.toString()).join('\n');
   const effortBar = `const EFFORT_BAR_CSS=${JSON.stringify(EFFORT_BAR_CSS)};const AGENT_ENTRY_CSS=${JSON.stringify(AGENT_ENTRY_CSS)};const BUBBLE_COLOR_CSS=${JSON.stringify(BUBBLE_COLOR_CSS)};const BUBBLE_COLOR_PRESETS=${JSON.stringify(BUBBLE_COLOR_PRESETS)};const TIMELINE_CSS=${JSON.stringify(TIMELINE_CSS)};const LAUNCH_PANEL_CSS=${JSON.stringify(LAUNCH_PANEL_CSS)};const INPUT_PET_CSS=${JSON.stringify(INPUT_PET_CSS)};const PET_SPRITE_SVG=${JSON.stringify(PET_SPRITE_SVG)};`;
   const source = getPresentationScript() + '\n' + effortBar + '\nconst readBillingMode=' + (readBilling?.toString() || 'null') + ';\n' + functions;
   const hash = createHash('sha256').update(source).digest('hex').slice(0, 16);
@@ -2320,7 +2392,7 @@ export function startDeckInjector(inspect, options = {}) {
     const nextEstimates = new Map();
     try {
       const list = await pages();
-      let noAnchor = 0, failed = 0, mounted = false;
+      let noAnchor = 0, failed = 0, mounted = false, anyPageActive = false;
       let windowQuota = null;
       for (const target of list) {
         if (stopped) break;
@@ -2343,6 +2415,12 @@ export function startDeckInjector(inspect, options = {}) {
           }
           if (state === 'superseded') return await supersede();
           if (state?.owner !== owner || !state.path) { failed++; continue; }
+          if (state.pageActive === true) anyPageActive = true;
+          const refreshSeq = Number(state.manualQuotaRefreshSeq) || 0;
+          if (refreshSeq > (entry.lastManualQuotaRefreshSeq || 0)) {
+            entry.lastManualQuotaRefreshSeq = refreshSeq;
+            try { options.onManualQuotaRefresh?.(); } catch {}
+          }
           // The desktop pet opens chats in the page whose current path it last saw.
           entry.lastPath = state.path;
           if (options.onMounted && state.hasFooter && state.loadedMain && !mounted) {
@@ -2494,6 +2572,7 @@ export function startDeckInjector(inspect, options = {}) {
       options.onStatus?.(cdpState);
       options.onMounted?.(mounted);
       options.onQuota?.(windowQuota);
+      options.onActivityState?.(anyPageActive);
     } finally {
       if (!stopped) {
         availableModels = nextModels;

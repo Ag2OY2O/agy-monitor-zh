@@ -706,11 +706,19 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     const activeFraction = weeklyBucket && Math.round(weeklyBucket.remainingFraction * 100) <= 0 ? 0 : activeBucket?.remainingFraction;
     return activeBucket ? quotaColor(activeFraction) : 'var(--muted-foreground, #8e8e93)';
   }
-  function quotaStaleNote(at, prefs = {}) {
-    if (!Number.isFinite(at)) return '';
+  function quotaStaleNote(at, prefs = {}, paused = false) {
     const lang = prefs?.language || 'en';
-    const label = lang.startsWith('zh') ? '上次更新' : 'Last updated';
-    return label + ' ' + new Date(at).toLocaleTimeString(lang, { hour12: false });
+    const hasAt = Number.isFinite(at) && at > 0;
+    const timePart = hasAt
+      ? (lang.startsWith('zh') ? '上次更新 ' : 'Last updated ') + new Date(at).toLocaleTimeString(lang, { hour12: false })
+      : '';
+    if (paused) {
+      const pausedText = lang === 'zh-TW' ? '已暫停 · 點擊重試'
+        : lang.startsWith('zh') ? '已暂停 · 点击重试'
+        : 'Paused · click to retry';
+      return timePart ? pausedText + ' · ' + timePart : pausedText;
+    }
+    return timePart;
   }
   function quotaView(groups = [], prefs = {}, t = dictionaries.en, now = Date.now()) {
     if (!Array.isArray(groups) || groups.length === 0) return [];
