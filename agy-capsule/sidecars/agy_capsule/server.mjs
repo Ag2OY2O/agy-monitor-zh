@@ -341,6 +341,10 @@ async function readLaunchPanel() {
   return { view, sig: launchSignature(view), wallpaper };
 }
 function saveLaunchWallpaper(data) {
+  if (data?.read === true) {
+    const file = wallpaperStore.read();
+    return { key: file?.key || '', dataUrl: file?.dataUrl || '' };
+  }
   if (data?.remove === true) {
     wallpaperStore.remove();
     return settingsStore.update({ launchWallpaper: 'none' });

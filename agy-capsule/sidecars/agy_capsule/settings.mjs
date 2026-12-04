@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'no
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-export const DEFAULT_SETTINGS = Object.freeze({ language: 'en', settingsLanguage: 'zh-CN', fontFamily: 'sourceHan', customLatinFont: '', customCjkFont: '', panelLayout: 'natural', density: 'compact', panelAnimation: 'fast', panelShadow: 'rich', hoverModelMenu: false, quotaIndicator: 'ring', cacheIndicator: 'icon', labelCase: 'lowercase', resetFormat: 'compact', contextLayout: 'columns', turnLayout: 'columns', contextMarker: 'square', turnMarker: 'square', showContextBreakdown: true, columnLabel: true, columnValue: true, columnPercent: false, columnOrder: 'label,value,percent', highlightActiveModel: false, modelEffortPicker: false, showEffortBar: false, hideModelTags: false, hideDefaultEffort: false, customizeModelList: false, hiddenModels: Object.freeze([]), hideUnavailableQuota: true, showCacheHitInFooter: false, cacheHitDecimal: false, showCacheWarnings: true, cacheWarnMin: 3, cacheColdMin: 4, showContextWarnings: true, contextWarnPct: 75, contextCriticalPct: 90, showRequestErrors: true, notifyCdpRestart: true, dismissCdpNotice: false, showSideChatCapsules: false, showTimeline: true, notifyUpdates: true, showSpeed: true, speedAnimation: false, showRequestMetrics: true, showAvgTps: false, showTurnMetrics: false, showCompactionCount: false, showConversationUsage: false, showQueueWarnings: true, queueWarnSec: 30, showUsageActivity: false, showModelUsage: false, usageTooltipDelay: false, themeColor: 'blue', customBubbleColorEnabled: false, effortMotion: 'fast', effortTicks: 'highlight', showModelDots: true, effortTheme: 'auto', geminiTheme: 'physical', claudeTheme: 'matrix', codexTheme: 'nebula', orchestratorMode: 'follow', orchestrator3dStyle: 'helix', orchestratorIcon: 'prism', launchPanel: false, launchLayout: 'side', launchWallpaper: 'none', launchShowQuota: true, launchShowUsage: true, launchShowHeatmap: true, launchShowModels: true, launchPanelWidth: 780, launchPanelHeight: 0, launchImageWidth: 40, launchImageFade: 42, launchFocusY: 20, launchGreeting: '', inputPet: false, inputPetKind: 'sprite', inputPetSize: 64, inputPetImages: Object.freeze([]), showDesktopPet: false });
+export const DEFAULT_SETTINGS = Object.freeze({ language: 'en', settingsLanguage: 'zh-CN', fontFamily: 'sourceHan', customLatinFont: '', customCjkFont: '', panelLayout: 'natural', density: 'compact', panelAnimation: 'fast', panelShadow: 'rich', hoverModelMenu: false, quotaIndicator: 'ring', cacheIndicator: 'icon', labelCase: 'lowercase', resetFormat: 'compact', contextLayout: 'columns', turnLayout: 'columns', contextMarker: 'square', turnMarker: 'square', showContextBreakdown: true, columnLabel: true, columnValue: true, columnPercent: false, columnOrder: 'label,value,percent', highlightActiveModel: false, modelEffortPicker: false, showEffortBar: false, hideModelTags: false, hideDefaultEffort: false, customizeModelList: false, hiddenModels: Object.freeze([]), hideUnavailableQuota: true, showCacheHitInFooter: false, cacheHitDecimal: false, showCacheWarnings: true, cacheWarnMin: 3, cacheColdMin: 4, showContextWarnings: true, contextWarnPct: 75, contextCriticalPct: 90, showRequestErrors: true, notifyCdpRestart: true, dismissCdpNotice: false, showSideChatCapsules: false, showTimeline: true, notifyUpdates: true, showSpeed: true, speedAnimation: false, showRequestMetrics: true, showAvgTps: false, showTurnMetrics: false, showCompactionCount: false, showConversationUsage: false, showQueueWarnings: true, queueWarnSec: 30, showUsageActivity: false, showModelUsage: false, usageTooltipDelay: false, themeColor: 'blue', customBubbleColorEnabled: false, effortMotion: 'fast', effortTicks: 'highlight', showModelDots: true, effortTheme: 'auto', geminiTheme: 'physical', claudeTheme: 'matrix', codexTheme: 'nebula', orchestratorMode: 'follow', orchestrator3dStyle: 'helix', orchestratorIcon: 'prism', launchPanel: false, launchLayout: 'right', launchStyle: 'split', launchHeaderStyle: 'poster', launchImageEdge: 'crisp', launchWallpaper: 'none', launchShowQuota: true, launchShowUsage: true, launchShowHeatmap: true, launchShowModels: true, launchPanelWidth: 780, launchPanelHeight: 0, launchImageWidth: 40, launchFocusX: 50, launchFocusY: 20, launchImageZoom: 100, launchGreeting: '', inputPet: false, inputPetKind: 'sprite', inputPetSize: 64, inputPetImages: Object.freeze([]), showDesktopPet: false });
 const choices = {
   language: ['en', 'zh-CN', 'zh-TW'],
   settingsLanguage: ['en', 'zh-CN', 'zh-TW'],
@@ -67,7 +67,10 @@ const choices = {
   orchestrator3dStyle: ['chamber', 'helix', 'orbital', 'c-matrix', 'c-louver', 'c-spark', 'nebula', 'beam', 'orb'],
   orchestratorIcon: ['prism', 'gravity', 'semicircle', 'none'],
   launchPanel: [true, false],
-  launchLayout: ['side', 'overlay'],
+  launchLayout: ['bottom', 'left', 'right'],
+  launchStyle: ['glass', 'dock', 'split'],
+  launchHeaderStyle: ['poster', 'poster-bottom', 'pill'],
+  launchImageEdge: ['crisp', 'frame'],
   launchWallpaper: ['none', 'custom'],
   launchShowQuota: [true, false],
   launchShowUsage: [true, false],
@@ -84,9 +87,10 @@ const numericRanges = {
   queueWarnSec: [1, 999],
   launchPanelWidth: [560, 960],
   launchPanelHeight: [0, 640],
-  launchImageWidth: [28, 52],
-  launchImageFade: [0, 100],
+  launchImageWidth: [24, 72],
+  launchFocusX: [0, 100],
   launchFocusY: [0, 100],
+  launchImageZoom: [100, 300],
   inputPetSize: [40, 112],
 };
 
@@ -131,9 +135,7 @@ export function normalizeSettings(raw = {}) {
     : {};
   // Read old style-only settings once without restoring a selectable preset.
   const legacyStyle = raw?.panelStyle === 'modern' ? { density: 'standard', quotaIndicator: 'bar' } : {};
-  // The old "image on top" layout was replaced by the image-as-background one.
-  const legacyLayout = raw?.launchLayout === 'stacked' ? { launchLayout: 'overlay' } : {};
-  const next = { ...DEFAULT_SETTINGS, ...legacyStyle, ...migrated, ...legacyCustomFont, ...legacyLayout, ...valid };
+  const next = { ...DEFAULT_SETTINGS, ...legacyStyle, ...migrated, ...legacyCustomFont, ...valid };
   if (next.cacheColdMin <= next.cacheWarnMin) {
     if (next.cacheWarnMin < 999) next.cacheColdMin = next.cacheWarnMin + 1;
     else next.cacheWarnMin = next.cacheColdMin - 1;

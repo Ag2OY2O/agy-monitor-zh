@@ -183,11 +183,19 @@ export function buildLaunchView({ prefs = {}, quotaGroups = [], usage = null, wa
     }
   }
   const width = Number(prefs.launchPanelWidth) || 780;
+  const layout = ['bottom', 'left', 'right'].includes(prefs.launchLayout) ? prefs.launchLayout : 'right';
+  const style = ['glass', 'dock', 'split'].includes(prefs.launchStyle) ? prefs.launchStyle : 'split';
+  const headerStyle = ['poster', 'poster-bottom', 'pill'].includes(prefs.launchHeaderStyle) ? prefs.launchHeaderStyle : 'poster';
+  const imageEdge = prefs.launchImageEdge === 'frame' ? 'frame' : 'crisp';
   return {
     language,
     greeting: launchGreeting(prefs.launchGreeting, new Date(now), language),
-    layout: prefs.launchLayout === 'overlay' ? 'overlay' : 'side',
-    width, height: Number(prefs.launchPanelHeight) || 0, imageWidth: Number(prefs.launchImageWidth) || 40, imageFade: Number.isFinite(prefs.launchImageFade) ? prefs.launchImageFade : 42, focusY: Number.isFinite(prefs.launchFocusY) ? prefs.launchFocusY : 20,
+    layout, style, headerStyle, imageEdge,
+    width, height: Number(prefs.launchPanelHeight) || 0,
+    imageWidth: Number(prefs.launchImageWidth) || 40,
+    focusX: Number.isFinite(prefs.launchFocusX) ? prefs.launchFocusX : 50,
+    focusY: Number.isFinite(prefs.launchFocusY) ? prefs.launchFocusY : 20,
+    imageZoom: Number.isFinite(prefs.launchImageZoom) ? prefs.launchImageZoom : 100,
     accent: ACCENTS[prefs.themeColor] || ACCENTS.blue,
     wallpaperKey,
     labels: { models: label('lpModels'), week: label('lpWeek'), periods: { week: label('lpPeriodWeek'), month: label('lpPeriodMonth'), all: label('lpPeriodAll') }, noUsage: label('lpNoUsage'), today: label('lpToday'), week: label('lpWeek'), cache: label('lpCache'), weeks: label('lpWeeks'), active: label('lpActive'),
@@ -208,63 +216,105 @@ export const LAUNCH_PANEL_CSS = `
   background:var(--lp-tint);
   box-shadow:0 18px 50px -24px rgba(40,30,90,.35),0 0 0 1px var(--lp-line)}
 .lp.dark{--lp-gem:#7fa8f5;--lp-cla:#e39c5c;--lp-oth:#5cc09a;--lp-track:rgba(255,255,255,.1);--lp-muted:rgba(230,232,236,.64);--lp-line:rgba(255,255,255,.09)}
-.lp.side{grid-template-columns:var(--lp-iw) 1fr}
-.lp.overlay{grid-template-columns:1fr}
+.lp.st-glass,.lp.st-dock{grid-template-columns:1fr}
+.lp.st-split.pos-right{grid-template-columns:var(--lp-iw) 1fr}
+.lp.st-split.pos-left{grid-template-columns:1fr var(--lp-iw)}
+.lp.st-split.pos-bottom{grid-template-columns:1fr;grid-template-rows:minmax(148px,1fr) auto}
 .lp.bare{grid-template-columns:1fr}
-.img{position:relative;background-repeat:no-repeat;background-size:cover}
-.overlay .img{position:absolute;inset:0}
-.info{padding:24px 28px 24px 14px;display:flex;flex-direction:column;justify-content:center;gap:18px;min-width:0}
-.side .info{background:linear-gradient(90deg,var(--lp-tint) 0%,var(--lp-tint2) 100%)}
-.overlay .info{position:relative;padding:16px;gap:10px;justify-content:flex-end;background:linear-gradient(180deg,rgba(255,255,255,.04) 0%,rgba(255,255,255,.02) 45%,rgba(255,255,255,.18) 100%)}
-.overlay.dark .info{background:linear-gradient(180deg,rgba(12,14,22,.06) 0%,rgba(12,14,22,.04) 45%,rgba(12,14,22,.24) 100%)}
-.bare .info{background:linear-gradient(135deg,var(--lp-tint) 0%,var(--lp-tint2) 100%)}
-.bare .info{padding:22px 28px 24px}
-.glass{background:rgba(255,255,255,.62);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border:1px solid rgba(255,255,255,.66);border-radius:14px;box-shadow:0 6px 20px -10px rgba(20,24,40,.14)}
-.dark .glass{background:rgba(18,20,28,.48);border-color:rgba(255,255,255,.14);box-shadow:0 6px 20px -10px rgba(0,0,0,.35)}
-.lp-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 14px}
-.overlay .greet{font-size:19px;font-weight:600;color:var(--lp-fg)}
-.overlay .meta{margin-top:0;white-space:nowrap}
+.img{position:relative;overflow:hidden}
+.img-box{position:absolute;inset:0;overflow:hidden}
+.img-in{position:absolute;inset:0;background-repeat:no-repeat;background-size:cover;will-change:transform}
+.img-scrim{position:absolute;inset:0;pointer-events:none;z-index:1}
+.img-poster{position:absolute;left:14px;right:14px;z-index:2;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start}
+.pos-left .img-poster{align-items:flex-end;text-align:right}
+.img-poster.is-top{top:12px}
+.img-poster.is-bottom{bottom:12px}
+.st-glass .img,.st-dock .img{position:absolute;inset:0;z-index:0}
+.st-split{background:var(--lp-bg)}
+.st-split.edge-crisp.pos-right .img-box{border-right:1px solid var(--lp-line)}
+.st-split.edge-crisp.pos-left .img-box{border-left:1px solid var(--lp-line)}
+.st-split.edge-crisp.pos-bottom .img-box{border-bottom:1px solid var(--lp-line)}
+.st-split.edge-frame{background:var(--lp-bg)}
+.st-split.edge-frame .img{overflow:visible;background:transparent;z-index:2}
+.st-split.edge-frame .img-box{border-radius:12px;box-shadow:0 6px 18px -8px rgba(20,16,45,.26),0 0 0 1px var(--lp-line)}
+.dark.st-split.edge-frame .img-box{box-shadow:0 6px 18px -8px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.14)}
+.st-split.edge-frame.pos-right .img-box{inset:12px 4px 12px 12px}
+.st-split.edge-frame.pos-left .img-box{inset:12px 12px 12px 4px}
+.st-split.edge-frame.pos-bottom .img-box{inset:12px 12px 4px 12px}
+.scrim{position:absolute;inset:0;z-index:1;pointer-events:none}
+.stage{position:relative;z-index:2;display:flex;flex-direction:column;min-width:0;min-height:0}
+.st-glass.pos-bottom .stage,.st-dock.pos-bottom .stage{justify-content:space-between;padding:16px;gap:10px}
+.st-glass.pos-left .stage,.st-glass.pos-right .stage,.st-dock.pos-left .stage,.st-dock.pos-right .stage{display:grid;padding:14px;gap:12px;align-items:stretch}
+.st-glass.pos-right .stage,.st-dock.pos-right .stage{grid-template-columns:minmax(0,1fr) minmax(0,calc(100% - var(--lp-iw)))}
+.st-glass.pos-left .stage,.st-dock.pos-left .stage{grid-template-columns:minmax(0,calc(100% - var(--lp-iw))) minmax(0,1fr)}
+.poster-slot{display:flex;flex-direction:column;justify-content:flex-start;min-width:0;pointer-events:none}
+.poster-slot.is-bottom{justify-content:flex-end}
+.st-glass.pos-left .poster-slot,.st-dock.pos-left .poster-slot{align-items:flex-end;text-align:right}
+.poster{padding:2px 4px;max-width:100%}
+.poster .greet{font-size:24px;line-height:1.18;font-weight:600;color:#fffaf0;text-shadow:0 1px 6px rgba(14,10,28,.42),0 1px 2px rgba(14,10,28,.32)}
+.poster .meta{margin-top:4px;color:rgba(255,248,236,.9);text-shadow:0 1px 5px rgba(14,10,28,.45)}
+.info{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:12px;min-width:0}
+.st-glass.pos-bottom .info,.st-dock.pos-bottom .info{justify-content:flex-end;gap:10px}
+.st-glass.pos-left .info,.st-glass.pos-right .info,.st-dock.pos-left .info,.st-dock.pos-right .info{justify-content:center;gap:10px}
+.st-split.pos-right .info{padding:20px 22px 20px 18px;background:var(--lp-bg)}
+.st-split.pos-left .info{padding:20px 18px 20px 22px;background:var(--lp-bg)}
+.st-split.pos-bottom .info{padding:14px 18px 16px;gap:10px;background:var(--lp-bg)}
+.st-split.edge-frame .info{background:transparent}
+.bare .info{padding:20px 24px 22px;gap:14px;background:linear-gradient(135deg,var(--lp-tint) 0%,var(--lp-tint2) 100%)}
+.glass{background:rgba(255,255,255,.64);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border:1px solid rgba(255,255,255,.68);border-radius:14px;box-shadow:0 6px 20px -10px rgba(20,24,40,.14)}
+.dark .glass{background:rgba(18,20,28,.54);border-color:rgba(255,255,255,.14);box-shadow:0 6px 20px -10px rgba(0,0,0,.38)}
+.dock{background:rgba(248,246,252,.78);backdrop-filter:blur(16px) saturate(135%);-webkit-backdrop-filter:blur(16px) saturate(135%);border:1px solid rgba(255,255,255,.66);border-radius:14px;box-shadow:0 8px 22px -12px rgba(20,24,40,.18);padding:12px 14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.dark .dock{background:rgba(18,20,28,.72);border-color:rgba(255,255,255,.13);box-shadow:0 8px 22px -12px rgba(0,0,0,.44)}
+.lp-pill{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;align-self:flex-start;max-width:100%;padding:8px 14px}
+.lp-pill .greet{font-size:18px;font-weight:600;color:var(--lp-fg)}
+.lp-pill .meta{margin-top:0;white-space:nowrap}
+.lp-shead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lp-shead .greet{font-size:21px;font-weight:600}
+.lp-shead .meta{margin-top:0;white-space:nowrap}
 .row3{display:grid;gap:10px;align-items:stretch}
+.row2{display:grid;gap:10px;align-items:stretch}
+.st-split .row2,.st-dock .row2{gap:16px}
+.st-split .row2.stacked,.st-dock .row2.stacked{gap:10px}
+.st-split .row3{gap:0}
+.st-split .lp-shead+.row3{border-top:1px solid var(--lp-line);padding-top:10px}
+.st-dock .row3{gap:0}
+.st-split .row3>.sbox,.st-dock .row3>.sbox{padding:0 14px;min-width:0}
+.st-split .row3>.sbox:first-child,.st-dock .row3>.sbox:first-child{padding-left:0}
+.st-split .row3>.sbox:last-child,.st-dock .row3>.sbox:last-child{padding-right:0}
+.st-split .row3>.sbox+.sbox,.st-dock .row3>.sbox+.sbox{border-left:1px solid var(--lp-line)}
+.st-split .row2>.sbox,.st-dock .row2>.sbox{min-width:0}
+.st-split .row2:not(.stacked)>.sbox+.sbox,.st-dock .row2:not(.stacked)>.sbox+.sbox{border-left:1px solid var(--lp-line);padding-left:16px}
+.st-split .row2.stacked>.sbox+.sbox,.st-dock .row2.stacked>.sbox+.sbox{border-top:1px solid var(--lp-line);padding-top:10px}
+.st-dock .dock-sep{border-top:1px solid var(--lp-line);padding-top:10px}
 .gbox{padding:11px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
-.greet{font-size:26px;line-height:1.2;font-weight:500;letter-spacing:.02em;color:var(--lp-acc);overflow-wrap:anywhere}
-.meta{font-size:12px;color:var(--lp-muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.sbox{display:flex;flex-direction:column;gap:8px;min-width:0}
+.greet{font-size:24px;line-height:1.2;font-weight:500;letter-spacing:.02em;color:var(--lp-acc);overflow-wrap:anywhere}
+.meta{font-size:12px;color:var(--lp-muted);margin-top:5px;font-variant-numeric:tabular-nums}
 .cap{font-size:11px;color:var(--lp-muted);letter-spacing:.04em}
-.pools{display:grid;gap:14px 28px}
-.overlay .pools{grid-template-columns:1fr;gap:10px;justify-content:center;flex:1}
-.pl{display:flex;flex-direction:column;gap:8px;min-width:0}
-.overlay .pl{gap:4px}
+.pools{display:grid;grid-template-columns:1fr;gap:10px;justify-content:center;flex:1}
+.pl{display:flex;flex-direction:column;gap:5px;min-width:0}
 .pl-h{display:flex;justify-content:space-between;align-items:center;gap:8px;white-space:nowrap}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
-.row{display:grid;grid-template-columns:30px 1fr 36px;gap:8px;align-items:center}
-.overlay .row{grid-template-columns:26px 1fr 32px;gap:6px;font-size:11px}
+.row{display:grid;grid-template-columns:28px 1fr 34px;gap:7px;align-items:center;font-size:11.5px}
+.pos-bottom .row{grid-template-columns:26px 1fr 32px;gap:6px;font-size:11px}
 .row .pct{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
 .barw{position:relative;height:4px}
 .bar{height:4px;border-radius:4px;background:var(--lp-track);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:4px}
 .tick{position:absolute;top:0;width:2px;height:100%;transform:translateX(-50%)}
-.hm{display:flex;flex-direction:column;gap:7px}
-.overlay .hm{flex:1;justify-content:space-between;gap:6px}
-.hm-cap{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-.urow{display:inline-flex;gap:14px;white-space:nowrap}
-.overlay .urow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;font-size:11px}
-.urow b{font-weight:500;font-variant-numeric:tabular-nums;margin-left:5px;color:var(--lp-fg)}
-.overlay .urow b{margin-left:3px}
-.ms{display:flex;flex-direction:column;gap:9px}
-.overlay .ms{flex:1;gap:8px}
+.hm{display:flex;flex-direction:column;gap:6px;flex:1;justify-content:space-between}
+.hm-cap{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.urow{display:inline-flex;gap:12px;white-space:nowrap}
+.pos-bottom .urow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;font-size:11px}
+.urow b{font-weight:500;font-variant-numeric:tabular-nums;margin-left:4px;color:var(--lp-fg)}
+.ms{display:flex;flex-direction:column;gap:8px;flex:1}
 .ms-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .ms-h .cap{white-space:nowrap;flex-shrink:0}
 .seg{display:inline-flex;padding:2px;border-radius:999px;border:1px solid var(--lp-line);background:color-mix(in srgb,var(--lp-bg) 55%,transparent);flex-shrink:0}
-.seg button{all:unset;cursor:pointer;font-size:11px;line-height:1;padding:4px 10px;border-radius:999px;color:var(--lp-muted);white-space:nowrap}
-.overlay .seg button{font-size:10.5px;padding:3px 6px}
+.seg button{all:unset;cursor:pointer;font-size:10.5px;line-height:1;padding:3px 7px;border-radius:999px;color:var(--lp-muted);white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--lp-bg);color:var(--lp-fg);box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px var(--lp-line)}
 .seg button:focus-visible{outline:2px solid var(--lp-acc);outline-offset:1px}
-.ms-bar{display:flex;gap:2px;height:6px;border-radius:4px;overflow:hidden;background:var(--lp-track)}
-.ms-bar i{display:block;height:100%}
-.ms-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 28px}
-.ms-legend span{display:flex;align-items:center;gap:6px;min-width:0}
-.ms-legend em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
-.ms-legend b{font-weight:500;font-variant-numeric:tabular-nums}
-.ms-vwrap{display:flex;align-items:stretch;flex:1;min-height:84px}
+.ms-vwrap{display:flex;align-items:stretch;flex:1;min-height:80px}
 .ms-vbar{width:9px;border-radius:5px;overflow:hidden;display:flex;flex-direction:column;gap:2px;background:var(--lp-track);flex-shrink:0}
 .ms-vbar i{display:block;width:100%;border-radius:2px}
 .ms-links{width:16px;align-self:stretch;flex-shrink:0;display:block}
@@ -273,8 +323,7 @@ export const LAUNCH_PANEL_CSS = `
 .ms-vrow em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .ms-vrow b{font-weight:500;font-variant-numeric:tabular-nums}
 .ms-empty{color:var(--lp-muted)}
-.grid{display:grid;grid-template-rows:repeat(7,auto);grid-auto-flow:column;gap:3px}
-.overlay .grid{gap:2.5px}
+.grid{display:grid;grid-template-rows:repeat(7,auto);grid-auto-flow:column;gap:2.5px}
 .grid i{display:block;aspect-ratio:1;border-radius:max(2.5px,18%)}
 `;
 
@@ -360,7 +409,12 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
           return weight ? [r / weight, g / weight, b / weight] : null;
         };
         const main = sample(0, w, 0, h);
-        if (main) color = { main, right: sample(Math.floor(w * 0.7), w, 0, h) || main };
+        if (main) color = {
+          main,
+          right: sample(Math.floor(w * 0.7), w, 0, h) || main,
+          left: sample(0, Math.max(1, Math.ceil(w * 0.3)), 0, h) || main,
+          bottom: sample(0, w, Math.floor(h * 0.7), h) || main,
+        };
       } catch {}
       tints.set(key, color);
       if (analyzing === key) analyzing = '';
@@ -384,11 +438,13 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     const owner = box?.closest('[data-media-drop-scope]');
     return box && owner ? { box, owner } : null;
   };
-  const markup = (v, layout, dark, bg, minHeight, fitWeeks = 0) => {
+  const markup = (v, layout, styleMode, dark, bg, minHeight, fitWeeks = 0) => {
     const hasImage = Boolean(v.wallpaperKey && wallpaper.key === v.wallpaperKey && wallpaper.url);
     const palette = hasImage ? tints.get(wallpaper.key) : null;
     const mainColor = palette?.main || (Array.isArray(palette) ? palette : null);
-    const edgeColor = layout === 'side' ? (palette?.right || mainColor) : mainColor;
+    const edgeColor = styleMode === 'split'
+      ? (layout === 'right' ? palette?.right : layout === 'left' ? palette?.left : palette?.bottom) || mainColor
+      : mainColor;
     const base = saturate(mainColor || hexRgb(v.accent), 1.18);
     const edge = saturate(edgeColor || hexRgb(v.accent), 1.18);
     const tint = mix(edge, bg, dark ? 0.52 : 0.56), tint2 = mix(base, bg, dark ? 0.78 : 0.80);
@@ -401,31 +457,39 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     const locale = v.language === 'zh-TW' ? 'zh-TW' : String(v.language).startsWith('zh') ? 'zh-CN' : 'en';
     const time = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
     const date = now.toLocaleDateString(locale, { month: 'long', day: 'numeric', weekday: 'long' });
-    const cls = hasImage ? layout : 'bare';
-    const isOverlay = cls === 'overlay';
-    const fade = clamp(Number.isFinite(v.imageFade) ? v.imageFade : 42, 0, 100);
-    const fadeK = cls === 'side' ? fade / 100 : 1;
-    const lpTint = mix(bg, tint, fadeK), lpTint2 = mix(bg, tint2, fadeK);
-    const style = `--lp-bg:${rgb(bg)};--lp-fg:${rgb(fg)};--lp-tint:${rgb(lpTint)};--lp-tint2:${rgb(lpTint2)};--lp-acc:${rgb(acc)};--lp-veil:${rgb(mix(base, bg, dark ? 0.82 : 0.86))};--lp-iw:${clamp(v.imageWidth, 20, 60)}%;min-height:${minHeight}px`;
+    const isGlass = hasImage && styleMode === 'glass';
+    const isDock = hasImage && styleMode === 'dock';
+    const isOverlayStyle = isGlass || isDock;
+    const isSplit = hasImage && styleMode === 'split';
+    const isBottom = layout === 'bottom';
+    const headerStyle = ['poster', 'poster-bottom', 'pill'].includes(v.headerStyle) ? v.headerStyle : 'poster';
+    const imageEdge = v.imageEdge === 'frame' ? 'frame' : 'crisp';
+    const iw = clamp(v.imageWidth, 24, 72);
+    const fx = clamp(Number.isFinite(v.focusX) ? v.focusX : 50, 0, 100);
+    const fy = clamp(Number.isFinite(v.focusY) ? v.focusY : 20, 0, 100);
+    const zoom = clamp(Number.isFinite(v.imageZoom) ? v.imageZoom : 100, 100, 300) / 100;
+    const cls = hasImage ? `st-${styleMode} pos-${layout}${isSplit ? ` edge-${imageEdge}` : ''}` : `bare pos-${layout}`;
+    const style = `--lp-bg:${rgb(bg)};--lp-fg:${rgb(fg)};--lp-tint:${rgb(tint)};--lp-tint2:${rgb(tint2)};--lp-acc:${rgb(acc)};--lp-veil:${rgb(mix(base, bg, dark ? 0.82 : 0.86))};--lp-iw:${iw}%;min-height:${minHeight}px`;
     let html = `<style>${cssText}</style><div class="lp ${cls}${dark ? ' dark' : ''}" style="${style}">`;
+    const posterHtml = `<div class="poster"><div class="greet">${esc(v.greeting)}</div><div class="meta">${esc(time)} · ${esc(date)}</div></div>`;
+    const pillHtml = `<div class="glass lp-pill"><div class="greet">${esc(v.greeting)}</div><div class="meta">${esc(time)} · ${esc(date)}</div></div>`;
+    const splitHeadHtml = `<div class="lp-shead"><div class="greet">${esc(v.greeting)}</div><div class="meta">${esc(time)} · ${esc(date)}</div></div>`;
+    let imgHtml = '';
     if (hasImage) {
-      let imgMask = '';
-      if (layout === 'side' && fade > 0) {
-        const s = 100 - fade;
-        const grad = `linear-gradient(90deg,#000 ${s}%,rgba(0,0,0,.68) ${(s + fade * 0.38).toFixed(1)}%,rgba(0,0,0,.32) ${(s + fade * 0.67).toFixed(1)}%,rgba(0,0,0,.08) ${(s + fade * 0.88).toFixed(1)}%,transparent)`;
-        imgMask = `;-webkit-mask-image:${grad};mask-image:${grad}`;
+      const picStyle = `background-image:url(${wallpaper.url});background-position:${fx}% ${fy}%;transform:scale(${zoom.toFixed(3)});transform-origin:${fx}% ${fy}%`;
+      let imgOverlay = '';
+      if (isSplit && (headerStyle === 'poster' || headerStyle === 'poster-bottom')) {
+        const isTop = headerStyle === 'poster';
+        const grad = isTop
+          ? 'linear-gradient(180deg,rgba(14,12,24,.22) 0%,rgba(14,12,24,.04) 36%,transparent 62%)'
+          : 'linear-gradient(0deg,rgba(14,12,24,.24) 0%,rgba(14,12,24,.05) 36%,transparent 62%)';
+        imgOverlay = `<div class="img-scrim" style="background:${grad}"></div><div class="img-poster ${isTop ? 'is-top' : 'is-bottom'}">${posterHtml}</div>`;
       }
-      html += `<div class="img" style="background-image:url(${wallpaper.url});background-position:50% ${clamp(v.focusY, 0, 100)}%${imgMask}"></div>`;
-    }
-    html += `<div class="info">`;
-    if (isOverlay) {
-      html += `<div class="glass lp-head"><div class="greet">${esc(v.greeting)}</div><div class="meta">${esc(time)} · ${esc(date)}</div></div>`;
-    } else {
-      html += `<div><div class="greet">${esc(v.greeting)}</div><div class="meta">${esc(time)} · ${esc(date)}</div></div>`;
+      imgHtml = `<div class="img"><div class="img-box"><div class="img-in" style="${picStyle}"></div>${imgOverlay}</div></div>`;
     }
     let poolsHtml = '';
     if (v.pools.length) {
-      poolsHtml += `<div class="pools"${isOverlay ? '' : ` style="grid-template-columns:repeat(${Math.min(3, v.pools.length)},minmax(0,1fr))"`}>`;
+      poolsHtml += `<div class="pools">`;
       for (const pool of v.pools) {
         const color = `var(--lp-${pool.tone})`;
         poolsHtml += `<div class="pl"><div class="pl-h"><span><span class="dot" style="background:${color}"></span>${esc(pool.name)}</span><span class="cap">${esc(pool.reset)}</span></div>`;
@@ -434,7 +498,6 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
           if (row.pace !== null) {
             const diff = Math.round(row.remaining - row.pace);
             title = (diff >= 0 ? v.labels.ahead : v.labels.behind).replace('{n}', String(Math.abs(diff)));
-            // Inside the filled part the marker is a 2px gap (mask below); past it, a line in the pool colour.
             if (row.pace >= row.remaining) marker = `<i class="tick" style="left:${row.pace}%;background:${color}"></i>`;
           }
           const gap = row.pace !== null && row.pace < row.remaining
@@ -453,40 +516,34 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       for (const period of ['week', 'month', 'all']) modelsHtml += `<button type="button" data-period="${period}" aria-pressed="${period === modelPeriod}">${esc(v.labels.periods[period])}</button>`;
       modelsHtml += `</span></div>`;
       if (rows.length) {
-        if (isOverlay) {
-          const weights = rows.map(row => Math.max(row.share, 3));
-          const totalW = weights.reduce((a, b) => a + b, 0) || 1;
-          let cum = 0;
-          const paths = rows.map((row, i) => {
-            const w = weights[i];
-            const y1 = ((cum + w / 2) / totalW) * 100;
-            cum += w;
-            const y2 = ((i + 0.5) / rows.length) * 100;
-            return `<path d="M 0 ${y1.toFixed(2)} C 9 ${y1.toFixed(2)}, 9 ${y2.toFixed(2)}, 18 ${y2.toFixed(2)}" fill="none" stroke="${colorOf(row)}" stroke-opacity="0.55" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
-          }).join('');
-          modelsHtml += `<div class="ms-vwrap"><div class="ms-vbar">${rows.map((row, i) => `<i title="${esc(row.name)} · ${esc(row.tokens)}" style="flex:${weights[i]};background:${colorOf(row)}"></i>`).join('')}</div><svg class="ms-links" viewBox="0 0 18 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg><div class="ms-vlegend">${rows.map(row => `<span class="ms-vrow cap" title="${esc(row.tokens)}"><span class="dot" style="background:${colorOf(row)};margin:0"></span><em>${esc(row.name)}</em><b>${esc(row.pct)}</b></span>`).join('')}</div></div>`;
-        } else {
-          modelsHtml += `<div class="ms-bar">${rows.map(row => `<i title="${esc(row.name)} · ${esc(row.tokens)}" style="flex:${Math.max(row.share, 0.6)};background:${colorOf(row)}"></i>`).join('')}</div><div class="ms-legend">`;
-          modelsHtml += rows.map(row => `<span class="cap" title="${esc(row.tokens)}"><span class="dot" style="background:${colorOf(row)};margin:0"></span><em>${esc(row.name)}</em><b>${esc(row.pct)}</b></span>`).join('');
-          modelsHtml += `</div>`;
-        }
+        const weights = rows.map(row => Math.max(row.share, 3));
+        const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+        let cum = 0;
+        const paths = rows.map((row, i) => {
+          const w = weights[i];
+          const y1 = ((cum + w / 2) / totalW) * 100;
+          cum += w;
+          const y2 = ((i + 0.5) / rows.length) * 100;
+          return `<path d="M 0 ${y1.toFixed(2)} C 9 ${y1.toFixed(2)}, 9 ${y2.toFixed(2)}, 18 ${y2.toFixed(2)}" fill="none" stroke="${colorOf(row)}" stroke-opacity="0.55" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+        }).join('');
+        modelsHtml += `<div class="ms-vwrap"><div class="ms-vbar">${rows.map((row, i) => `<i title="${esc(row.name)} · ${esc(row.tokens)}" style="flex:${weights[i]};background:${colorOf(row)}"></i>`).join('')}</div><svg class="ms-links" viewBox="0 0 18 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg><div class="ms-vlegend">${rows.map(row => `<span class="ms-vrow cap" title="${esc(row.tokens)}"><span class="dot" style="background:${colorOf(row)};margin:0"></span><em>${esc(row.name)}</em><b>${esc(row.pct)}</b></span>`).join('')}</div></div>`;
       } else modelsHtml += `<div class="cap ms-empty">${esc(v.labels.noUsage)}</div>`;
       modelsHtml += `</div>`;
     }
     const usageRow = v.totals ? `<span class="urow cap"><span>${esc(v.labels.today)}<b>${esc(v.totals.today)}</b></span><span>${esc(v.labels.week)}<b>${esc(v.totals.week)}</b></span><span>${esc(v.labels.cache)}<b>${esc(v.totals.cache)}</b></span></span>` : '';
     let heatHtml = '';
+    const cardW = host?.offsetWidth || v.width;
+    const sideInfoWidth = Math.max(140, Math.round(cardW * (hasImage ? 1 - iw / 100 : 1)) - 40);
     if (v.heat?.length) {
-      // Week count follows the width, so the grid always spans the same width as the rows above.
-      const cardW = host?.offsetWidth || v.width;
-      const infoWidth = isOverlay
+      const infoWidth = isBottom
         ? Math.max(120, Math.round(cardW * 0.42) - 24)
-        : cardW * (hasImage && layout === 'side' ? 1 - clamp(v.imageWidth, 20, 60) / 100 : 1) - 42;
-      const weeks = clamp(fitWeeks || Math.round((infoWidth + 3) / (isOverlay ? 12.5 : 14)), 8, v.heat.length);
+        : sideInfoWidth;
+      const weeks = clamp(fitWeeks || Math.round((infoWidth + 3) / (isBottom ? 12.5 : 13.5)), 8, v.heat.length);
       const columns = v.heat.slice(-weeks);
       const active = columns.flat().filter(cell => cell && cell[0] > 0).length;
       const caption = (usageRow && infoWidth < 420 ? v.labels.weeks : v.labels.weeks + ' · ' + v.labels.active).replace('{n}', String(weeks)).replace('{d}', String(active));
       const gridHtml = `<div class="grid" style="grid-template-columns:repeat(${weeks},minmax(0,1fr))">${columns.map(column => column.map(cell => cell ? `<i title="${esc(cell[1])}" style="background:${cell[0] ? ramp[cell[0] - 1] : empty}"></i>` : '<i style="visibility:hidden"></i>').join('')).join('')}</div>`;
-      if (isOverlay) {
+      if (isBottom) {
         heatHtml += `<div class="hm">${usageRow}${gridHtml}<span class="cap">${esc(caption)}</span></div>`;
       } else {
         heatHtml += `<div class="hm"><div class="hm-cap"><span class="cap">${esc(caption)}</span>${usageRow}</div>${gridHtml}</div>`;
@@ -494,20 +551,67 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     } else if (usageRow) {
       heatHtml += `<div class="hm-cap" style="justify-content:flex-end">${usageRow}</div>`;
     }
-    if (isOverlay) {
+    const boxCls = isGlass ? 'glass gbox' : 'sbox';
+    let bodyHtml = '';
+    if (isBottom) {
       const blocks = [
-        poolsHtml && ['minmax(0,1fr)', `<div class="glass gbox">${poolsHtml}</div>`],
-        modelsHtml && ['minmax(0,.78fr)', `<div class="glass gbox">${modelsHtml}</div>`],
-        heatHtml && ['minmax(0,1.37fr)', `<div class="glass gbox">${heatHtml}</div>`],
+        poolsHtml && ['minmax(0,1fr)', `<div class="${boxCls}">${poolsHtml}</div>`],
+        modelsHtml && ['minmax(0,.78fr)', `<div class="${boxCls}">${modelsHtml}</div>`],
+        heatHtml && ['minmax(0,1.37fr)', `<div class="${boxCls}">${heatHtml}</div>`],
       ].filter(Boolean);
       if (blocks.length) {
-        const cols = (host?.offsetWidth || v.width) < 460 ? '1fr' : blocks.map(([w]) => w).join(' ');
-        html += `<div class="row3" style="grid-template-columns:${cols}">${blocks.map(([, b]) => b).join('')}</div>`;
+        const cols = cardW < 460 ? '1fr' : blocks.map(([w]) => w).join(' ');
+        bodyHtml = `<div class="row3" style="grid-template-columns:${cols}">${blocks.map(([, b]) => b).join('')}</div>`;
       }
     } else {
-      html += poolsHtml + modelsHtml + heatHtml;
+      const topBlocks = [
+        poolsHtml && ['minmax(0,1.08fr)', `<div class="${boxCls}">${poolsHtml}</div>`],
+        modelsHtml && ['minmax(0,.92fr)', `<div class="${boxCls}">${modelsHtml}</div>`],
+      ].filter(Boolean);
+      if (topBlocks.length) {
+        const stackSide = topBlocks.length === 2 && sideInfoWidth < 330;
+        const cols = topBlocks.length === 2 && !stackSide ? topBlocks.map(([w]) => w).join(' ') : '1fr';
+        bodyHtml += `<div class="row2${stackSide ? ' stacked' : ''}" style="grid-template-columns:${cols}">${topBlocks.map(([, b]) => b).join('')}</div>`;
+      }
+      if (heatHtml) bodyHtml += `<div class="${boxCls}${isDock && topBlocks.length ? ' dock-sep' : ''}">${heatHtml}</div>`;
     }
-    return html + `</div></div>`;
+
+    if (isOverlayStyle) {
+      const contentHtml = isDock && bodyHtml ? `<div class="dock">${bodyHtml}</div>` : bodyHtml;
+      const isBottomPoster = headerStyle === 'poster-bottom';
+      const scrimBg = headerStyle === 'poster'
+        ? (isBottom
+          ? 'linear-gradient(180deg,rgba(14,12,24,.22) 0%,rgba(14,12,24,.03) 34%,transparent 58%,rgba(14,12,24,.14) 100%)'
+          : layout === 'left'
+            ? 'linear-gradient(225deg,rgba(14,12,24,.24) 0%,rgba(14,12,24,.04) 36%,transparent 64%)'
+            : 'linear-gradient(135deg,rgba(14,12,24,.24) 0%,rgba(14,12,24,.04) 36%,transparent 64%)')
+        : isBottomPoster
+          ? (isBottom
+            ? 'linear-gradient(0deg,rgba(14,12,24,.24) 0%,rgba(14,12,24,.08) 40%,transparent 66%)'
+            : layout === 'left'
+              ? 'linear-gradient(315deg,rgba(14,12,24,.24) 0%,rgba(14,12,24,.04) 36%,transparent 64%)'
+              : 'linear-gradient(45deg,rgba(14,12,24,.24) 0%,rgba(14,12,24,.04) 36%,transparent 64%)')
+          : (dark
+            ? 'linear-gradient(180deg,rgba(12,14,22,.06) 0%,rgba(12,14,22,.04) 45%,rgba(12,14,22,.24) 100%)'
+            : 'linear-gradient(180deg,rgba(255,255,255,.04) 0%,rgba(255,255,255,.02) 45%,rgba(255,255,255,.18) 100%)');
+      html += imgHtml + `<div class="scrim" style="background:${scrimBg}"></div><div class="stage">`;
+      if (isBottom) {
+        html += `<div class="poster-slot">${headerStyle === 'poster' ? posterHtml : ''}</div>`;
+        html += `<div class="info">${isBottomPoster ? posterHtml : headerStyle === 'pill' ? pillHtml : ''}${contentHtml}</div>`;
+      } else {
+        const posterSlot = `<div class="poster-slot${isBottomPoster ? ' is-bottom' : ''}">${headerStyle === 'poster' || isBottomPoster ? posterHtml : ''}</div>`;
+        const infoCol = `<div class="info">${headerStyle === 'pill' ? pillHtml : ''}${contentHtml}</div>`;
+        html += layout === 'left' ? infoCol + posterSlot : posterSlot + infoCol;
+      }
+      html += `</div>`;
+    } else if (isSplit) {
+      const infoHead = headerStyle === 'pill' ? splitHeadHtml : '';
+      const infoCol = `<div class="info">${infoHead}${bodyHtml}</div>`;
+      html += layout === 'left' ? infoCol + imgHtml : imgHtml + infoCol;
+    } else {
+      html += `<div class="info">${splitHeadHtml}${bodyHtml}</div>`;
+    }
+    return html + `</div>`;
   };
   function render() {
     const place = view ? surface() : null;
@@ -542,8 +646,9 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     const area = scope.getBoundingClientRect(), input = place.box.getBoundingClientRect();
     const width = Math.round(Math.min(view.width, area.width - 48));
     const free = input.top - area.top;
-    // Too narrow for a picture beside the text: the picture goes behind it instead.
-    const layout = view.layout === 'overlay' || width < 520 ? 'overlay' : 'side';
+    // Too narrow for side-by-side layout: place info at the bottom instead.
+    const layout = view.layout === 'bottom' || width < 520 ? 'bottom' : (view.layout === 'left' ? 'left' : 'right');
+    const styleMode = ['glass', 'dock', 'split'].includes(view.style) ? view.style : 'split';
     if (width < 320 || free < 200) { host.style.display = 'none'; showNative(); return; }
     host.style.display = 'block';
     host.style.width = width + 'px';
@@ -553,13 +658,12 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     const minute = new Date().toDateString() + new Date().getHours() + ':' + new Date().getMinutes();
     // A chosen height is a minimum: content never gets cut, and the card stays inside the free space.
     const minHeight = view.height ? Math.max(0, Math.min(view.height, free - 32)) : 0;
-    const key = [modelPeriod, minHeight, sig, wallpaper.key, tints.get(wallpaper.key) ? 1 : 0, width, layout, dark, bg.join(), minute].join('|');
+    const key = [modelPeriod, minHeight, sig, wallpaper.key, tints.get(wallpaper.key) ? 1 : 0, width, layout, styleMode, dark, bg.join(), minute].join('|');
     if (key !== rendered) {
-      host.shadowRoot.innerHTML = markup(view, layout, dark, bg, minHeight);
-      // A card taller than its content gives the spare height to the heatmap: fewer weeks, larger
-      // cells, so the text column fills the card instead of floating in the middle.
-      const isOverlayCard = Boolean(host.shadowRoot.querySelector('.lp.overlay'));
-      const info = minHeight && !isOverlayCard ? host.shadowRoot.querySelector('.info') : null;
+      host.shadowRoot.innerHTML = markup(view, layout, styleMode, dark, bg, minHeight);
+      // In side split/bare mode, give spare height to the heatmap so cells grow instead of floating.
+      const isExpandable = minHeight && layout !== 'bottom' && !host.shadowRoot.querySelector('.lp.st-glass, .lp.st-dock');
+      const info = isExpandable ? host.shadowRoot.querySelector('.info') : null;
       const grid = info?.querySelector('.grid');
       if (grid) {
         const style = getComputedStyle(info);
@@ -567,13 +671,12 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
         const first = info.firstElementChild.getBoundingClientRect(), last = info.lastElementChild.getBoundingClientRect();
         const spare = inner - (last.bottom - first.top);
         if (spare > 24) {
-          const gap = 3, cell = Math.min(20, (grid.clientHeight + spare - 6 * gap) / 7);
+          const gap = 2.5, cell = Math.min(20, (grid.clientHeight + spare - 6 * gap) / 7);
           const weeks = clamp(Math.ceil((grid.clientWidth + gap) / (cell + gap)), 8, view.heat.length);
-          if (weeks < grid.style.gridTemplateColumns.split(',')[0].replace(/\D/g, '')) host.shadowRoot.innerHTML = markup(view, layout, dark, bg, minHeight, weeks);
+          if (weeks < grid.style.gridTemplateColumns.split(',')[0].replace(/\D/g, '')) host.shadowRoot.innerHTML = markup(view, layout, styleMode, dark, bg, minHeight, weeks);
         }
       }
-      // Whatever height is still spare opens up the space between sections and enlarges the greeting.
-      const column = minHeight && !isOverlayCard ? host.shadowRoot.querySelector('.info') : null;
+      const column = isExpandable ? host.shadowRoot.querySelector('.info') : null;
       if (column?.children.length > 1) {
         const style = getComputedStyle(column);
         const inner = column.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
@@ -581,8 +684,8 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
         const rest = inner - span;
         if (rest > 24) {
           const greet = column.querySelector('.greet');
-          if (greet && rest > 120) greet.style.fontSize = '32px';
-          column.style.gap = Math.round(18 + Math.min(26, rest / (column.children.length + 1))) + 'px';
+          if (greet && rest > 120) greet.style.fontSize = '28px';
+          column.style.gap = Math.round(12 + Math.min(22, rest / (column.children.length + 1))) + 'px';
         }
       }
       rendered = key;

@@ -61,15 +61,32 @@ test('view model words quota, usage and heatmap without leaking raw sources', ()
 
 test('launch settings are validated and off by default', () => {
   assert.equal(DEFAULT_SETTINGS.launchPanel, false);
-  const next = normalizeSettings({ launchPanel: true, launchLayout: 'diagonal', launchPanelWidth: 2000, launchFocusY: 35, launchGreeting: ' hi\nthere ' + 'x'.repeat(300) });
+  const next = normalizeSettings({
+    launchPanel: true,
+    launchLayout: 'diagonal',
+    launchStyle: 'neon',
+    launchHeaderStyle: 'banner',
+    launchPanelWidth: 2000,
+    launchFocusX: 64,
+    launchFocusY: 35,
+    launchImageZoom: 145,
+    launchGreeting: ' hi\nthere ' + 'x'.repeat(300),
+  });
   assert.equal(next.launchPanel, true);
-  assert.equal(next.launchLayout, 'side');
-  assert.equal(normalizeSettings({ launchLayout: 'stacked' }).launchLayout, 'overlay');
-  assert.equal(normalizeSettings({ launchLayout: 'auto' }).launchLayout, 'side');
+  assert.equal(next.launchLayout, 'right');
+  assert.equal(next.launchStyle, 'split');
+  assert.equal(next.launchHeaderStyle, 'poster');
+  const unknownOld = normalizeSettings({ launchLayout: 'overlay' });
+  assert.deepEqual([unknownOld.launchLayout, unknownOld.launchStyle], ['right', 'split']);
+  const dock = normalizeSettings({ launchLayout: 'bottom', launchStyle: 'dock', launchHeaderStyle: 'poster-bottom', launchImageEdge: 'frame', launchImageWidth: 72 });
+  assert.deepEqual([dock.launchLayout, dock.launchStyle, dock.launchHeaderStyle, dock.launchImageEdge, dock.launchImageWidth], ['bottom', 'dock', 'poster-bottom', 'frame', 72]);
+  const explicit = normalizeSettings({ launchLayout: 'left', launchStyle: 'glass', launchHeaderStyle: 'pill' });
+  assert.deepEqual([explicit.launchLayout, explicit.launchStyle, explicit.launchHeaderStyle], ['left', 'glass', 'pill']);
   assert.equal(next.launchPanelWidth, 780);
+  assert.equal(next.launchFocusX, 64);
   assert.equal(next.launchFocusY, 35);
-  assert.equal(next.launchImageFade, 42);
-  assert.equal(normalizeSettings({ launchImageFade: 0 }).launchImageFade, 0);
+  assert.equal(next.launchImageZoom, 145);
+  assert.equal(next.launchImageEdge, 'crisp');
   assert.equal(next.launchGreeting.length, 200);
   assert.ok(!next.launchGreeting.includes('\n'));
 });
