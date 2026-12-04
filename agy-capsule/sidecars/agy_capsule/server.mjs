@@ -25,10 +25,139 @@ import { CURRENT_VERSION, RELEASES_URL, VERSION_ROUTE, createVersionChecker } fr
 import { createPluginUpdater, UPDATE_ROUTE } from './version_update.mjs';
 import { classifyQuotaFailure, createQuotaScheduler } from './quota_scheduler.mjs';
 
+const SIDECAR_STARTED_AT = Date.now();
+const LAUNCH_WARMUP_GRACE_MS = 1800;
 const settingsStore = createSettingsStore();
 const bubbleColorStore = createBubbleColorStore();
 const checkVersion = createVersionChecker({ getPrefs: () => settingsStore.read() });
 const updatePlugin = createPluginUpdater({ sidecarDirectory: dirname(fileURLToPath(import.meta.url)), checkVersion });
+const updateFlow = {
+  autoBusy: false,
+  manualBusy: false,
+  manualResult: null,
+  update: null,
+  installResult: null,
+  dismissedVersion: null,
+  revision: 0,
+};
+const isUpdateInstalling = () => ['updating', 'updated'].includes(updateFlow.installResult?.status);
+function applyCheckOutcome(mode, data) {
+  if (!data || typeof data !== 'object') return;
+  if (mode === 'auto') {
+    if (['update', 'current'].includes(data.status) && updateFlow.manualResult?.reason === 'rateLimit') {
+      updateFlow.manualResult = null;
+    }
+    if (data.status === 'update') {
+      if (updateFlow.update?.latestVersion !== data.latestVersion || updateFlow.installResult?.reason === 'rateLimit') {
+        updateFlow.installResult = null;
+      }
+      if (!updateFlow.update?.manual || updateFlow.update.latestVersion !== data.latestVersion) {
+        updateFlow.update = data;
+      }
+      if (updateFlow.manualResult?.status === 'current') updateFlow.manualResult = null;
+    } else if (data.status === 'current') {
+      updateFlow.update = null;
+    }
+  } else if (mode === 'manual') {
+    updateFlow.manualResult = ['current', 'update', 'error'].includes(data.status) ? data : { status: 'error', reason: 'sidecar' };
+    if (updateFlow.manualResult.status === 'update') {
+      updateFlow.update = { ...updateFlow.manualResult, manual: true };
+    } else if (updateFlow.manualResult.status === 'current') {
+      updateFlow.update = null;
+    }
+  }
+}
+function triggerAutoVersionCheck() {
+  const prefs = settingsStore.read();
+  if (prefs.notifyUpdates !== true || updateFlow.autoBusy || updateFlow.manualBusy || isUpdateInstalling()) return;
+  const started = updateFlow.revision;
+  updateFlow.autoBusy = true;
+  checkVersion('auto').then(data => {
+    if (started !== updateFlow.revision || settingsStore.read().notifyUpdates !== true) return;
+    applyCheckOutcome('auto', data);
+    void deckInjector?.tick?.();
+  }, () => {}).finally(() => { updateFlow.autoBusy = false; });
+}
+function readUpdateState() {
+  const prefs = settingsStore.read();
+  const notifyUpdates = prefs.notifyUpdates === true;
+  if (notifyUpdates) triggerAutoVersionCheck();
+  else if (!updateFlow.update?.manual && !isUpdateInstalling()) updateFlow.update = null;
+  const update = updateFlow.update;
+  const showUpdate = Boolean(
+    update && (isUpdateInstalling() || update.manual || notifyUpdates)
+    && update.latestVersion !== updateFlow.dismissedVersion
+  );
+  const state = {
+    notifyUpdates,
+    currentVersion: CURRENT_VERSION,
+    releasesUrl: RELEASES_URL,
+    diagnosticSystem,
+    checking: updateFlow.manualBusy,
+    checkResult: updateFlow.manualResult,
+    update: showUpdate ? update : null,
+    install: showUpdate ? updateFlow.installResult : null,
+  };
+  return { state, sig: JSON.stringify(state) };
+}
+function handleUpdateAction(action) {
+  if (!action || typeof action !== 'object') return;
+  const type = action.type;
+  if (type === 'toggleNotify') {
+    const enabled = Boolean(action.enabled);
+    settingsStore.update({ notifyUpdates: enabled });
+    if (!enabled) {
+      updateFlow.revision++;
+      if (!updateFlow.update?.manual && !isUpdateInstalling()) updateFlow.update = null;
+    } else {
+      triggerAutoVersionCheck();
+    }
+    void deckInjector?.tick?.();
+    return;
+  }
+  if (type === 'dismiss') {
+    if (isUpdateInstalling() || updateFlow.manualBusy) return;
+    updateFlow.dismissedVersion = (typeof action.version === 'string' && action.version) || updateFlow.update?.latestVersion || null;
+    updateFlow.manualResult = null;
+    void deckInjector?.tick?.();
+    return;
+  }
+  if (type === 'check') {
+    if (updateFlow.manualBusy || isUpdateInstalling()) return;
+    updateFlow.revision++;
+    updateFlow.dismissedVersion = null;
+    updateFlow.update = null;
+    updateFlow.installResult = null;
+    updateFlow.manualResult = null;
+    updateFlow.manualBusy = true;
+    void deckInjector?.tick?.();
+    checkVersion('manual').then(data => {
+      applyCheckOutcome('manual', data);
+    }, error => {
+      updateFlow.manualResult = { status: 'error', reason: error?.name === 'TimeoutError' ? 'timeout' : 'sidecar' };
+    }).finally(() => {
+      updateFlow.manualBusy = false;
+      void deckInjector?.tick?.();
+    });
+    return;
+  }
+  if (type === 'install') {
+    if (isUpdateInstalling()) return;
+    const version = (typeof action.version === 'string' && action.version) || updateFlow.update?.latestVersion;
+    if (!version || !updateFlow.update) return;
+    updateFlow.revision++;
+    updateFlow.update = { ...updateFlow.update, manual: true };
+    updateFlow.installResult = { status: 'updating' };
+    void deckInjector?.tick?.();
+    updatePlugin(version).then(result => {
+      updateFlow.installResult = ['updated', 'error'].includes(result?.status) ? result : { status: 'error', reason: 'sidecar' };
+    }, error => {
+      updateFlow.installResult = { status: 'error', reason: error?.name === 'TimeoutError' ? 'timeout' : 'sidecar' };
+    }).finally(() => {
+      void deckInjector?.tick?.();
+    });
+  }
+}
 const cloudTelemetryStore = createCloudTelemetryStore();
 const diagnosticSystem = [process.platform, release().match(/^\d+(?:\.\d+)*/)?.[0]].filter(Boolean).join(' ');
 const presentation = createPresentation();
@@ -96,8 +225,10 @@ async function loadQuotaOnce() {
         if (status.ok) cloudPaygo = (await status.json())?.userStatus?.userTier?.id === 'agy-business-paygo-tier';
       } catch {} // Optional detection must not restart the sidecar.
     }
+    const firstQuota = cachedQuota === null;
     cachedQuota = { quotaGroups, cloudPaygo, hideQuota: quotaGroups.length === 0 };
     lastQuotaSuccessAt = Date.now();
+    if (firstQuota) void deckInjector?.tick?.();
     return { ok: true, quota: cachedQuota };
   } catch (error) {
     return { ok: false, kind: classifyQuotaFailure({ error }), error };
@@ -327,8 +458,13 @@ const launchUsage = { at: 0, data: null, sig: '', scanning: false };
 function refreshLaunchUsage() {
   if (launchUsage.scanning || Date.now() - launchUsage.at < LAUNCH_USAGE_TTL_MS) return;
   launchUsage.scanning = true;
+  const firstScan = launchUsage.data === null;
   usageHistory.read().then(data => { launchUsage.data = data; launchUsage.sig = JSON.stringify(data); }, () => {})
-    .finally(() => { launchUsage.at = Date.now(); launchUsage.scanning = false; });
+    .finally(() => {
+      launchUsage.at = Date.now();
+      launchUsage.scanning = false;
+      if (firstScan) void deckInjector?.tick?.();
+    });
 }
 function readUsageData() {
   const prefs = settingsStore.read();
@@ -339,8 +475,16 @@ function readUsageData() {
 async function readLaunchPanel() {
   const prefs = settingsStore.read();
   if (prefs.launchPanel !== true) return null;
-  if (prefs.launchShowUsage !== false || prefs.launchShowHeatmap !== false || prefs.launchShowModels !== false) refreshLaunchUsage();
-  const quota = prefs.launchShowQuota === false ? NO_QUOTA : await fetchQuota();
+  const needUsage = prefs.launchShowUsage !== false || prefs.launchShowHeatmap !== false || prefs.launchShowModels !== false;
+  if (needUsage) refreshLaunchUsage();
+  const needQuota = prefs.launchShowQuota !== false;
+  if (quotaManaged && Date.now() - SIDECAR_STARTED_AT < LAUNCH_WARMUP_GRACE_MS) {
+    const waitingUsage = needUsage && launchUsage.data === null && launchUsage.scanning;
+    const st = quotaScheduler.getState();
+    const waitingQuota = needQuota && cachedQuota === null && !st.paused && st.consecutiveErrors === 0;
+    if (waitingUsage || waitingQuota) return { pending: true };
+  }
+  const quota = needQuota ? await fetchQuota() : NO_QUOTA;
   const wallpaper = prefs.launchWallpaper && prefs.launchWallpaper !== 'none' ? wallpaperStore.read(prefs.launchWallpaper) : null;
   const view = buildLaunchView({ prefs, quotaGroups: quota.quotaGroups, usage: launchUsage.data,
     wallpaperKey: wallpaper?.key || '', presentation });
@@ -606,8 +750,23 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
   }, 'POST');
   app.api('/api/launch-wallpaper', (data) => saveLaunchWallpaper(data), 'POST');
   app.api('/api/pet-image', (data) => savePetImage(data), 'POST');
-  app.api(VERSION_ROUTE, data => checkVersion(data?.mode), 'POST');
-  app.api(UPDATE_ROUTE, data => updatePlugin(data?.version), 'POST');
+  app.api(VERSION_ROUTE, async data => {
+    const res = await checkVersion(data?.mode);
+    if (data?.mode === 'auto' || data?.mode === 'manual') {
+      if (data.mode === 'manual') { updateFlow.dismissedVersion = null; updateFlow.installResult = null; }
+      applyCheckOutcome(data.mode, res);
+      void deckInjector?.tick?.();
+    }
+    return res;
+  }, 'POST');
+  app.api(UPDATE_ROUTE, async data => {
+    updateFlow.installResult = { status: 'updating' };
+    void deckInjector?.tick?.();
+    const res = await updatePlugin(data?.version);
+    updateFlow.installResult = ['updated', 'error'].includes(res?.status) ? res : { status: 'error', reason: 'sidecar' };
+    void deckInjector?.tick?.();
+    return res;
+  }, 'POST');
   app.api('/api/fix-cdp-shortcut', () => cdpNotice.fixShortcuts(), 'POST');
   const ready = app.run();
   installAsyncHostRoutes(app);
@@ -632,7 +791,24 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
     readLaunchPanel,
     readUsageData,
     readInputPet,
+    readUpdateState,
+    onUpdateAction: handleUpdateAction,
   });
+  // Pre-warm launch panel / usage / quota caches immediately on sidecar startup
+  // so the first rendered frame is fast and complete instead of popping in piece-by-piece.
+  const startupPrefs = settingsStore.read();
+  if (startupPrefs.launchPanel === true || startupPrefs.showUsageCapsule === true) {
+    if (startupPrefs.showUsageCapsule === true || startupPrefs.launchShowUsage !== false || startupPrefs.launchShowHeatmap !== false || startupPrefs.launchShowModels !== false) {
+      refreshLaunchUsage();
+    }
+  }
+  if (startupPrefs.launchPanel === true) {
+    if (startupPrefs.launchWallpaper && startupPrefs.launchWallpaper !== 'none') {
+      wallpaperStore.read(startupPrefs.launchWallpaper);
+    }
+    if (startupPrefs.launchShowQuota !== false) quotaScheduler.setActive(true);
+  }
+  void injector.tick();
   let petTimer;
   if (petSupported && process.env.ANTIGRAVITY_SIDECAR_WEB_PORT && process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN?.trim()) {
     desktopPet = createDesktopPet({

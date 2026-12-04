@@ -409,7 +409,10 @@ export const LAUNCH_PANEL_CSS = `
 .lp{--lp-gem:#4f86e8;--lp-cla:#d0843f;--lp-oth:#3aa67c;--lp-track:rgba(20,24,32,.08);--lp-muted:rgba(34,37,43,.66);--lp-line:rgba(20,24,32,.1);
   position:relative;display:grid;border-radius:20px;overflow:hidden;color:var(--lp-fg);font-size:12.5px;line-height:1.45;
   background:var(--lp-tint);
-  box-shadow:0 18px 50px -24px rgba(40,30,90,.35),0 0 0 1px var(--lp-line)}
+  box-shadow:0 18px 50px -24px rgba(40,30,90,.35),0 0 0 1px var(--lp-line);
+  animation:lp-in .16s cubic-bezier(.16,1,.3,1)}
+@keyframes lp-in{from{opacity:0;transform:translate3d(0,4px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@media(prefers-reduced-motion:reduce){.lp{animation:none}}
 .lp.dark{--lp-gem:#7fa8f5;--lp-cla:#e39c5c;--lp-oth:#5cc09a;--lp-track:rgba(255,255,255,.1);--lp-muted:rgba(230,232,236,.64);--lp-line:rgba(255,255,255,.09)}
 .lp.st-glass,.lp.st-dock{grid-template-columns:1fr}
 .lp.st-split.dir-right{grid-template-columns:minmax(0,1fr) var(--lp-infow)}
@@ -717,7 +720,7 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       if (analyzing === key) analyzing = '';
       render();
     };
-    img.onerror = () => { tints.set(key, null); if (analyzing === key) analyzing = ''; };
+    img.onerror = () => { tints.set(key, null); if (analyzing === key) analyzing = ''; render(); };
     img.src = url;
   };
   const backgroundOf = el => {
@@ -999,6 +1002,15 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
   function render() {
     const place = view ? surface() : null;
     if (!place) { remove(); return; }
+    // Wait until the expected wallpaper and its extracted tint are ready before
+    // mounting so the panel never flashes a bare layout or wrong theme color.
+    if (view.wallpaperKey) {
+      if (wallpaper.key !== view.wallpaperKey) return;
+      if (wallpaper.kind === 'image' && wallpaper.url && !tints.has(wallpaper.key)) {
+        analyze(wallpaper.key, wallpaper.url);
+        return;
+      }
+    }
     if (scope !== place.owner) {
       remove();
       scope = place.owner;
@@ -1138,6 +1150,7 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       const nextUrl = typeof url === 'string' && (url.startsWith('data:image/') || url.startsWith('data:text/html;base64,')) ? url : '';
       const kind = nextUrl.startsWith('data:text/html;base64,') ? 'html' : (nextUrl ? 'image' : '');
       wallpaper = { key: String(key || ''), kind, url: nextUrl };
+      if (kind === 'image' && nextUrl && wallpaper.key) analyze(wallpaper.key, nextUrl);
       rendered = '';
       render();
       return true;

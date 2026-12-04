@@ -206,11 +206,11 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   if (host.getAttribute('translate') !== 'no') host.setAttribute('translate', 'no');
 
   // Upgrade or initialize DOM structure in-place
-  if (root.getAttribute('data-deck-ver') !== '147') {
+  if (root.getAttribute('data-deck-ver') !== '153') {
     release(root);
     root._pinnedGroup = null;
     root.removeAttribute('data-pinned');
-    root.setAttribute('data-deck-ver', '147');
+    root.setAttribute('data-deck-ver', '153');
     root._speedActivity = null;
     root._motionPrev = null;
     root.style.cssText = [
@@ -434,7 +434,71 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         #deck-metrics-strip .dk-error-diagnostic { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border, #444); white-space: pre-wrap; }
         #deck-metrics-strip .dk-error-diagnostic:empty { display: none; }
         #deck-metrics-strip.dk-hide-error-label [data-el="grpError"] .dk-val,
+        #deck-metrics-strip.dk-hide-update-label [data-el="grpUpdate"] .dk-val,
         #deck-metrics-strip.dk-hide-ctx [data-el="grpCtx"] { display: none; }
+        #deck-metrics-strip [data-el="grpUpdate"] .dk-pill,
+        #deck-metrics-strip [data-el="grpUpdate"] .dk-val,
+        #deck-metrics-strip [data-el="grpUpdate"] .dk-svg { color: light-dark(#2563eb, #60a5fa); }
+        #deck-metrics-strip [data-el="grpUpdate"]:is([data-update-state="error"], [data-update-state="check-error"]) .dk-pill,
+        #deck-metrics-strip [data-el="grpUpdate"]:is([data-update-state="error"], [data-update-state="check-error"]) .dk-val,
+        #deck-metrics-strip [data-el="grpUpdate"]:is([data-update-state="error"], [data-update-state="check-error"]) .dk-svg { color: #e06c75; }
+        #deck-metrics-strip [data-el="grpUpdate"]:is([data-update-state="updated"], [data-update-state="current"]) .dk-pill,
+        #deck-metrics-strip [data-el="grpUpdate"]:is([data-update-state="updated"], [data-update-state="current"]) .dk-val,
+        #deck-metrics-strip [data-el="grpUpdate"]:is([data-update-state="updated"], [data-update-state="current"]) .dk-svg { color: light-dark(#15803d, #4ade80); }
+        #deck-metrics-strip .dk-update-pop { width: 320px; }
+        #deck-metrics-strip .dk-upd-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        #deck-metrics-strip .dk-upd-head-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px; min-width: 0; font-size: 12.5px; line-height: 1.35; }
+        #deck-metrics-strip .dk-upd-title { font-weight: 600; color: var(--foreground, #ddd); font-variant-numeric: tabular-nums; }
+        #deck-metrics-strip .dk-upd-release-wrap { font-size: 12px; color: var(--muted-foreground, #8e8e93); }
+        #deck-metrics-strip .dk-upd-release-wrap[hidden] { display: none; }
+        #deck-metrics-strip .dk-upd-dismiss { all: unset; display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 6px; color: var(--muted-foreground, #8e8e93); cursor: pointer; }
+        #deck-metrics-strip .dk-upd-dismiss:hover:not(:disabled) { color: var(--foreground, #ddd); background: var(--secondary, rgba(128,128,128,.14)); }
+        #deck-metrics-strip .dk-upd-dismiss:disabled { opacity: .45; cursor: default; }
+        #deck-metrics-strip .dk-upd-dismiss svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+        #deck-metrics-strip .dk-upd-progress { display: none; height: 2px; overflow: hidden; margin-top: 8px; border-radius: 99px; background: color-mix(in srgb, var(--foreground, #ddd) 12%, transparent); }
+        #deck-metrics-strip .dk-upd-progress::before { content: ""; display: block; width: 35%; height: 100%; border-radius: inherit; background: var(--muted-foreground, #8e8e93); animation: dk-upd-progress 1.1s linear infinite alternate; }
+        #deck-metrics-strip [data-el="grpUpdate"]:is([data-update-state="checking"], [data-update-state="updating"]) .dk-upd-progress { display: block; }
+        @keyframes dk-upd-progress { to { transform: translateX(185%); } }
+        @media(prefers-reduced-motion: reduce) { #deck-metrics-strip .dk-upd-progress::before { animation: none; } }
+        #deck-metrics-strip .dk-upd-summary { margin-top: 7px; }
+        #deck-metrics-strip .dk-upd-summary[hidden] { display: none; }
+        #deck-metrics-strip .dk-upd-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; max-height: 196px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--foreground, #888) 22%, transparent) transparent; }
+        #deck-metrics-strip .dk-upd-list::-webkit-scrollbar { width: 4px; }
+        #deck-metrics-strip .dk-upd-list::-webkit-scrollbar-track { background: transparent; }
+        #deck-metrics-strip .dk-upd-list::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--foreground, #888) 22%, transparent); border-radius: 99px; }
+        #deck-metrics-strip .dk-upd-item { display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+        #deck-metrics-strip .dk-upd-item-title { font-weight: 550; color: var(--foreground, #eee); }
+        #deck-metrics-strip .dk-upd-item-detail { color: var(--muted-foreground, #8e8e93); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        #deck-metrics-strip .dk-upd-status { margin-top: 8px; font-size: 12px; line-height: 1.45; color: var(--muted-foreground, #a2a2a9); overflow-wrap: anywhere; }
+        #deck-metrics-strip .dk-upd-status:empty { display: none; }
+        #deck-metrics-strip .dk-upd-primary { border: 1px solid transparent; border-radius: 5px; padding: 0 10px; height: 22px; font: inherit; font-size: 12px; font-weight: 500; line-height: 1; color: var(--background, #141414); background: var(--foreground, #ebebeb); cursor: pointer; white-space: nowrap; flex: none; transition: opacity .12s ease, transform .08s ease; }
+        #deck-metrics-strip .dk-upd-primary:hover:not(:disabled) { opacity: .86; }
+        #deck-metrics-strip .dk-upd-primary:active:not(:disabled) { transform: scale(.97); }
+        #deck-metrics-strip .dk-upd-primary:disabled { opacity: .55; cursor: default; }
+        #deck-metrics-strip .dk-upd-primary[hidden] { display: none; }
+        #deck-metrics-strip .dk-upd-link { border: 0; padding: 0; background: transparent; font: inherit; font-size: 12px; color: light-dark(#2563eb, #60a5fa); text-decoration: none; cursor: pointer; }
+        #deck-metrics-strip .dk-upd-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+        #deck-metrics-strip .dk-upd-link[hidden] { display: none; }
+        #deck-metrics-strip .dk-upd-diag-links { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 6px; }
+        #deck-metrics-strip .dk-upd-diag-links:not(:has(:not([hidden]))) { display: none; }
+        #deck-metrics-strip .dk-upd-copy-status { margin-top: 4px; font-size: 11px; color: var(--muted-foreground, #8e8e93); }
+        #deck-metrics-strip .dk-upd-copy-status:empty { display: none; }
+        #deck-metrics-strip .dk-upd-diag-field { display: block; box-sizing: border-box; width: 100%; margin-top: 6px; padding: 6px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--foreground, #ddd) 16%, transparent); background: var(--secondary, rgba(128,128,128,.12)); color: inherit; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical; }
+        #deck-metrics-strip .dk-upd-diag-field[hidden] { display: none; }
+        #deck-metrics-strip .dk-upd-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; }
+        #deck-metrics-strip .dk-upd-foot-left { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+        #deck-metrics-strip .dk-upd-toggle,
+        #deck-metrics-strip .dk-upd-check { display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 0 7px; height: 26px; border-radius: 6px; background: transparent; color: var(--muted-foreground, #8e8e93); font: inherit; font-size: 12px; line-height: 1; cursor: pointer; white-space: nowrap; transition: background .12s ease, color .12s ease, opacity .12s ease, transform .08s ease; }
+        #deck-metrics-strip .dk-upd-toggle:hover:not(:disabled),
+        #deck-metrics-strip .dk-upd-check:hover:not(:disabled) { background: var(--secondary, rgba(128,128,128,.14)); color: var(--foreground, #ddd); }
+        #deck-metrics-strip .dk-upd-toggle:active:not(:disabled),
+        #deck-metrics-strip .dk-upd-check:active:not(:disabled) { transform: scale(.97); }
+        #deck-metrics-strip .dk-upd-toggle:disabled,
+        #deck-metrics-strip .dk-upd-check:disabled { opacity: .5; cursor: default; }
+        #deck-metrics-strip .dk-upd-toggle[data-active="false"] { opacity: .65; }
+        #deck-metrics-strip .dk-upd-toggle svg { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+        #deck-metrics-strip .dk-upd-toggle[data-active="true"] .dk-upd-ico-off,
+        #deck-metrics-strip .dk-upd-toggle[data-active="false"] .dk-upd-ico-on { display: none; }
         #deck-metrics-strip[data-context-tone="warning"] [data-k="pillCtx"] { color: #d4940a !important; }
         #deck-metrics-strip[data-context-tone="error"] [data-k="pillCtx"] { color: #e06c75 !important; }
         #deck-metrics-strip .dk-pill-cache { flex: none; font-variant-numeric: tabular-nums; }
@@ -1080,6 +1144,43 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
           <div class="dk-error-diagnostic" data-request-error="diagnostic"></div>
         </div>
       </div>
+      <!-- Update Reminder Capsule + Popover (logically rightmost) -->
+      <div class="dk-grp" data-el="grpUpdate" data-update-state="none" hidden>
+        <button type="button" class="dk-pill dk-pill-update" aria-expanded="false">
+          <svg class="dk-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16V8"/><path d="m8.5 11.5 3.5-3.5 3.5 3.5"/></svg>
+          <span class="dk-val" data-k="pillUpdate"></span>
+        </button>
+        <div class="dk-pop dk-update-pop" data-el="updatePop">
+          <div class="dk-panel-content">
+            <div class="dk-upd-head">
+              <div class="dk-upd-head-main">
+                <span class="dk-upd-title" data-upd="title"></span>
+                <span class="dk-upd-release-wrap" data-upd="release-wrap" hidden>(<a class="dk-upd-link" data-upd="release" target="_blank" rel="noopener noreferrer">Release</a>)</span>
+              </div>
+              <button type="button" class="dk-upd-dismiss" data-upd="dismiss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+            </div>
+            <div class="dk-upd-progress" aria-hidden="true"></div>
+            <div class="dk-upd-summary" data-upd="summary" hidden>
+              <ul class="dk-upd-list" data-upd="summary-list"></ul>
+            </div>
+            <div class="dk-upd-status" data-upd="status"></div>
+            <div class="dk-upd-diag-links">
+              <a class="dk-upd-link" data-upd="release-fallback" target="_blank" rel="noopener noreferrer" hidden></a>
+              <button type="button" class="dk-upd-link" data-upd="copy-diagnostics" hidden></button>
+              <button type="button" class="dk-upd-link" data-upd="copy-prompt" hidden></button>
+            </div>
+            <div class="dk-upd-copy-status" data-upd="copy-status"></div>
+            <textarea class="dk-upd-diag-field" data-upd="diagnostics" rows="5" readonly hidden></textarea>
+            <div class="dk-upd-foot">
+              <div class="dk-upd-foot-left">
+                <button type="button" class="dk-upd-toggle" data-upd="notify" data-active="true" aria-pressed="true"><span data-upd="notify-label"></span><svg class="dk-upd-ico-on" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><svg class="dk-upd-ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+                <button type="button" class="dk-upd-check" data-upd="check"></button>
+              </div>
+              <button type="button" class="dk-upd-primary" data-upd="update" hidden></button>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="usage-tooltip" data-el="usageTip" role="tooltip" hidden></div>
       <div class="usage-calendar" data-el="usageCal" role="dialog" aria-modal="false" hidden></div>
     `;
@@ -1252,6 +1353,67 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
           root._layoutPopovers(grp);
         }
       });
+    }
+    root._updateUi = { copyState: '', copyKind: '', copiedInstallKey: '', copyRequest: 0, latestData: null, latestLabels: null };
+    const grpUpdateInit = root.querySelector('[data-el="grpUpdate"]');
+    if (grpUpdateInit) {
+      const updGet = name => grpUpdateInit.querySelector(`[data-upd="${name}"]`);
+      const copyUpdateFailure = async (kind) => {
+        const ui = root._updateUi;
+        const u = ui.latestData;
+        const t = ui.latestLabels || {};
+        const install = u?.install;
+        const upd = u?.update;
+        if (!install || install.status !== 'error' || !upd) return;
+        const req = ++ui.copyRequest;
+        const installKey = JSON.stringify(install);
+        const { step = 'footer-request', code, path, restored } = install.diagnostics || {};
+        const diagnostics = 'agy-capsule update diagnostics\n' + JSON.stringify({
+          system: u.diagnosticSystem, currentVersion: upd.currentVersion, targetVersion: upd.latestVersion,
+          reason: install.reason, step, code, path, restored,
+        }, null, 2);
+        let text = diagnostics;
+        if (kind === 'prompt') {
+          const script = u.diagnosticSystem?.startsWith('win32') ? 'update.bat' : 'sh update.sh';
+          const prompt = (t.versionUpdatePrompt || '')
+            .replace('{release}', upd.releaseUrl || u.releasesUrl || '')
+            .replace('{script}', script);
+          const handoff = install.reason === 'locked' ? (t.versionPromptLocked || '').replace('{script}', script) : '';
+          text = [prompt, handoff, diagnostics].filter(Boolean).join('\n\n');
+        }
+        let nextState = 'copied';
+        try { await navigator.clipboard.writeText(text); }
+        catch { nextState = 'manual'; }
+        if (req !== ui.copyRequest) return;
+        ui.copiedInstallKey = installKey;
+        ui.copyKind = kind;
+        ui.copyState = nextState;
+        root._renderUpdateCopy?.(text);
+      };
+      updGet('update')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const state = grpUpdateInit.dataset.updateState;
+        const u = root._updateUi.latestData;
+        if (state === 'check-error') window.__agyCapsuleUpdateAction?.({ type: 'check' });
+        else if (u?.update?.latestVersion) window.__agyCapsuleUpdateAction?.({ type: 'install', version: u.update.latestVersion });
+      });
+      updGet('dismiss')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const u = root._updateUi.latestData;
+        window.__agyCapsuleUpdateAction?.({ type: 'dismiss', version: u?.update?.latestVersion || '' });
+        closePinned(true);
+      });
+      updGet('check')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.__agyCapsuleUpdateAction?.({ type: 'check' });
+      });
+      updGet('notify')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const enabled = root._updateUi.latestData?.notifyUpdates === true;
+        window.__agyCapsuleUpdateAction?.({ type: 'toggleNotify', enabled: !enabled });
+      });
+      updGet('copy-diagnostics')?.addEventListener('click', (e) => { e.stopPropagation(); void copyUpdateFailure('diagnostics'); });
+      updGet('copy-prompt')?.addEventListener('click', (e) => { e.stopPropagation(); void copyUpdateFailure('prompt'); });
     }
     const usageUi = createUsagePresentation(presentation.formatTokens, presentation.escapeHtml);
     const usageState = root._usageState = {
@@ -1580,6 +1742,161 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   if (childAnchor) host.hidden = !alerts.visible && childContext.hidden && !showPillSpeed && root.querySelector('[data-el="childModel"]').hidden
     && root.querySelector('[data-el="grpQuota"]').hidden && (!grpUsage || grpUsage.hidden);
   if (childAnchor) host.style.display = host.hidden ? 'none' : sideFooter ? 'contents' : 'block';
+  const grpUpdate = root.querySelector('[data-el="grpUpdate"]');
+  let updateCapsuleVisible = false;
+  if (grpUpdate) {
+    const u = !childAnchor ? d.updateState : null;
+    const uUi = root._updateUi;
+    if (uUi) { uUi.latestData = u; uUi.latestLabels = labels; }
+    const showUpdate = Boolean(u?.update);
+    const install = u?.install || null;
+    const checkResult = u?.checkResult || null;
+    const uState = showUpdate ? (install?.status || 'available')
+      : u?.checking ? 'checking'
+      : checkResult?.status === 'error' ? 'check-error'
+      : checkResult?.status === 'current' ? 'current' : '';
+    updateCapsuleVisible = Boolean(!childAnchor && uState);
+    grpUpdate.hidden = !updateCapsuleVisible;
+    grpUpdate.dataset.updateState = uState || 'none';
+    if (updateCapsuleVisible) {
+      const updGet = name => grpUpdate.querySelector(`[data-upd="${name}"]`);
+      const setTxt = (el, val) => { if (el && el.textContent !== val) el.textContent = val; };
+      const busy = ['updating', 'updated'].includes(install?.status);
+      const installFailed = uState === 'error';
+      const checkFailed = uState === 'check-error';
+      const lang = root.dataset.language || d.prefs?.language || 'en';
+      const rateLimitMsg = retryAt => {
+        if (!Number.isFinite(retryAt)) return labels.versionRateLimit || '';
+        const time = new Intl.DateTimeFormat(lang, {
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+        }).format(retryAt);
+        return (labels.versionRateLimitUntil || '').replace('{time}', time);
+      };
+      const pillText = uState === 'updating' ? (labels.versionUpdating || 'Updating…')
+        : uState === 'updated' ? (labels.versionUpdate || 'Updated')
+        : uState === 'checking' ? (labels.versionChecking || 'Checking…')
+        : uState === 'check-error' ? (labels.versionCheckFailed || 'Check failed')
+        : uState === 'error' ? (labels.versionUpdateFailed || 'Update failed')
+        : uState === 'current' ? (labels.versionUpToDate || 'Up to date')
+        : ('v' + (u.update?.latestVersion || ''));
+      setTxt(grpUpdate.querySelector('[data-k="pillUpdate"]'), pillText);
+      const updPill = grpUpdate.querySelector('.dk-pill');
+      const downloadFailed = ['timeout', 'download', 'redirect'].includes(install?.reason);
+      const titleText = ({
+        checking: labels.versionChecking,
+        current: labels.versionUpToDate,
+        'check-error': labels.versionCheckFailed,
+        updating: labels.versionUpdating,
+        updated: labels.versionUpdated,
+        error: downloadFailed ? labels.versionDownloadFailed : labels.versionUpdateFailed,
+        available: showUpdate ? `${u.update.currentVersion} → ${u.update.latestVersion}` : '',
+      })[uState] || '';
+      setTxt(updGet('title'), titleText);
+      updPill?.setAttribute('aria-label', titleText || pillText);
+      const summaryBox = updGet('summary');
+      const summaryList = updGet('summary-list');
+      const summaryMap = u.update?.releaseSummary;
+      const summaryItems = summaryMap && typeof summaryMap === 'object'
+        ? (lang === 'zh-TW' ? (summaryMap['zh-TW'] || summaryMap.zh || summaryMap.default || summaryMap.en)
+          : String(lang).startsWith('zh') ? (summaryMap.zh || summaryMap['zh-TW'] || summaryMap.default || summaryMap.en)
+          : (summaryMap.en || summaryMap.default || summaryMap.zh || summaryMap['zh-TW'])) || []
+        : [];
+      const showSummary = Boolean(showUpdate && Array.isArray(summaryItems) && summaryItems.length > 0);
+      if (summaryBox && summaryList) {
+        summaryBox.hidden = !showSummary;
+        if (showSummary) {
+          const html = summaryItems.map(item => {
+            const titlePart = item.title ? `<span class="dk-upd-item-title">${escapeHtml(item.title)}</span>` : '';
+            const detailPart = item.detail ? `<span class="dk-upd-item-detail">${escapeHtml(item.detail)}</span>` : '';
+            return `<li class="dk-upd-item">${titlePart}${detailPart}</li>`;
+          }).join('');
+          if (summaryList.innerHTML !== html) summaryList.innerHTML = html;
+        }
+      }
+      const updateErrorMap = {
+        busy: labels.versionUpdateBusy, timeout: labels.versionUpdateTimeout, releaseChanged: labels.versionUpdateChanged,
+        releaseCheck: labels.versionUpdateRelease, download: labels.versionUpdateDownload, redirect: labels.versionUpdateRedirect,
+        size: labels.versionUpdateSize, archive: labels.versionUpdateArchive, version: labels.versionUpdateArchive,
+        incomplete: labels.versionUpdateArchive, notInstalled: labels.versionUpdateNotInstalled,
+        permission: labels.versionUpdatePermission, locked: labels.versionUpdateLocked, pathConflict: labels.versionUpdatePathConflict,
+        recovery: labels.versionUpdateRecovery, sidecar: labels.versionSidecar,
+      };
+      const installReason = install?.reason === 'rateLimit' ? rateLimitMsg(install.retryAt) : (updateErrorMap[install?.reason] || labels.versionUpdateInstall);
+      const restored = install?.diagnostics?.restored === true ? ' ' + (labels.versionUpdateRestored || '') : '';
+      const checkLimited = checkFailed && checkResult?.reason === 'rateLimit';
+      const checkReason = checkLimited ? rateLimitMsg(checkResult.retryAt) : ({
+        timeout: labels.versionTimeout, noRelease: labels.versionNoRelease,
+        invalidRelease: labels.versionInvalidRelease, localVersion: labels.versionLocalMissing, sidecar: labels.versionSidecar,
+        http: (labels.versionHttp || '').replace('{status}', checkResult?.httpStatus),
+      }[checkResult?.reason] || labels.versionNetwork);
+      setTxt(updGet('status'), checkFailed ? checkReason : installFailed ? installReason + restored : '');
+      const updBtn = updGet('update');
+      if (updBtn) {
+        updBtn.hidden = !checkFailed && !['available', 'updating', 'error'].includes(uState);
+        updBtn.disabled = busy;
+        setTxt(updBtn, uState === 'updating' ? labels.versionUpdating : (checkFailed || installFailed) ? labels.versionRetry : labels.versionUpdate);
+      }
+      const relWrap = updGet('release-wrap');
+      const relLink = updGet('release');
+      const relFallback = updGet('release-fallback');
+      const linkUrl = checkLimited ? (u.releasesUrl || '') : (uState === 'available' || installFailed) ? (u.update?.releaseUrl || '') : '';
+      const inlineLink = Boolean(uState === 'available' && linkUrl);
+      if (relWrap && relLink) {
+        relWrap.hidden = !inlineLink;
+        setTxt(relLink, 'Release');
+        if (inlineLink) relLink.href = linkUrl;
+        else relLink.removeAttribute('href');
+      }
+      if (relFallback) {
+        const showFallback = Boolean(linkUrl && !inlineLink);
+        relFallback.hidden = !showFallback;
+        setTxt(relFallback, (checkLimited || installFailed) ? labels.versionUpdateManual : labels.versionRelease);
+        if (showFallback) relFallback.href = linkUrl;
+        else relFallback.removeAttribute('href');
+      }
+      const dismissBtn = updGet('dismiss');
+      if (dismissBtn) {
+        dismissBtn.disabled = busy || u.checking === true;
+        dismissBtn.setAttribute('aria-label', uState === 'available' ? (labels.versionDismiss || 'Not now') : (labels.versionClose || 'Dismiss'));
+      }
+      const notifyBtn = updGet('notify');
+      if (notifyBtn) {
+        notifyBtn.disabled = busy;
+        setTxt(updGet('notify-label'), labels.notifyUpdates || 'Update alerts');
+        notifyBtn.title = labels.notifyUpdatesHelp || '';
+        notifyBtn.dataset.active = String(u.notifyUpdates === true);
+        notifyBtn.setAttribute('aria-pressed', String(u.notifyUpdates === true));
+      }
+      const checkBtn = updGet('check');
+      if (checkBtn) {
+        checkBtn.disabled = u.checking === true || busy;
+        setTxt(checkBtn, labels[u.checking ? 'versionChecking' : 'versionCheck'] || 'Check updates');
+      }
+      const copyBtn = updGet('copy-diagnostics');
+      const promptBtn = updGet('copy-prompt');
+      if (copyBtn) { copyBtn.hidden = !installFailed; setTxt(copyBtn, labels.versionCopyDiagnostics || ''); }
+      if (promptBtn) { promptBtn.hidden = !installFailed; setTxt(promptBtn, labels.versionCopyPrompt || ''); }
+      const installKey = install ? JSON.stringify(install) : '';
+      if (uUi && (!installFailed || uUi.copiedInstallKey !== installKey)) uUi.copyState = '';
+      root._renderUpdateCopy = (manualText) => {
+        const copyStatus = updGet('copy-status');
+        const diagField = updGet('diagnostics');
+        const st = uUi?.copyState || '';
+        const copiedMsg = uUi?.copyKind === 'prompt' ? labels.versionPromptCopied : labels.versionDiagnosticsCopied;
+        setTxt(copyStatus, st === 'copied' ? (copiedMsg || '') : st === 'manual' ? (labels.versionDiagnosticsManual || '') : '');
+        if (diagField) {
+          diagField.hidden = st !== 'manual';
+          if (diagField.hidden) diagField.value = '';
+          else if (typeof manualText === 'string') {
+            diagField.value = manualText;
+            diagField.focus();
+            diagField.select();
+          }
+        }
+      };
+      root._renderUpdateCopy();
+    }
+  }
   if (root._pinnedGroup?.hidden || root._pinnedGroup?.querySelector('.dk-pop')?.hidden) root._closePinned();
   root._refreshCacheTooltip = () => {
     root.querySelector('[data-el="rowCacheHit"]').title = presentation.cacheTooltip(d.cache, labels, Date.now(), d.prefs);
@@ -1857,7 +2174,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     };
 
     const compactCls = root.dataset.preferWkOnly === '1' ? 'dk-hide-5h' : 'dk-hide-wk';
-    const modeClasses = ['dk-hide-speed', 'dk-hide-usage', 'dk-hide-wk', 'dk-hide-5h', 'dk-hide-qval', 'dk-hide-cval', 'dk-hide-quota', 'dk-hide-error-label', 'dk-hide-ctx', 'dk-hide-all'];
+    const modeClasses = ['dk-hide-speed', 'dk-hide-usage', 'dk-hide-wk', 'dk-hide-5h', 'dk-hide-qval', 'dk-hide-cval', 'dk-hide-quota', 'dk-hide-error-label', 'dk-hide-update-label', 'dk-hide-ctx', 'dk-hide-all'];
     const modes = [
       { classes: [], compress: '' },
       ...(showPillCacheHit ? [{ classes: [], compress: '' }] : []),
@@ -1866,14 +2183,14 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
       ...(turbo ? [{ classes: [], compress: '' }] : []),
       { classes: ['dk-hide-speed'], compress: '' },
       ...(showUsageCapsule ? [{ classes: ['dk-hide-usage'], compress: '' }] : []),
-      ...(alerts.visible ? [{ classes: ['dk-hide-usage', 'dk-hide-error-label'], compress: '' }] : []),
-      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-error-label'], compress: '' },
-      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-qval', 'dk-hide-error-label'], compress: '' },
-      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-qval', 'dk-hide-error-label', 'dk-hide-cval'], compress: '' },
-      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-qval', 'dk-hide-error-label', 'dk-hide-cval'], compress: 'soft' },
-      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-qval', 'dk-hide-error-label', 'dk-hide-cval'], compress: 'hard' },
-      { classes: ['dk-hide-usage', 'dk-hide-cval', 'dk-hide-quota', 'dk-hide-error-label'], compress: 'hard' },
-      ...(alerts.visible ? [{ classes: ['dk-hide-usage', 'dk-hide-ctx', 'dk-hide-quota', 'dk-hide-error-label'], compress: 'hard' }] : []),
+      ...((alerts.visible || updateCapsuleVisible) ? [{ classes: ['dk-hide-usage', 'dk-hide-error-label', 'dk-hide-update-label'], compress: '' }] : []),
+      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-error-label', 'dk-hide-update-label'], compress: '' },
+      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-qval', 'dk-hide-error-label', 'dk-hide-update-label'], compress: '' },
+      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-qval', 'dk-hide-error-label', 'dk-hide-update-label', 'dk-hide-cval'], compress: '' },
+      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-qval', 'dk-hide-error-label', 'dk-hide-update-label', 'dk-hide-cval'], compress: 'soft' },
+      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-qval', 'dk-hide-error-label', 'dk-hide-update-label', 'dk-hide-cval'], compress: 'hard' },
+      { classes: ['dk-hide-usage', 'dk-hide-cval', 'dk-hide-quota', 'dk-hide-error-label', 'dk-hide-update-label'], compress: 'hard' },
+      ...((alerts.visible || updateCapsuleVisible) ? [{ classes: ['dk-hide-usage', 'dk-hide-ctx', 'dk-hide-quota', 'dk-hide-error-label', 'dk-hide-update-label'], compress: 'hard' }] : []),
       { classes: ['dk-hide-all'], compress: '' },
     ];
 
@@ -2171,6 +2488,7 @@ function toView(d) {
     quotaSummaryGroups,
     staleNote, quotaHtml,
     usageData: d.usageData ?? null,
+    updateState: d.updateState ?? null,
     instanceTs: INSTANCE_TS,
   };
 }
@@ -2249,6 +2567,9 @@ function installRuntime(owner, hash) {
   const quotas = createQuotaSnapshot();
   const composerTurnState = new Map();
   let usageCapsuleState = { data: null, sig: '' };
+  let updateCapsuleState = { state: null, sig: '' };
+  let pendingUpdateAction = null;
+  let pendingUpdateActionRev = 0;
   let disposed = false;
   let manualQuotaRefreshSeq = 0;
   let activeQuotaEntry = null;
@@ -2289,6 +2610,12 @@ function installRuntime(owner, hash) {
     if (activeQuotaEntry) composerQuotaScheduler.requestManualRefresh();
   };
   window.__agyCapsuleQuotaManualRefresh = triggerManualQuotaRefresh;
+  const dispatchUpdateAction = (action) => {
+    if (disposed || !action || typeof action !== 'object') return;
+    pendingUpdateAction = action;
+    pendingUpdateActionRev += 1;
+  };
+  window.__agyCapsuleUpdateAction = dispatchUpdateAction;
   const bubbleColors = createBubbleColorRuntime(BUBBLE_COLOR_PRESETS, BUBBLE_COLOR_CSS);
   const timeline = createTimelineRuntime(TIMELINE_CSS);
   const launchPanel = createLaunchPanelRuntime(LAUNCH_PANEL_CSS, findMainFooters);
@@ -2403,7 +2730,7 @@ function installRuntime(owner, hash) {
         const paused = entry.data.useComposerQuota ? Boolean(sample?.paused) : entry.data.quotaPaused === true;
         pageMount(toView({ ...(entry.data.useComposerQuota ? { ...entry.data, quotaGroups: sample?.groups ?? [],
           quotaStaleAt: sample?.stale && sample.at > 0 ? sample.at : null, quotaPaused: paused,
-          hideQuota: !paused && !sample?.groups.length } : entry.data), usageData: usageCapsuleState.data }),
+          hideQuota: !paused && !sample?.groups.length } : entry.data), usageData: usageCapsuleState.data, updateState: updateCapsuleState.state }),
           null, { footer: entry.footer, primary: entry.primary });
         window.__agyCapsuleCleanup = cleanupAllMain;
       }
@@ -2483,6 +2810,8 @@ function installRuntime(owner, hash) {
         launch: launchPanel.state(),
         pet: inputPet.state(),
         usage: { sig: usageCapsuleState.sig },
+        update: { sig: updateCapsuleState.sig },
+        updateAction: pendingUpdateAction ? { rev: pendingUpdateActionRev, action: pendingUpdateAction } : null,
         contextEstimate: primaryMeta.contextEstimate,
         ...(opts?.includeQuota && { quotaSnapshot: quotas.read() }),
         conversationId: primaryEntry?.conversationId || '',
@@ -2536,6 +2865,19 @@ function installRuntime(owner, hash) {
       sync(true);
       return true;
     },
+    ackUpdateAction(caller, rev) {
+      if (caller < owner) return 'superseded';
+      if (caller !== owner || disposed) return false;
+      if (rev === pendingUpdateActionRev) pendingUpdateAction = null;
+      return true;
+    },
+    applyUpdateState(nextState, sig, caller) {
+      if (caller < owner) return 'superseded';
+      if (caller !== owner || disposed) return false;
+      updateCapsuleState = { state: nextState && typeof nextState === 'object' ? nextState : null, sig: String(sig || '') };
+      sync(true);
+      return true;
+    },
     readCloudTelemetry(caller, path, convId) {
       if (caller < owner) return 'superseded';
       if (caller !== owner || disposed || path !== location.pathname || !convId) return false;
@@ -2578,6 +2920,9 @@ function installRuntime(owner, hash) {
       composerQuotaScheduler.dispose();
       if (window.__agyCapsuleQuotaManualRefresh === triggerManualQuotaRefresh) {
         delete window.__agyCapsuleQuotaManualRefresh;
+      }
+      if (window.__agyCapsuleUpdateAction === dispatchUpdateAction) {
+        delete window.__agyCapsuleUpdateAction;
       }
       bubbleColors.dispose();
       timeline.dispose();
@@ -2741,7 +3086,7 @@ export function startDeckInjector(inspect, options = {}) {
         return ws.origin === wsOrigin && ws.pathname === '/devtools/page/' + t.id && !ws.username && !ws.password && !ws.search && !ws.hash;
       });
       if (options.filterWindowTargets && cachedPages.length) cachedPages = await options.filterWindowTargets(cachedPages, targets, wsOrigin);
-      lastListAt = now();
+      if (origin && cachedPages.length > 0) lastListAt = now();
       discovery = origin ? 'ok' : 'unverified';
       if (!origin) logOnce('composer origin not verified for this host session; footer paused');
       const ids = new Set(cachedPages.map(t => t.id));
@@ -2850,6 +3195,12 @@ export function startDeckInjector(inspect, options = {}) {
             if (acked === 'superseded') return await supersede();
             if (stopped) break;
           }
+          if (state.updateAction?.action && typeof state.updateAction.action === 'object') {
+            try { options.onUpdateAction?.(state.updateAction.action); } catch {}
+            const acked = await run(`globalThis.__agyCapsuleDeck?.ackUpdateAction(${owner},${Number(state.updateAction.rev) || 0})??false`);
+            if (acked === 'superseded') return await supersede();
+            if (stopped) break;
+          }
           const childIds = Array.isArray(state.subagentIds) ? state.subagentIds.filter(id => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)) : [];
           const panes = Array.isArray(state.panes)
             ? state.panes
@@ -2941,18 +3292,29 @@ export function startDeckInjector(inspect, options = {}) {
               if (applied === 'superseded') return await supersede();
             }
           }
+          if (options.readUpdateState) {
+            const upd = await Promise.resolve().then(() => options.readUpdateState()).catch(() => null);
+            if (stopped) break;
+            const sig = upd?.sig || '';
+            if ((state.update?.sig || '') !== sig) {
+              const applied = await run(`globalThis.__agyCapsuleDeck?.applyUpdateState(${JSON.stringify(upd?.state ?? null)},${JSON.stringify(sig)},${owner})??false`);
+              if (applied === 'superseded') return await supersede();
+            }
+          }
           if (options.readLaunchPanel) {
             const launch = await Promise.resolve().then(() => options.readLaunchPanel()).catch(() => null);
             if (stopped) break;
-            const sig = launch?.sig || '';
-            if ((state.launch?.sig || '') !== sig) {
-              const applied = await run(`globalThis.__agyCapsuleDeck?.applyLaunchPanel(${JSON.stringify(launch?.view ?? null)},${JSON.stringify(sig)},${owner})??false`);
-              if (applied === 'superseded') return await supersede();
-            }
-            const wallpaperKey = launch?.wallpaper?.key || '';
-            if (launch && (state.launch?.wallpaperKey || '') !== wallpaperKey) {
-              const applied = await run(`globalThis.__agyCapsuleDeck?.applyLaunchWallpaper(${JSON.stringify(wallpaperKey)},${JSON.stringify(launch.wallpaper?.dataUrl || '')},${owner})??false`);
-              if (applied === 'superseded') return await supersede();
+            if (!launch?.pending) {
+              const wallpaperKey = launch?.wallpaper?.key || '';
+              if (launch && (state.launch?.wallpaperKey || '') !== wallpaperKey) {
+                const applied = await run(`globalThis.__agyCapsuleDeck?.applyLaunchWallpaper(${JSON.stringify(wallpaperKey)},${JSON.stringify(launch.wallpaper?.dataUrl || '')},${owner})??false`);
+                if (applied === 'superseded') return await supersede();
+              }
+              const sig = launch?.sig || '';
+              if ((state.launch?.sig || '') !== sig) {
+                const applied = await run(`globalThis.__agyCapsuleDeck?.applyLaunchPanel(${JSON.stringify(launch?.view ?? null)},${JSON.stringify(sig)},${owner})??false`);
+                if (applied === 'superseded') return await supersede();
+              }
             }
           }
           const childPayloads = entry.lastChildPayloads ??= new Map();

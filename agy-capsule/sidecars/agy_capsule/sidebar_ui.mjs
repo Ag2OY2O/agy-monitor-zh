@@ -419,56 +419,57 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .sidebar-nav:has(.sidebar-tabs:is([data-view="stats"], [data-view="fx"])) + .version-panel:not(:has(#version-notice:not([hidden]))) { display: none; }
     .version-line { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
     #version-number { color: var(--muted-foreground, #a2a2a9); font-variant-numeric: tabular-nums; }
-    .version-controls { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
-    .version-controls > .pv-swatch { padding: 4px 7px; white-space: nowrap; font-size: inherit; }
-    #version-notify { border-color: transparent; background: transparent; color: var(--muted-foreground, #a2a2a9); font-weight: 400; }
-    #version-notify:hover:not(:disabled) { background: var(--secondary, #303034); }
-    #version-notify::before {
-      content: ""; width: 19px; height: 11px; border-radius: 10px; flex: none;
-      background: radial-gradient(circle at var(--version-knob-x, 5.5px) 50%, var(--card, #222225) 3px, transparent 3.7px)
-        var(--version-toggle-track, color-mix(in srgb, currentColor 46%, var(--card, #222225)));
-    }
-    #version-notify[data-active="true"] { --version-knob-x: 13.5px; --version-toggle-track: currentColor; }
-    #version-check { color: inherit; }
-    .version-panel button:disabled { opacity: .7; cursor: default; }
+    .version-controls { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+    .version-controls > .pv-swatch { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground, #a2a2a9); white-space: nowrap; font-size: 12px; font-weight: 400; line-height: 1; transition: background .12s ease, color .12s ease, opacity .12s ease, transform .08s ease; }
+    .version-controls > .pv-swatch:hover:not(:disabled) { background: var(--secondary, #303034); color: var(--foreground, #ebebeb); }
+    .version-controls > .pv-swatch:active:not(:disabled) { transform: scale(.97); }
+    #version-notify[data-active="false"] { opacity: .65; }
+    #version-notify::after { content: "✓"; font-size: 12px; font-weight: 600; line-height: 1; }
+    #version-notify[data-active="false"]::after { content: "×"; font-size: 14px; font-weight: 500; }
+    .version-panel button:disabled { opacity: .55; cursor: default; }
     .version-panel :is(button, a):focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
     .version-feedback { margin: 0; line-height: 1.5; }
     .version-feedback:not(:empty) { margin-top: 5px; }
-    .version-notice { margin-top: 7px; padding: 8px; border-radius: 8px; border: 1px solid var(--border, #555); background: var(--card, #222225); }
+    .version-notice { margin-top: 7px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border, #555); background: var(--card, #222225); }
     .version-notice:is([data-state="check-error"], [data-state="error"]) { border-color: color-mix(in srgb, #ec854d 36%, var(--border, #555)); }
-    .version-actions { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 5px; min-height: 36px; }
-    .version-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--version-link); background: color-mix(in srgb, #2b7fff 14%, var(--card, #222225)); }
-    .version-icon svg, #version-dismiss svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
-    .version-icon svg { display: none; }
-    .version-notice:is([data-state="checking"], [data-state="available"], [data-state="updating"]) svg[data-icon="download"],
-    .version-notice:is([data-state="check-error"], [data-state="error"]) svg[data-icon="warning"],
-    .version-notice:is([data-state="current"], [data-state="updated"]) svg[data-icon="success"] { display: block; }
-    .version-notice:is([data-state="check-error"], [data-state="error"]) .version-icon { color: inherit; background: color-mix(in srgb, #ec854d 18%, var(--card, #222225)); }
-    .version-notice:is([data-state="current"], [data-state="updated"]) .version-icon { color: inherit; background: color-mix(in srgb, #22a574 18%, var(--card, #222225)); }
-    #version-available { display: block; font-size: 13px; font-weight: 650; line-height: 1.3; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .version-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; min-height: 26px; }
+    .version-icon { display: none; }
+    #version-dismiss svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    .version-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; }
+    #version-available { font-size: 12.5px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
     .version-link { color: var(--version-link); font-size: 12px; text-decoration: none; }
     .version-link:hover { text-decoration: underline; text-underline-offset: 2px; }
-    #version-update, #version-dismiss { place-items: center; border: 0; border-radius: 6px; padding: 0; font: inherit; cursor: pointer; }
+    .version-notice[data-state="available"] #version-release:not([hidden])::before { content: "("; color: var(--muted-foreground, #a2a2a9); text-decoration: none; }
+    .version-notice[data-state="available"] #version-release:not([hidden])::after { content: ")"; color: var(--muted-foreground, #a2a2a9); text-decoration: none; }
+    .version-notice:not([data-state="available"]) #version-release:not([hidden]) { flex-basis: 100%; margin-top: 3px; }
+    .version-summary { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; max-height: 196px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--foreground, #888) 22%, transparent) transparent; }
+    .version-summary[hidden] { display: none; }
+    .version-summary::-webkit-scrollbar { width: 4px; }
+    .version-summary::-webkit-scrollbar-track { background: transparent; }
+    .version-summary::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--foreground, #888) 22%, transparent); border-radius: 99px; }
+    .version-summary-item { display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+    .version-summary-title { font-weight: 550; color: var(--foreground, #ebebeb); }
+    .version-summary-detail { color: var(--muted-foreground, #a2a2a9); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    #version-update, #version-dismiss { place-items: center; border: 0; border-radius: 6px; padding: 0; font: inherit; cursor: pointer; transition: opacity .12s ease, background .12s ease, transform .08s ease; }
     #version-update:not([hidden]), #version-dismiss { display: grid; }
-    #version-update { padding: 4px 10px; min-height: 29px; color: #fff; background: #2656d1; font-weight: 600; white-space: nowrap; }
-    #version-update:hover:not(:disabled) { background: #1d49b9; }
-    #version-dismiss { width: 24px; height: 26px; color: var(--muted-foreground, #a2a2a9); background: transparent; }
+    #version-update { padding: 0 10px; height: 22px; border-radius: 5px; font-size: 12px; line-height: 1; color: var(--background, #141414); background: var(--foreground, #ebebeb); font-weight: 500; white-space: nowrap; }
+    #version-update:hover:not(:disabled) { opacity: .86; }
+    #version-update:active:not(:disabled) { transform: scale(.97); }
+    #version-dismiss { width: 22px; height: 22px; color: var(--muted-foreground, #a2a2a9); background: transparent; }
     #version-dismiss:hover:not(:disabled) { color: inherit; background: var(--secondary, #303034); }
-    #version-status { color: var(--muted-foreground, #a2a2a9); overflow-wrap: anywhere; }
-    #version-status:not(:empty) { margin-top: 3px; }
-    .version-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+    #version-status { flex-basis: 100%; color: var(--muted-foreground, #a2a2a9); overflow-wrap: anywhere; font-size: 12px; }
+    #version-status:not(:empty) { margin-top: 4px; }
+    .version-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-top: 4px; }
+    .version-links:not(:has(:not([hidden]))) { display: none; }
     button.version-link { padding: 0; border: 0; background: transparent; font-family: inherit; line-height: inherit; text-align: start; cursor: pointer; }
     #version-diagnostics:not([hidden]) { display: block; box-sizing: border-box; width: 100%; margin-top: 5px; padding: 5px; color: inherit; background: transparent; border: 1px solid var(--border, #555); border-radius: 5px; resize: vertical; }
-    .version-progress { display: none; height: 3px; overflow: hidden; margin-top: 7px; border-radius: 2px; background: color-mix(in srgb, #2b7fff 18%, transparent); }
-    .version-progress::before { content: ""; display: block; width: 35%; height: 100%; border-radius: inherit; background: #2b7fff; animation: version-progress 1.2s ease-in-out infinite alternate; }
+    .version-progress { display: none; height: 2px; overflow: hidden; margin-top: 8px; border-radius: 99px; background: color-mix(in srgb, var(--foreground, #ebebeb) 12%, transparent); }
+    .version-progress::before { content: ""; display: block; width: 35%; height: 100%; border-radius: inherit; background: var(--muted-foreground, #a2a2a9); animation: version-progress 1.2s ease-in-out infinite alternate; }
     .version-notice:is([data-state="checking"], [data-state="updating"]) .version-progress { display: block; }
     @keyframes version-progress { to { transform: translateX(185%); } }
     @media(prefers-reduced-motion: reduce) { .version-progress::before { animation: none; } }
     @container version (max-width: 278px) {
-      .version-actions { grid-template-columns: minmax(0, 1fr) auto auto; }
-      .version-icon { display: none; }
-      #version-available { font-size: 12.5px; }
-      #version-update { padding-inline: 8px; }
+      #version-update { padding-inline: 10px; }
     }
     @media(pointer:coarse) { .version-controls > .pv-swatch, #version-update, #version-dismiss { min-height: 44px; } #version-dismiss { width: 44px; } .version-link:not([hidden]) { display: inline-flex; align-items: center; min-height: 24px; } }
     .sidebar-view[hidden] { display: none; }
@@ -1165,12 +1166,12 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
           <svg data-icon="success" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>
         </span>
         <div>
-          <div role="status" aria-atomic="true">
+          <div class="version-head" role="status" aria-atomic="true">
             <strong id="version-available"></strong>
+            <a class="version-link" id="version-release" target="_blank" rel="noopener noreferrer" data-releases-url="${RELEASES_URL}" hidden></a>
             <p class="version-feedback" id="version-status"></p>
           </div>
           <div class="version-links">
-            <a class="version-link" id="version-release" target="_blank" rel="noopener noreferrer" data-releases-url="${RELEASES_URL}" hidden></a>
             <button type="button" class="version-link" id="version-copy-diagnostics" hidden></button>
             <button type="button" class="version-link" id="version-copy-prompt" hidden></button>
           </div>
@@ -1179,6 +1180,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         <button type="button" id="version-dismiss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
       <div class="version-progress" aria-hidden="true"></div>
+      <ul class="version-summary" id="version-summary" hidden></ul>
       <p class="version-feedback" id="version-copy-status" role="status"></p>
       <textarea id="version-diagnostics" rows="5" readonly hidden></textarea>
     </div>

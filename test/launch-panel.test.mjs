@@ -145,3 +145,10 @@ test('model share splits week, month and all time and keeps colours per model', 
   assert.match(pro('week').color, /^#[0-9a-f]{6}$/i, 'uses the model picker dot colour');
   assert.equal(buildLaunchView({ prefs: { ...DEFAULT_SETTINGS, launchShowModels: false }, usage, presentation, now: NOW }).models, null);
 });
+
+test('launch panel runtime defers mounting until expected wallpaper and tint are ready', () => {
+  const { code } = buildRuntimeBundle(1);
+  assert.ok(code.includes('if (wallpaper.key !== view.wallpaperKey) return;'), 'avoids bare flash before wallpaper arrives');
+  assert.ok(code.includes('!tints.has(wallpaper.key)'), 'waits for wallpaper tint analysis before initial mount');
+  assert.ok(LAUNCH_PANEL_CSS.includes('animation:lp-in'), 'includes smooth fade-in on initial mount');
+});
