@@ -1571,8 +1571,8 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         <label class="pv-launch-srow" data-setting-card="launchPanelHeight"><span class="setting-label" data-i18n="launchPanelHeight"></span>
           <span class="pv-launch-end pv-launch-lo" data-i18n="launchHeightAuto"></span><input name="launchPanelHeight" type="range" min="0" max="960" step="20" /><span class="pv-launch-end" data-i18n="launchHeightTall"></span>
         </label>
-        <label class="pv-launch-srow" data-setting-card="launchImageWidth"><span class="setting-label" data-i18n="launchImageWidth"></span>
-          <span class="pv-launch-end pv-launch-lo" data-i18n="launchImageSmall"></span><input name="launchImageWidth" type="range" min="24" max="72" step="1" /><span class="pv-launch-end" data-i18n="launchImageLarge"></span>
+        <label class="pv-launch-srow" data-setting-card="launchInfoWidth"><span class="setting-label" data-i18n="launchInfoWidth"></span>
+          <span class="pv-launch-end pv-launch-lo" data-i18n="launchWidthNarrow"></span><input name="launchInfoWidth" type="range" min="18" max="76" step="1" /><span class="pv-launch-end" data-i18n="launchWidthWide"></span>
         </label>
       </div>
       <div class="pv-crop-backdrop" id="launch-crop-modal" role="dialog" aria-modal="true" hidden>
@@ -1609,6 +1609,9 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         <label class="setting-check" data-setting-card="launchShowHeatmap"><input name="launchShowHeatmap" type="checkbox"${DEFAULT_SETTINGS.launchShowHeatmap ? ' checked' : ''} /><span data-i18n="launchShowHeatmap"></span></label>
         <label class="setting-check" data-setting-card="launchShowModels"><input name="launchShowModels" type="checkbox"${DEFAULT_SETTINGS.launchShowModels ? ' checked' : ''} /><span data-i18n="launchShowModels"></span></label>
       </div>
+      <label class="pv-launch-row pv-launch-subrow" data-setting-card="launchModelsStyle"><span class="setting-label" data-i18n="launchModelsStyle"></span>
+        <select name="launchModelsStyle"><option value="vertical" data-i18n="launchModelsVertical"></option><option value="horizontal" data-i18n="launchModelsHorizontal"></option></select>
+      </label>
     </div>
 
     <div class="settings-scope" data-settings-scope="pet" data-i18n="inputPetSection"></div>
@@ -2748,10 +2751,12 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       for (const button of document.querySelectorAll('[data-pet-remove]')) button.hidden = !(prefs.inputPetImages || []).includes(button.dataset.petRemove);
       const launchOptions = document.getElementById('setting-launch-options');
       if (launchOptions) launchOptions.hidden = prefs.launchPanel !== true;
-      const launchImageRow = document.querySelector('[data-setting-card="launchImageWidth"]');
-      if (launchImageRow) launchImageRow.hidden = prefs.launchArrangement === 'horizontal-fill' || (prefs.launchArrangement === 'horizontal-compact' && prefs.launchStyle !== 'split');
+      const launchInfoRow = document.querySelector('[data-setting-card="launchInfoWidth"]');
+      if (launchInfoRow) launchInfoRow.hidden = prefs.launchArrangement === 'horizontal-fill' || (prefs.launchArrangement === 'horizontal-compact' && prefs.launchStyle !== 'split');
       const launchEdgeRow = document.querySelector('[data-setting-card="launchImageEdge"]');
       if (launchEdgeRow) launchEdgeRow.hidden = prefs.launchStyle !== 'split';
+      const launchModelsStyleRow = document.querySelector('[data-setting-card="launchModelsStyle"]');
+      if (launchModelsStyleRow) launchModelsStyleRow.hidden = prefs.launchShowModels === false;
       const headerSelect = document.querySelector('.settings select[name="launchHeaderStyle"]');
       if (headerSelect) {
         const isLeft = prefs.launchLayout === 'top-left' || prefs.launchLayout === 'bottom-left';
@@ -2942,7 +2947,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
           const nextArr = select.name === 'launchArrangement' ? value : prefs.launchArrangement;
           const nextStyle = select.name === 'launchStyle' ? value : prefs.launchStyle;
           const isVertOverlay = nextArr === 'vertical' && nextStyle !== 'split';
-          if (isVertOverlay && !wasVertOverlay) patch.launchImageWidth = 72;
+          if (isVertOverlay && !wasVertOverlay) patch.launchInfoWidth = 24;
         }
         void saveSettings(patch);
       });
@@ -3078,7 +3083,8 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       if (!cropModal || !cropFrame || !cropPic || !dataUrl) return;
       const cardW = Number(prefs.launchPanelWidth) || 780;
       const cardH = Number(prefs.launchPanelHeight) || 380;
-      const imgShare = (Number(prefs.launchImageWidth) || 40) / 100;
+      const infoShare = (Number(prefs.launchInfoWidth) || 60) / 100;
+      const imgShare = 1 - infoShare;
       const isOverlay = prefs.launchStyle !== 'split';
       const layout = prefs.launchLayout || 'bottom-right';
       const arr = prefs.launchArrangement || 'horizontal-fill';
@@ -3098,7 +3104,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
           } else if (arr === 'horizontal-compact') {
             cropSafe.style.cssText = (isLeft ? 'left:8px;right:auto;' : 'right:8px;left:auto;') + (isTop ? 'top:8px;bottom:auto;' : 'bottom:8px;top:auto;') + 'width:62%;height:36%';
           } else {
-            cropSafe.style.cssText = (isLeft ? 'left:8px;right:auto;' : 'right:8px;left:auto;') + (isTop ? 'top:8px;bottom:auto;' : 'bottom:8px;top:auto;') + 'width:' + Math.round((1 - imgShare) * 92) + '%;height:56%';
+            cropSafe.style.cssText = (isLeft ? 'left:8px;right:auto;' : 'right:8px;left:auto;') + (isTop ? 'top:8px;bottom:auto;' : 'bottom:8px;top:auto;') + 'width:' + Math.round(infoShare * 92) + '%;height:56%';
           }
         } else {
           cropSafe.hidden = true;

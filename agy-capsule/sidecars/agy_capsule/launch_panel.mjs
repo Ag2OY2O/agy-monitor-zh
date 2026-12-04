@@ -339,12 +339,13 @@ export function buildLaunchView({ prefs = {}, quotaGroups = [], usage = null, wa
   const style = ['glass', 'dock', 'split'].includes(prefs.launchStyle) ? prefs.launchStyle : 'split';
   const headerStyle = ['poster', 'poster-bottom', 'pill'].includes(prefs.launchHeaderStyle) ? prefs.launchHeaderStyle : 'poster';
   const imageEdge = prefs.launchImageEdge === 'frame' ? 'frame' : 'crisp';
+  const modelsStyle = prefs.launchModelsStyle === 'horizontal' ? 'horizontal' : 'vertical';
   return {
     language,
     greeting: launchGreeting(prefs.launchGreeting, new Date(now), language),
-    layout, arrangement, style, headerStyle, imageEdge,
+    layout, arrangement, style, headerStyle, imageEdge, modelsStyle,
     width, height: Number(prefs.launchPanelHeight) || 0,
-    imageWidth: Number(prefs.launchImageWidth) || 40,
+    infoWidth: Number(prefs.launchInfoWidth) || 60,
     focusX: Number.isFinite(prefs.launchFocusX) ? prefs.launchFocusX : 50,
     focusY: Number.isFinite(prefs.launchFocusY) ? prefs.launchFocusY : 20,
     imageZoom: Number.isFinite(prefs.launchImageZoom) ? prefs.launchImageZoom : 100,
@@ -369,8 +370,8 @@ export const LAUNCH_PANEL_CSS = `
   box-shadow:0 18px 50px -24px rgba(40,30,90,.35),0 0 0 1px var(--lp-line)}
 .lp.dark{--lp-gem:#7fa8f5;--lp-cla:#e39c5c;--lp-oth:#5cc09a;--lp-track:rgba(255,255,255,.1);--lp-muted:rgba(230,232,236,.64);--lp-line:rgba(255,255,255,.09)}
 .lp.st-glass,.lp.st-dock{grid-template-columns:1fr}
-.lp.st-split.dir-right{grid-template-columns:var(--lp-iw) 1fr}
-.lp.st-split.dir-left{grid-template-columns:1fr var(--lp-iw)}
+.lp.st-split.dir-right{grid-template-columns:minmax(0,1fr) var(--lp-infow)}
+.lp.st-split.dir-left{grid-template-columns:var(--lp-infow) minmax(0,1fr)}
 .lp.st-split.dir-bottom{grid-template-columns:1fr;grid-template-rows:minmax(148px,1fr) auto}
 .lp.st-split.dir-top{grid-template-columns:1fr;grid-template-rows:auto minmax(148px,1fr)}
 .lp.bare{grid-template-columns:1fr}
@@ -403,8 +404,8 @@ export const LAUNCH_PANEL_CSS = `
 .stage{position:relative;z-index:2;display:flex;flex-direction:column;min-width:0;min-height:0}
 .st-glass.arr-fill .stage,.st-dock.arr-fill .stage,.st-glass.arr-compact .stage,.st-dock.arr-compact .stage{justify-content:space-between;padding:16px;gap:10px}
 .st-glass.arr-vertical .stage,.st-dock.arr-vertical .stage{display:grid;padding:14px;gap:12px;align-items:stretch}
-.st-glass.arr-vertical.h-right .stage,.st-dock.arr-vertical.h-right .stage{grid-template-columns:minmax(0,1fr) minmax(0,calc(100% - var(--lp-iw)))}
-.st-glass.arr-vertical.h-left .stage,.st-dock.arr-vertical.h-left .stage{grid-template-columns:minmax(0,calc(100% - var(--lp-iw))) minmax(0,1fr)}
+.st-glass.arr-vertical.h-right .stage,.st-dock.arr-vertical.h-right .stage{grid-template-columns:minmax(0,1fr) var(--lp-infow)}
+.st-glass.arr-vertical.h-left .stage,.st-dock.arr-vertical.h-left .stage{grid-template-columns:var(--lp-infow) minmax(0,1fr)}
 .poster-slot{display:flex;flex-direction:column;justify-content:flex-start;min-width:0;pointer-events:none}
 .poster-slot.is-bottom{justify-content:flex-end}
 .h-left.arr-vertical .poster-slot{align-items:flex-end;text-align:right}
@@ -489,6 +490,12 @@ export const LAUNCH_PANEL_CSS = `
 .ms-vrow{flex:1;display:flex;align-items:center;gap:5px;min-width:0;font-size:11px}
 .ms-vrow em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .ms-vrow b{font-weight:500;font-variant-numeric:tabular-nums}
+.ms-bar{display:flex;gap:2px;height:6px;border-radius:4px;overflow:hidden;background:var(--lp-track)}
+.ms-bar i{display:block;height:100%}
+.ms-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:4px 14px}
+.ms-legend span{display:flex;align-items:center;gap:5px;min-width:0;font-size:11px}
+.ms-legend em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.ms-legend b{font-weight:500;font-variant-numeric:tabular-nums}
 .ms-empty{color:var(--lp-muted)}
 .grid{display:grid;grid-template-rows:repeat(7,auto);grid-auto-flow:column;gap:2.5px}
 .grid i{display:block;aspect-ratio:1;border-radius:max(2.5px,18%)}
@@ -650,14 +657,14 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     const isSplit = hasImage && styleMode === 'split';
     const headerStyle = ['poster', 'poster-bottom', 'pill'].includes(v.headerStyle) ? v.headerStyle : 'poster';
     const imageEdge = v.imageEdge === 'frame' ? 'frame' : 'crisp';
-    const iw = clamp(v.imageWidth, 24, 72);
+    const infoW = clamp(v.infoWidth, 18, 76);
     const fx = clamp(Number.isFinite(v.focusX) ? v.focusX : 50, 0, 100);
     const fy = clamp(Number.isFinite(v.focusY) ? v.focusY : 20, 0, 100);
     const zoom = clamp(Number.isFinite(v.imageZoom) ? v.imageZoom : 100, 100, 300) / 100;
     const arrCls = isFill ? 'arr-fill' : isCompactH ? 'arr-compact' : 'arr-vertical';
     const cornerCls = `${isLeft ? 'h-left' : 'h-right'} ${isTop ? 'v-top' : 'v-bottom'} ${arrCls}`;
     const cls = hasImage ? `st-${styleMode} ${cornerCls}${isSplit ? ` dir-${splitDir} edge-${imageEdge}` : ''}` : `bare ${cornerCls}`;
-    const lpStyle = `--lp-bg:${rgb(bg)};--lp-fg:${rgb(fg)};--lp-tint:${rgb(tint)};--lp-tint2:${rgb(tint2)};--lp-acc:${rgb(acc)};--lp-veil:${rgb(mix(base, bg, dark ? 0.82 : 0.86))};--lp-iw:${iw}%;min-height:${minHeight}px`;
+    const lpStyle = `--lp-bg:${rgb(bg)};--lp-fg:${rgb(fg)};--lp-tint:${rgb(tint)};--lp-tint2:${rgb(tint2)};--lp-acc:${rgb(acc)};--lp-veil:${rgb(mix(base, bg, dark ? 0.82 : 0.86))};--lp-infow:${infoW}%;min-height:${minHeight}px`;
 
     const posterHtml = `<div class="poster"><div class="greet">${esc(v.greeting)}</div><div class="meta">${esc(time)} · ${esc(date)}</div></div>`;
     const pillHtml = `<div class="glass lp-pill"><div class="greet">${esc(v.greeting)}</div><div class="meta">${esc(time)} · ${esc(date)}</div></div>`;
@@ -692,24 +699,28 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       for (const period of ['week', 'month', 'all']) modelsHtml += `<button type="button" data-period="${period}" aria-pressed="${period === modelPeriod}">${esc(v.labels.periods[period])}</button>`;
       modelsHtml += `</span></div>`;
       if (rows.length) {
-        const weights = rows.map(row => Math.max(row.share, 3));
-        const totalW = weights.reduce((a, b) => a + b, 0) || 1;
-        let cum = 0;
-        const paths = rows.map((row, i) => {
-          const w = weights[i];
-          const y1 = ((cum + w / 2) / totalW) * 100;
-          cum += w;
-          const y2 = ((i + 0.5) / rows.length) * 100;
-          return `<path d="M 0 ${y1.toFixed(2)} C 9 ${y1.toFixed(2)}, 9 ${y2.toFixed(2)}, 18 ${y2.toFixed(2)}" fill="none" stroke="${colorOf(row)}" stroke-opacity="0.55" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
-        }).join('');
-        modelsHtml += `<div class="ms-vwrap"><div class="ms-vbar">${rows.map((row, i) => `<i title="${esc(row.name)} · ${esc(row.tokens)}" style="flex:${weights[i]};background:${colorOf(row)}"></i>`).join('')}</div><svg class="ms-links" viewBox="0 0 18 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg><div class="ms-vlegend">${rows.map(row => `<span class="ms-vrow cap" title="${esc(row.tokens)}"><span class="dot" style="background:${colorOf(row)};margin:0"></span><em>${esc(row.name)}</em><b>${esc(row.pct)}</b></span>`).join('')}</div></div>`;
+        if (v.modelsStyle === 'horizontal') {
+          modelsHtml += `<div class="ms-bar">${rows.map(row => `<i title="${esc(row.name)} · ${esc(row.tokens)}" style="flex:${Math.max(row.share, 0.6)};background:${colorOf(row)}"></i>`).join('')}</div><div class="ms-legend">${rows.map(row => `<span class="cap" title="${esc(row.tokens)}"><span class="dot" style="background:${colorOf(row)};margin:0"></span><em>${esc(row.name)}</em><b>${esc(row.pct)}</b></span>`).join('')}</div>`;
+        } else {
+          const weights = rows.map(row => Math.max(row.share, 3));
+          const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+          let cum = 0;
+          const paths = rows.map((row, i) => {
+            const w = weights[i];
+            const y1 = ((cum + w / 2) / totalW) * 100;
+            cum += w;
+            const y2 = ((i + 0.5) / rows.length) * 100;
+            return `<path d="M 0 ${y1.toFixed(2)} C 9 ${y1.toFixed(2)}, 9 ${y2.toFixed(2)}, 18 ${y2.toFixed(2)}" fill="none" stroke="${colorOf(row)}" stroke-opacity="0.55" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+          }).join('');
+          modelsHtml += `<div class="ms-vwrap"><div class="ms-vbar">${rows.map((row, i) => `<i title="${esc(row.name)} · ${esc(row.tokens)}" style="flex:${weights[i]};background:${colorOf(row)}"></i>`).join('')}</div><svg class="ms-links" viewBox="0 0 18 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg><div class="ms-vlegend">${rows.map(row => `<span class="ms-vrow cap" title="${esc(row.tokens)}"><span class="dot" style="background:${colorOf(row)};margin:0"></span><em>${esc(row.name)}</em><b>${esc(row.pct)}</b></span>`).join('')}</div></div>`;
+        }
       } else modelsHtml += `<div class="cap ms-empty">${esc(v.labels.noUsage)}</div>`;
       modelsHtml += `</div>`;
     }
     const usageRow = v.totals ? `<span class="urow cap"><span>${esc(v.labels.today)}<b>${esc(v.totals.today)}</b></span><span>${esc(v.labels.week)}<b>${esc(v.totals.week)}</b></span><span>${esc(v.labels.cache)}<b>${esc(v.totals.cache)}</b></span></span>` : '';
     let heatHtml = '';
     const cardW = host?.offsetWidth || v.width;
-    const sideInfoWidth = Math.max(140, Math.round(cardW * (hasImage ? 1 - iw / 100 : 1)) - 40);
+    const sideInfoWidth = Math.max(120, Math.round(cardW * (hasImage ? infoW / 100 : 1)) - 36);
     if (v.heat?.length) {
       const infoWidth = isRowBand
         ? (isCompactH ? Math.min(240, Math.max(140, Math.round(cardW * 0.34))) : Math.max(120, Math.round(cardW * 0.42) - 24))

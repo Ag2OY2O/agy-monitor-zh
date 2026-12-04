@@ -79,8 +79,8 @@ test('launch settings are validated and off by default', () => {
   assert.equal(next.launchHeaderStyle, 'poster');
   const unknownOld = normalizeSettings({ launchLayout: 'overlay' });
   assert.deepEqual([unknownOld.launchLayout, unknownOld.launchStyle], ['bottom-right', 'split']);
-  const dock = normalizeSettings({ launchLayout: 'top-left', launchArrangement: 'horizontal-compact', launchStyle: 'dock', launchHeaderStyle: 'poster-bottom', launchImageEdge: 'frame', launchImageWidth: 72, launchPanelWidth: 1440, launchPanelHeight: 960 });
-  assert.deepEqual([dock.launchLayout, dock.launchArrangement, dock.launchStyle, dock.launchHeaderStyle, dock.launchImageEdge, dock.launchImageWidth, dock.launchPanelWidth, dock.launchPanelHeight], ['top-left', 'horizontal-compact', 'dock', 'poster-bottom', 'frame', 72, 1440, 960]);
+  const dock = normalizeSettings({ launchLayout: 'top-left', launchArrangement: 'horizontal-compact', launchStyle: 'dock', launchHeaderStyle: 'poster-bottom', launchImageEdge: 'frame', launchInfoWidth: 18, launchModelsStyle: 'horizontal', launchPanelWidth: 1440, launchPanelHeight: 960 });
+  assert.deepEqual([dock.launchLayout, dock.launchArrangement, dock.launchStyle, dock.launchHeaderStyle, dock.launchImageEdge, dock.launchInfoWidth, dock.launchModelsStyle, dock.launchPanelWidth, dock.launchPanelHeight], ['top-left', 'horizontal-compact', 'dock', 'poster-bottom', 'frame', 18, 'horizontal', 1440, 960]);
   const explicit = normalizeSettings({ launchLayout: 'bottom-left', launchArrangement: 'vertical', launchStyle: 'glass', launchHeaderStyle: 'pill' });
   assert.deepEqual([explicit.launchLayout, explicit.launchArrangement, explicit.launchStyle, explicit.launchHeaderStyle], ['bottom-left', 'vertical', 'glass', 'pill']);
   assert.equal(next.launchPanelWidth, 780);
