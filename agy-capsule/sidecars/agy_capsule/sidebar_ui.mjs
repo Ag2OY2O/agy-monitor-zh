@@ -385,7 +385,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     }
     .quota-line1 {
       display: grid;
-      grid-template-columns: 54px minmax(58px, 1fr) minmax(46px, auto);
+      grid-template-columns: 54px minmax(58px, 1fr) var(--quota-mid-w, minmax(46px, auto));
       align-items: center;
       column-gap: 8px;
       font-size: 13.5px;
@@ -399,7 +399,8 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       min-width: 0;
     }
     .quota-mid {
-      text-align: right;
+      text-align: left;
+      justify-self: start;
       color: var(--muted-foreground, #8e8e93);
       white-space: nowrap;
     }
@@ -729,9 +730,9 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .panel .generation-heading { margin-bottom: var(--agy-row-gap); }
     body[data-quota-indicator="bar"] .quota-right { min-width: 0; justify-content: flex-start; }
     body[data-quota-indicator="bar"] .quota-right > span:first-child { min-width: 34px; text-align: right; }
-    body[data-quota-indicator="bar"] .quota-line1 { grid-template-columns: 54px minmax(0, 1fr) minmax(46px, auto); }
-    body[data-language^="zh"] .quota-line1 { grid-template-columns: 42px minmax(58px, 1fr) minmax(46px, auto); }
-    body[data-language^="zh"][data-quota-indicator="bar"] .quota-line1 { grid-template-columns: 42px minmax(0, 1fr) minmax(46px, auto); }
+    body[data-quota-indicator="bar"] .quota-line1 { grid-template-columns: 54px minmax(0, 1fr) var(--quota-mid-w, minmax(46px, auto)); }
+    body[data-language^="zh"] .quota-line1 { grid-template-columns: 42px minmax(58px, 1fr) var(--quota-mid-w, minmax(46px, auto)); }
+    body[data-language^="zh"][data-quota-indicator="bar"] .quota-line1 { grid-template-columns: 42px minmax(0, 1fr) var(--quota-mid-w, minmax(46px, auto)); }
     .quota-group:not(:has(.quota-mid:not(:empty))) .quota-line1 { grid-template-columns: 54px minmax(0, 1fr); }
     body[data-language^="zh"] .quota-group:not(:has(.quota-mid:not(:empty))) .quota-line1 { grid-template-columns: 42px minmax(0, 1fr); }
     .quota-group:not(:has(.quota-mid:not(:empty))) .quota-mid { display: none; }
@@ -833,6 +834,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .usage-bar[data-usage-tip]:hover, .usage-bar[data-usage-tip][data-tip-active] { background: color-mix(in srgb, var(--foreground, #ebebeb) 7%, transparent); }
     .usage-bar[data-usage-tip]:hover .usage-bar-stack, .usage-bar[data-usage-tip][data-tip-active] .usage-bar-stack { filter: brightness(1.12); }
     .usage-tooltip { position: fixed; top: 0; left: 0; z-index: 60; pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(296px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.32)) 90%, transparent); background: color-mix(in srgb, var(--card, #222225) 96%, var(--background, #141414)); color: var(--foreground, #ebebeb); box-shadow: 0 6px 20px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .22); font-size: 11.5px; line-height: 1.45; font-variant-numeric: tabular-nums; backdrop-filter: blur(8px); }
+    .usage-tooltip.is-plain { padding: 6px 8px; border-radius: 7px; font-size: 11px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0, 0, 0, .28), 0 1px 2px rgba(0, 0, 0, .18); }
     .usage-tooltip[hidden] { display: none; }
     .usage-tip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
     .usage-tip-title { font-weight: 600; color: var(--foreground, #ebebeb); white-space: nowrap; }
@@ -1258,10 +1260,10 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         <div class="usage-block" id="usage-activity" hidden></div>
         <div class="usage-block" id="usage-models" hidden></div>
       </section>
-      <div class="usage-tooltip" id="usage-tooltip" role="tooltip" hidden></div>
       <div class="usage-calendar" id="usage-calendar" role="dialog" aria-modal="false" hidden></div>
     </div>
   </div>
+  <div class="usage-tooltip" id="usage-tooltip" role="tooltip" hidden></div>
 
   <section class="settings sidebar-view" id="sidebar-settings" role="tabpanel" aria-labelledby="sidebar-tab-settings" tabindex="0" hidden>
     ${ide ? '<div class="ide-tools" id="ide-maintenance"><button type="button" data-ide-action="check"></button><button type="button" data-ide-action="install"></button><button type="button" data-ide-action="repair"></button><button type="button" data-ide-action="data-directory"></button><button type="button" data-ide-action="updates" aria-pressed="false"></button></div>' : ''}
@@ -1836,12 +1838,50 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       }
       usageTipPending = null;
     }
+    const SUPPRESSED_TIP_SEL = '[data-context-tip="overview"], [data-pick-setting="themeColor"], .pv-field-row, [data-usage-calendar-toggle], .usage-range';
+    let lastPointer = null;
+    function formatPlainTipHtml(text, target) {
+      const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const lines = String(text || '').split(/\\r?\\n/).map(s => s.trim()).filter(Boolean);
+      if (!lines.length) return '';
+      if (target?.matches?.('[data-generation-row], [data-generation-row] *')) {
+        return '<div style="white-space:normal;color:var(--foreground,#ebebeb)">' + esc(lines[0]) + '</div>';
+      }
+      if (target?.hasAttribute?.('data-quota-tooltip')) {
+        return lines.map(line => '<div style="white-space:normal;color:var(--foreground,#ebebeb)">' + esc(line) + '</div>').join('');
+      }
+      if (lines.length === 1) {
+        return '<div style="white-space:normal;color:var(--foreground,#ebebeb)">' + esc(lines[0]) + '</div>';
+      }
+      return lines.map((line, idx) => '<div style="white-space:normal;' + (idx === 0 ? 'color:var(--foreground,#ebebeb)' : 'color:var(--muted-foreground,#8e8e93);margin-top:2px') + '">' + esc(line) + '</div>').join('');
+    }
+    let stashedTitleEls = [];
+    function stashTitlesUp(el) {
+      for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
+        if (node.hasAttribute('title')) {
+          node.setAttribute('data-stashed-title', node.getAttribute('title') || '');
+          node.removeAttribute('title');
+          if (!stashedTitleEls.includes(node)) stashedTitleEls.push(node);
+        }
+      }
+    }
+    function restoreAllStashedTitles() {
+      for (const el of stashedTitleEls) {
+        const stashed = el.getAttribute?.('data-stashed-title');
+        if (stashed !== null && stashed !== undefined) {
+          el.setAttribute('title', stashed);
+          el.removeAttribute('data-stashed-title');
+        }
+      }
+      stashedTitleEls = [];
+    }
     function hideUsageTip() {
       clearUsageTipTimer();
       if (usageTipTarget) {
         usageTipTarget.removeAttribute('data-tip-active');
         usageTipTarget = null;
       }
+      restoreAllStashedTitles();
       const tip = document.getElementById('usage-tooltip');
       if (tip) tip.hidden = true;
     }
@@ -1858,6 +1898,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       }
       if (target === usageTipPending) return;
       hideUsageTip();
+      if (!target.getAttribute?.('data-usage-tip')) stashTitlesUp(target);
       usageTipPending = target;
       usageTipTimer = setTimeout(() => {
         usageTipTimer = null;
@@ -1868,11 +1909,20 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       }, 1000);
     }
     function positionUsageTip(target, tip) {
-      const anchor = target.getBoundingClientRect();
       const box = tip.getBoundingClientRect();
       const pad = 8, gap = 8;
       const vw = window.innerWidth || 320;
       const vh = window.innerHeight || 500;
+      if (!target.getAttribute?.('data-usage-tip') && lastPointer) {
+        let left = lastPointer.x + 12;
+        let top = lastPointer.y + 14;
+        if (left + box.width + pad > vw) left = Math.max(pad, lastPointer.x - box.width - 10);
+        if (top + box.height + pad > vh) top = Math.max(pad, lastPointer.y - box.height - 10);
+        tip.style.left = Math.round(left) + 'px';
+        tip.style.top = Math.round(top) + 'px';
+        return;
+      }
+      const anchor = target.getBoundingClientRect();
       let top = anchor.top - box.height - gap;
       if (top < pad && anchor.bottom + gap + box.height <= vh - pad) top = anchor.bottom + gap;
       top = Math.max(pad, Math.min(vh - box.height - pad, top));
@@ -1885,12 +1935,19 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       const tip = document.getElementById('usage-tooltip');
       if (!tip) return;
       const raw = target.getAttribute('data-usage-tip');
-      if (!raw) { hideUsageTip(); return; }
+      const nativeTitle = raw ? '' : (target.getAttribute('data-stashed-title') ?? target.getAttribute('title') ?? '');
+      if (!raw && !nativeTitle) { hideUsageTip(); return; }
       if (usageTipTarget !== target) {
         if (usageTipTarget) usageTipTarget.removeAttribute('data-tip-active');
         usageTipTarget = target;
         target.setAttribute('data-tip-active', '');
-        tip.innerHTML = usageUi.tooltipHtml(raw);
+        tip.classList?.toggle('is-plain', !raw);
+        if (raw) {
+          tip.innerHTML = usageUi.tooltipHtml(raw);
+        } else {
+          stashTitlesUp(target);
+          tip.innerHTML = formatPlainTipHtml(nativeTitle, target);
+        }
       }
       tip.hidden = false;
       positionUsageTip(target, tip);
@@ -2091,6 +2148,30 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       }
     });
     usageRootEl.addEventListener('focusout', hideUsageTip);
+    document.addEventListener('pointerover', event => {
+      if (Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) lastPointer = { x: event.clientX, y: event.clientY };
+      const rawEl = event.target?.closest?.('[data-usage-tip], [title], [data-stashed-title]');
+      if (!rawEl) { if (usageTipTarget && !usageRootEl?.contains(usageTipTarget)) hideUsageTip(); return; }
+      if (rawEl.hasAttribute('data-usage-tip')) return;
+      stashTitlesUp(rawEl);
+      if (rawEl.matches?.(SUPPRESSED_TIP_SEL)) { hideUsageTip(); stashTitlesUp(rawEl); return; }
+      const text = rawEl.getAttribute('data-stashed-title') ?? '';
+      if (text) scheduleUsageTip(rawEl);
+      else hideUsageTip();
+    });
+    document.addEventListener('pointermove', event => {
+      if (Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) lastPointer = { x: event.clientX, y: event.clientY };
+      if (usageTipTarget && !usageTipTarget.getAttribute?.('data-usage-tip')) {
+        const tip = document.getElementById('usage-tooltip');
+        if (tip && !tip.hidden) positionUsageTip(usageTipTarget, tip);
+      }
+    });
+    document.addEventListener('pointerout', event => {
+      if (!usageTipTarget || usageTipTarget.hasAttribute('data-usage-tip')) return;
+      const related = event.relatedTarget;
+      if (related && (related === usageTipTarget || usageTipTarget.contains?.(related))) return;
+      hideUsageTip();
+    });
     window.addEventListener('scroll', event => {
       hideUsageTip();
       if (usageCalendarOpen && !event?.target?.closest?.('#usage-calendar')) closeUsageCalendar();
@@ -3059,7 +3140,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
           : (item.thumb ? '<img class="pv-wp-thumb" src="' + item.thumb + '" alt="' + safeName + '" />' : '<span class="pv-wp-name">' + safeName + '</span>');
         html += '<div class="pv-wp-tile' + (item.kind === 'html' ? ' is-html' : '') + (isActive ? ' active' : '') + '" role="button" tabindex="0" title="' + safeName + '" data-wp-select="' + safeId + '">'
           + body
-          + '<button type="button" class="pv-wp-del" data-wp-remove="' + safeId + '" aria-label="' + removeLabel + '" title="' + removeLabel + '">×</button>'
+          + '<button type="button" class="pv-wp-del" data-wp-remove="' + safeId + '" aria-label="' + removeLabel + '">×</button>'
           + '</div>';
       }
       gridEl.innerHTML = html;
@@ -3568,6 +3649,18 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         html += '</div>';
       }
       root.innerHTML = html;
+      const syncQuotaMidWidth = () => {
+        if (!root.isConnected) return;
+        root.style.removeProperty('--quota-mid-w');
+        let maxMidW = 0;
+        for (const el of root.querySelectorAll('.quota-mid')) {
+          if (!el.textContent) continue;
+          const w = el.getBoundingClientRect ? el.getBoundingClientRect().width : 0;
+          if (w > maxMidW) maxMidW = w;
+        }
+        if (maxMidW > 0) root.style.setProperty('--quota-mid-w', Math.max(46, Math.ceil(maxMidW)) + 'px');
+      };
+      syncQuotaMidWidth();
       const retryEl = root.querySelector('[data-quota-retry]');
       if (retryEl) {
         retryEl.addEventListener('click', () => {

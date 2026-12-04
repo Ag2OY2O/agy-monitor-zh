@@ -303,9 +303,11 @@ export function buildLaunchView({ prefs = {}, quotaGroups = [], usage = null, wa
       .sort((a, b) => (a.window === '5h' ? 0 : 1) - (b.window === '5h' ? 0 : 1));
     const fiveHour = buckets.find(b => b.window === '5h');
     const reset = fiveHour ? presentation.formatReset(fiveHour.resetTime, prefs, now) : '';
+    const resetCompact = fiveHour ? presentation.formatReset(fiveHour.resetTime, { ...prefs, resetFormat: 'compact' }, now) : '';
     return {
       name, tone: poolTone(name),
       reset: reset ? label('lpResetsIn').replace('{t}', reset) : '',
+      resetShort: resetCompact || '',
       rows: buckets.map(b => {
         const pace = quotaPace(b, now);
         return { label: b.window === '5h' ? label('lpFiveHours') : label('lpWeekly'),
@@ -351,7 +353,7 @@ export function buildLaunchView({ prefs = {}, quotaGroups = [], usage = null, wa
     imageZoom: Number.isFinite(prefs.launchImageZoom) ? prefs.launchImageZoom : 100,
     accent: ACCENTS[prefs.themeColor] || ACCENTS.blue,
     wallpaperKey,
-    labels: { models: label('lpModels'), week: label('lpWeek'), periods: { week: label('lpPeriodWeek'), month: label('lpPeriodMonth'), all: label('lpPeriodAll') }, noUsage: label('lpNoUsage'), today: label('lpToday'), week: label('lpWeek'), cache: label('lpCache'), weeks: label('lpWeeks'), active: label('lpActive'),
+    labels: { models: label('lpModels'), other: label('lpOtherModels'), week: label('lpWeek'), periods: { week: label('lpPeriodWeek'), month: label('lpPeriodMonth'), all: label('lpPeriodAll') }, noUsage: label('lpNoUsage'), today: label('lpToday'), week: label('lpWeek'), cache: label('lpCache'), weeks: label('lpWeeks'), active: label('lpActive'),
       ahead: label('lpPaceAhead'), behind: label('lpPaceBehind') },
     pools, totals, heat, models,
   };
@@ -429,8 +431,8 @@ export const LAUNCH_PANEL_CSS = `
 .dark .glass{background:rgba(18,20,28,.54);border-color:rgba(255,255,255,.14);box-shadow:0 6px 20px -10px rgba(0,0,0,.38)}
 .dock{background:rgba(248,246,252,.78);backdrop-filter:blur(16px) saturate(135%);-webkit-backdrop-filter:blur(16px) saturate(135%);border:1px solid rgba(255,255,255,.66);border-radius:14px;box-shadow:0 8px 22px -12px rgba(20,24,40,.18);padding:12px 14px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .dark .dock{background:rgba(18,20,28,.72);border-color:rgba(255,255,255,.13);box-shadow:0 8px 22px -12px rgba(0,0,0,.44)}
-.lp-pill{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;align-self:flex-start;max-width:100%;padding:8px 14px}
-.lp-pill .greet{font-size:18px;font-weight:600;color:var(--lp-fg)}
+.lp-pill{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;align-self:flex-start;max-width:100%;padding:6px 12px}
+.lp-pill .greet{font-size:16px;font-weight:600;color:var(--lp-fg)}
 .lp-pill .meta{margin-top:0;white-space:nowrap}
 .lp-shead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .lp-shead .greet{font-size:21px;font-weight:600}
@@ -455,13 +457,13 @@ export const LAUNCH_PANEL_CSS = `
 .greet{font-size:24px;line-height:1.2;font-weight:500;letter-spacing:.02em;color:var(--lp-acc);overflow-wrap:anywhere}
 .meta{font-size:12px;color:var(--lp-muted);margin-top:5px;font-variant-numeric:tabular-nums}
 .cap{font-size:11px;color:var(--lp-muted);letter-spacing:.04em}
-.pools{display:grid;grid-template-columns:1fr;gap:10px;justify-content:center;flex:1}
-.pl{display:flex;flex-direction:column;gap:5px;min-width:0}
-.pl-h{display:flex;justify-content:space-between;align-items:center;gap:8px;white-space:nowrap}
-.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
-.row{display:grid;grid-template-columns:28px 1fr 34px;gap:7px;align-items:center;font-size:11.5px}
-.pos-bottom .row{grid-template-columns:26px 1fr 32px;gap:6px;font-size:11px}
-.row .pct{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
+.pools{display:grid;grid-template-columns:1fr;gap:8px;justify-content:flex-start;flex:1}
+.pl{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pl-h{display:flex;justify-content:space-between;align-items:center;gap:8px;white-space:nowrap;font-size:12px;font-weight:500}
+.dot{display:inline-block;width:6.5px;height:6.5px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.row{display:grid;grid-template-columns:26px 1fr 32px;gap:6px;align-items:center;font-size:11px;min-width:0}
+.row .cap{font-size:10.5px;white-space:nowrap}
+.row .pct{text-align:right;font-weight:500;font-variant-numeric:tabular-nums;font-size:11px;white-space:nowrap}
 .barw{position:relative;height:4px}
 .bar{height:4px;border-radius:4px;background:var(--lp-track);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:4px}
@@ -471,11 +473,15 @@ export const LAUNCH_PANEL_CSS = `
 .urow{display:inline-flex;gap:12px;white-space:nowrap}
 .arr-fill .urow,.arr-compact .urow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;font-size:11px}
 .urow b{font-weight:500;font-variant-numeric:tabular-nums;margin-left:4px;color:var(--lp-fg)}
-.ufoot{border-top:1px solid var(--lp-line);padding-top:7px;margin-top:2px}
-.ufoot .urow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;font-size:11px}
+.kpi-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpi-strip>div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.kpi-strip b{font-size:12.5px;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums;color:var(--lp-fg);white-space:nowrap}
+.kpi-strip .cap{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi-top{border-bottom:1px solid var(--lp-line);padding-bottom:7px;margin-bottom:1px}
+.ufoot{border-top:1px solid var(--lp-line);padding-top:8px;margin-top:2px}
 .uonly{display:flex;align-items:center}
-.uonly .urow{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px}
-.ms{display:flex;flex-direction:column;gap:8px;flex:1}
+.uonly .kpi-strip{width:100%}
+.ms{display:flex;flex-direction:column;gap:7px;flex:1}
 .ms-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .ms-h .cap{white-space:nowrap;flex-shrink:0}
 .seg{display:inline-flex;padding:2px;border-radius:999px;border:1px solid var(--lp-line);background:color-mix(in srgb,var(--lp-bg) 55%,transparent);flex-shrink:0}
@@ -492,13 +498,30 @@ export const LAUNCH_PANEL_CSS = `
 .ms-vrow b{font-weight:500;font-variant-numeric:tabular-nums}
 .ms-bar{display:flex;gap:2px;height:6px;border-radius:4px;overflow:hidden;background:var(--lp-track)}
 .ms-bar i{display:block;height:100%}
-.ms-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:4px 14px}
-.ms-legend span{display:flex;align-items:center;gap:5px;min-width:0;font-size:11px}
-.ms-legend em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
-.ms-legend b{font-weight:500;font-variant-numeric:tabular-nums}
+.ms-inline{display:flex;flex-direction:column;gap:3px;height:35px;overflow:hidden}
+.ms-inline span{display:flex;align-items:center;gap:5px;min-width:0;font-size:11px;line-height:16px}
+.ms-inline em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.ms-inline b{font-weight:500;font-variant-numeric:tabular-nums;color:var(--lp-fg);white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;gap:6px}
+.ms-inline .ms-tok{color:var(--lp-muted);font-weight:400;font-style:normal;text-align:right}
+.ms-inline .ms-pct{font-style:normal;display:inline-block;min-width:26px;text-align:right;font-variant-numeric:tabular-nums}
 .ms-empty{color:var(--lp-muted)}
 .grid{display:grid;grid-template-rows:repeat(7,auto);grid-auto-flow:column;gap:2.5px}
 .grid i{display:block;aspect-ratio:1;border-radius:max(2.5px,18%)}
+.lp-tip{position:fixed;top:0;left:0;z-index:9999;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(320px,calc(100vw - 16px));padding:6px 8px;border-radius:7px;border:1px solid rgba(20,24,32,.14);background:rgba(255,255,255,.95);color:#1f2229;box-shadow:0 4px 14px rgba(20,24,40,.16),0 1px 2px rgba(20,24,40,.08);font-size:11px;line-height:1.4;font-variant-numeric:tabular-nums;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.lp-tip.dark{border-color:rgba(255,255,255,.16);background:rgba(26,28,36,.95);color:#ebebeb;box-shadow:0 4px 14px rgba(0,0,0,.42),0 1px 2px rgba(0,0,0,.24)}
+.lp-tip[hidden]{display:none}
+.lp-tip-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.lp-tip-title{font-weight:500;white-space:nowrap}
+.lp-tip-title.muted{font-weight:400;opacity:.72}
+.lp-tip-meta{font-size:11px;opacity:.72;white-space:nowrap}
+.lp-tip-meta.bold{font-weight:600;opacity:1}
+.lp-tip-rows{display:flex;flex-direction:column;gap:3px;margin-top:5px;padding-top:5px;border-top:1px solid rgba(128,128,140,.2)}
+.lp-tip-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.lp-tip-k{display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.82}
+.lp-tip-dot{width:6px;height:6px;border-radius:50%;flex:none}
+.lp-tip-v{flex:none;display:inline-flex;align-items:center;gap:6px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lp-tip-sub{font-weight:400;opacity:.68;text-align:right}
+.lp-tip-pct{display:inline-block;min-width:26px;text-align:right}
 `;
 
 // Runs in the host page. It is serialized into the deck bundle, so it uses no imports.
@@ -506,10 +529,58 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
   let view = null, sig = '', wallpaper = { key: '', kind: '', url: '' };
   let host = null, scope = null, restorePosition = null, rendered = '', footers = [], resize = null;
   let pageObserver = null, checkQueued = false, hiddenNative = [], modelPeriod = 'week';
-  let rootLp = null, imgEl = null, imgInEl = null, imgOverlayEl = null, scrimEl = null, uiWrapEl = null;
+  let rootLp = null, imgEl = null, imgInEl = null, imgOverlayEl = null, scrimEl = null, uiWrapEl = null, tipEl = null, tipTarget = null;
   let htmlFrame = null, htmlFrameKey = '';
   const tints = new Map();
   let analyzing = '';
+  const tipAttr = spec => ` data-lp-tip="${esc(JSON.stringify(spec))}"`;
+  const renderTipHtml = raw => {
+    try {
+      const spec = JSON.parse(raw);
+      if (!spec || typeof spec !== 'object') return '';
+      if (spec.plain) return `<div>${esc(spec.plain)}</div>`;
+      let out = '';
+      if (spec.title || spec.meta) {
+        out += `<div class="lp-tip-head">${spec.title ? `<span class="lp-tip-title${spec.boldMeta ? ' muted' : ''}">${esc(spec.title)}</span>` : ''}${spec.meta ? `<span class="lp-tip-meta${spec.boldMeta ? ' bold' : ''}">${esc(spec.meta)}</span>` : ''}</div>`;
+      }
+      if (Array.isArray(spec.rows) && spec.rows.length) {
+        out += `<div class="lp-tip-rows">${spec.rows.map(r => `<div class="lp-tip-row"><span class="lp-tip-k">${r.color ? `<span class="lp-tip-dot" style="background:${esc(r.color)}"></span>` : ''}${esc(r.label)}</span>${(r.sub || r.value) ? `<span class="lp-tip-v">${r.sub ? `<span class="lp-tip-sub">${esc(r.sub)}</span>` : ''}${r.value ? `<span class="lp-tip-pct">${esc(r.value)}</span>` : ''}</span>` : ''}</div>`).join('')}</div>`;
+      }
+      return out;
+    } catch { return ''; }
+  };
+  const hideTip = () => { tipTarget = null; if (tipEl) tipEl.hidden = true; };
+  const placeTipAtCursor = (event, target) => {
+    if (!tipEl || tipEl.hidden) return;
+    const tw = tipEl.offsetWidth || 160, th = tipEl.offsetHeight || 32, pad = 8;
+    let left, top;
+    if (event && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
+      left = event.clientX + 12;
+      top = event.clientY + 14;
+      if (left + tw + pad > window.innerWidth) left = Math.max(pad, event.clientX - tw - 10);
+      if (top + th + pad > window.innerHeight) top = Math.max(pad, event.clientY - th - 10);
+    } else {
+      const tr = target.getBoundingClientRect();
+      left = Math.max(pad, Math.min(window.innerWidth - tw - pad, tr.left));
+      top = Math.min(window.innerHeight - th - pad, tr.bottom + 6);
+    }
+    tipEl.style.left = Math.round(left) + 'px';
+    tipEl.style.top = Math.round(top) + 'px';
+  };
+  const showTip = (target, event) => {
+    if (!tipEl || !target) return;
+    const raw = target.getAttribute('data-lp-tip');
+    if (!raw) { hideTip(); return; }
+    if (tipTarget !== target) {
+      tipTarget = target;
+      const html = renderTipHtml(raw);
+      if (!html) { hideTip(); return; }
+      tipEl.innerHTML = html;
+      tipEl.classList.toggle('dark', Boolean(rootLp?.classList.contains('dark')));
+    }
+    tipEl.hidden = false;
+    placeTipAtCursor(event, target);
+  };
   const decodeBase64Utf8 = b64 => {
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
@@ -556,7 +627,7 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     htmlFrame?.remove();
     htmlFrame = null;
     htmlFrameKey = '';
-    rootLp = imgEl = imgInEl = imgOverlayEl = scrimEl = uiWrapEl = null;
+    rootLp = imgEl = imgInEl = imgOverlayEl = scrimEl = uiWrapEl = tipEl = tipTarget = null;
     host?.remove();
     host = null;
     if (scope && restorePosition !== null) scope.style.position = restorePosition;
@@ -675,17 +746,18 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       poolsHtml += `<div class="pools">`;
       for (const pool of v.pools) {
         const color = `var(--lp-${pool.tone})`;
-        poolsHtml += `<div class="pl"><div class="pl-h"><span><span class="dot" style="background:${color}"></span>${esc(pool.name)}</span><span class="cap">${esc(pool.reset)}</span></div>`;
+        poolsHtml += `<div class="pl"><div class="pl-h"><span><span class="dot" style="background:${color}"></span>${esc(pool.name)}</span><span class="cap">${esc(pool.resetShort || pool.reset)}</span></div>`;
         for (const row of pool.rows) {
-          let marker = '', title = '';
+          let marker = '', paceText = '';
           if (row.pace !== null) {
             const diff = Math.round(row.remaining - row.pace);
-            title = (diff >= 0 ? v.labels.ahead : v.labels.behind).replace('{n}', String(Math.abs(diff)));
+            paceText = (diff >= 0 ? v.labels.ahead : v.labels.behind).replace('{n}', String(Math.abs(diff)));
             if (row.pace >= row.remaining) marker = `<i class="tick" style="left:${row.pace}%;background:${color}"></i>`;
           }
           const gap = row.pace !== null && row.pace < row.remaining
             ? `-webkit-mask-image:linear-gradient(90deg,#000 calc(${row.pace}% - 1px),transparent calc(${row.pace}% - 1px),transparent calc(${row.pace}% + 1px),#000 calc(${row.pace}% + 1px));mask-image:linear-gradient(90deg,#000 calc(${row.pace}% - 1px),transparent calc(${row.pace}% - 1px),transparent calc(${row.pace}% + 1px),#000 calc(${row.pace}% + 1px))` : '';
-          poolsHtml += `<div class="row" title="${esc(title)}"><span class="cap">${esc(row.label)}</span><div class="barw"><div class="bar" style="${gap}"><i style="width:${row.remaining}%;background:${color}"></i></div>${marker}</div><span class="pct">${row.remaining}%</span></div>`;
+          const rowTip = paceText ? tipAttr({ plain: paceText }) : '';
+          poolsHtml += `<div class="row"${rowTip}><span class="cap">${esc(row.label)}</span><div class="barw"><div class="bar" style="${gap}"><i style="width:${row.remaining}%;background:${color}"></i></div>${marker}</div><span class="pct">${row.remaining}%</span></div>`;
         }
         poolsHtml += `</div>`;
       }
@@ -695,13 +767,22 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     if (v.models) {
       const colorOf = row => !row.color ? (dark ? 'rgba(255,255,255,.22)' : 'rgba(40,30,80,.18)') : rgb(mix(hexRgb(row.color), bg, row.shade * 0.32));
       const rows = v.models[modelPeriod] || [];
-      modelsHtml += `<div class="ms"><div class="ms-h"><span class="cap">${esc(v.labels.models)}</span><span class="seg" role="group" aria-label="${esc(v.labels.models)}">`;
-      for (const period of ['week', 'month', 'all']) modelsHtml += `<button type="button" data-period="${period}" aria-pressed="${period === modelPeriod}">${esc(v.labels.periods[period])}</button>`;
-      modelsHtml += `</span></div>`;
+      const periodSeg = `<span class="seg" role="group" aria-label="${esc(v.labels.models)}">${['week', 'month', 'all'].map(period => `<button type="button" data-period="${period}" aria-pressed="${period === modelPeriod}">${esc(v.labels.periods[period])}</button>`).join('')}</span>`;
+      modelsHtml += `<div class="ms">`;
       if (rows.length) {
+        const shortName = raw => String(raw || '').replace(/^(?:Gemini\s+[\d.]+\s+|Claude\s+|GPT-[\d.]+\s+)/i, '').trim() || raw;
+        const intPct = row => `${Math.round(Number(row.share) || 0)}%`;
+        const periodLabel = v.labels.periods[modelPeriod] || '';
+        const tipTitle = String(v.language).startsWith('zh') ? `${v.labels.models}（${periodLabel}）` : `${v.labels.models} (${periodLabel})`;
+        const allModelRows = rows.map(row => ({ color: colorOf(row), label: shortName(row.name), sub: row.tokens, value: intPct(row) }));
+        const barTip = tipAttr({ title: tipTitle, rows: allModelRows });
         if (v.modelsStyle === 'horizontal') {
-          modelsHtml += `<div class="ms-bar">${rows.map(row => `<i title="${esc(row.name)} · ${esc(row.tokens)}" style="flex:${Math.max(row.share, 0.6)};background:${colorOf(row)}"></i>`).join('')}</div><div class="ms-legend">${rows.map(row => `<span class="cap" title="${esc(row.tokens)}"><span class="dot" style="background:${colorOf(row)};margin:0"></span><em>${esc(row.name)}</em><b>${esc(row.pct)}</b></span>`).join('')}</div>`;
+          const bar = `<div class="ms-bar"${barTip}>${rows.map(row => `<i style="flex:${Math.max(row.share, 0.6)};background:${colorOf(row)}"></i>`).join('')}</div>`;
+          const nonZero = rows.filter(r => r.share >= 0.5);
+          const shown = nonZero.length ? nonZero : rows;
+          modelsHtml += `<div class="ms-h"><span class="cap">${esc(v.labels.models)}</span>${periodSeg}</div>${bar}<div class="ms-inline">${shown.map(row => `<span class="cap"><span class="dot" style="background:${colorOf(row)};margin:0"></span><em>${esc(shortName(row.name))}</em><b><i class="ms-tok">${esc(row.tokens)}</i><i class="ms-pct">${esc(intPct(row))}</i></b></span>`).join('')}</div>`;
         } else {
+          modelsHtml += `<div class="ms-h"><span class="cap">${esc(v.labels.models)}</span>${periodSeg}</div>`;
           const weights = rows.map(row => Math.max(row.share, 3));
           const totalW = weights.reduce((a, b) => a + b, 0) || 1;
           let cum = 0;
@@ -712,12 +793,13 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
             const y2 = ((i + 0.5) / rows.length) * 100;
             return `<path d="M 0 ${y1.toFixed(2)} C 9 ${y1.toFixed(2)}, 9 ${y2.toFixed(2)}, 18 ${y2.toFixed(2)}" fill="none" stroke="${colorOf(row)}" stroke-opacity="0.55" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
           }).join('');
-          modelsHtml += `<div class="ms-vwrap"><div class="ms-vbar">${rows.map((row, i) => `<i title="${esc(row.name)} · ${esc(row.tokens)}" style="flex:${weights[i]};background:${colorOf(row)}"></i>`).join('')}</div><svg class="ms-links" viewBox="0 0 18 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg><div class="ms-vlegend">${rows.map(row => `<span class="ms-vrow cap" title="${esc(row.tokens)}"><span class="dot" style="background:${colorOf(row)};margin:0"></span><em>${esc(row.name)}</em><b>${esc(row.pct)}</b></span>`).join('')}</div></div>`;
+          modelsHtml += `<div class="ms-vwrap"><div class="ms-vbar"${barTip}>${rows.map((row, i) => `<i style="flex:${weights[i]};background:${colorOf(row)}"></i>`).join('')}</div><svg class="ms-links" viewBox="0 0 18 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg><div class="ms-vlegend">${rows.map(row => `<span class="ms-vrow cap"><span class="dot" style="background:${colorOf(row)};margin:0"></span><em>${esc(row.name)}</em><b>${esc(row.pct)}</b></span>`).join('')}</div></div>`;
         }
-      } else modelsHtml += `<div class="cap ms-empty">${esc(v.labels.noUsage)}</div>`;
+      } else modelsHtml += `<div class="ms-h"><span class="cap">${esc(v.labels.models)}</span>${periodSeg}</div><div class="cap ms-empty">${esc(v.labels.noUsage)}</div>`;
       modelsHtml += `</div>`;
     }
     const usageRow = v.totals ? `<span class="urow cap"><span>${esc(v.labels.today)}<b>${esc(v.totals.today)}</b></span><span>${esc(v.labels.week)}<b>${esc(v.totals.week)}</b></span><span>${esc(v.labels.cache)}<b>${esc(v.totals.cache)}</b></span></span>` : '';
+    const kpiHtml = v.totals ? `<div class="kpi-strip"><div><b>${esc(v.totals.today)}</b><span class="cap">${esc(v.labels.today)}</span></div><div><b>${esc(v.totals.week)}</b><span class="cap">${esc(v.labels.week)}</span></div><div><b>${esc(v.totals.cache)}</b><span class="cap">${esc(v.labels.cache)}</span></div></div>` : '';
     let heatHtml = '';
     const cardW = host?.offsetWidth || v.width;
     const sideInfoWidth = Math.max(120, Math.round(cardW * (hasImage ? infoW / 100 : 1)) - 36);
@@ -729,20 +811,25 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       const columns = v.heat.slice(-weeks);
       const active = columns.flat().filter(cell => cell && cell[0] > 0).length;
       const caption = (usageRow && infoWidth < 420 ? v.labels.weeks : v.labels.weeks + ' · ' + v.labels.active).replace('{n}', String(weeks)).replace('{d}', String(active));
-      const gridHtml = `<div class="grid" style="grid-template-columns:repeat(${weeks},minmax(0,1fr))">${columns.map(column => column.map(cell => cell ? `<i title="${esc(cell[1])}" style="background:${cell[0] ? ramp[cell[0] - 1] : empty}"></i>` : '<i style="visibility:hidden"></i>').join('')).join('')}</div>`;
+      const gridHtml = `<div class="grid" style="grid-template-columns:repeat(${weeks},minmax(0,1fr))">${columns.map(column => column.map(cell => {
+        if (!cell) return '<i style="visibility:hidden"></i>';
+        const parts = String(cell[1] || '').split(' · ');
+        const cellTip = tipAttr({ plain: parts.filter(Boolean).join('  ') });
+        return `<i${cellTip} style="background:${cell[0] ? ramp[cell[0] - 1] : empty}"></i>`;
+      }).join('')).join('')}</div>`;
       if (isRowBand) {
         heatHtml += `<div class="hm">${usageRow}${gridHtml}<span class="cap">${esc(caption)}</span></div>`;
       } else {
         heatHtml += `<div class="hm"><div class="hm-cap"><span class="cap">${esc(caption)}</span>${usageRow}</div>${gridHtml}</div>`;
       }
-    } else if (usageRow) {
-      // No heatmap: tuck usage into model share (preferred) or quota; if alone, render a single compact row.
+    } else if (kpiHtml) {
+      // No heatmap: place 3-column KPI strip at top of model share (preferred), bottom of quota, or alone.
       if (modelsHtml) {
-        modelsHtml += `<div class="ufoot">${usageRow}</div>`;
+        modelsHtml = `<div class="kpi-top">${kpiHtml}</div>` + modelsHtml;
       } else if (poolsHtml) {
-        poolsHtml += `<div class="ufoot">${usageRow}</div>`;
+        poolsHtml += `<div class="ufoot">${kpiHtml}</div>`;
       } else {
-        heatHtml += `<div class="uonly">${usageRow}</div>`;
+        heatHtml += `<div class="uonly">${kpiHtml}</div>`;
       }
     }
     const boxCls = isGlass ? 'glass gbox' : 'sbox';
@@ -883,18 +970,30 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       host = document.createElement('div');
       host.setAttribute('data-agy-launch-panel', '');
       host.attachShadow({ mode: 'open' });
-      host.shadowRoot.innerHTML = `<style>${cssText}</style><div class="lp"><div class="img" hidden><div class="img-box"><div class="img-in"></div><div class="img-overlay"></div></div></div><div class="scrim" hidden></div><div class="info"></div></div>`;
+      host.shadowRoot.innerHTML = `<style>${cssText}</style><div class="lp"><div class="img" hidden><div class="img-box"><div class="img-in"></div><div class="img-overlay"></div></div></div><div class="scrim" hidden></div><div class="info"></div></div><div class="lp-tip" hidden></div>`;
       rootLp = host.shadowRoot.querySelector('.lp');
       imgEl = rootLp.querySelector('.img');
       imgInEl = imgEl.querySelector('.img-in');
       imgOverlayEl = imgEl.querySelector('.img-overlay');
       scrimEl = rootLp.querySelector('.scrim');
       uiWrapEl = rootLp.lastElementChild;
+      tipEl = host.shadowRoot.querySelector('.lp-tip');
+      tipTarget = null;
       htmlFrame = null;
       htmlFrameKey = '';
+      host.shadowRoot.addEventListener('pointerover', event => {
+        const target = event.target?.closest?.('[data-lp-tip]');
+        if (target) showTip(target, event);
+        else hideTip();
+      });
+      host.shadowRoot.addEventListener('pointermove', event => {
+        if (tipTarget) placeTipAtCursor(event, tipTarget);
+      });
+      host.shadowRoot.addEventListener('pointerleave', hideTip);
       host.shadowRoot.addEventListener('click', event => {
         const button = event.target.closest?.('.seg button[data-period]');
         if (!button || button.dataset.period === modelPeriod) return;
+        hideTip();
         modelPeriod = button.dataset.period;
         render();
       });
