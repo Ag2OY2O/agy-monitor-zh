@@ -18,6 +18,7 @@ import { createUpstreamEffort } from './effort_upstream.mjs';
 import { readCloudTrajectory } from './cloud_telemetry.mjs';
 import { classifyQuotaFailure, createQuotaScheduler } from './quota_scheduler.mjs';
 import { createPresentation, getPresentationScript } from './ui.mjs';
+import { createUsagePresentation } from './usage_ui.mjs';
 
 const { escapeHtml, appearance, cacheView, contextBreakdown, quotaView, quotaStaleNote, makeRingSvg } = createPresentation();
 
@@ -163,6 +164,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     node._resizeObserver?.disconnect();
     if (node._layoutRaf) cancelAnimationFrame(node._layoutRaf);
     node._layoutRaf = 0;
+    if (node._usageState?.tipTimer) { clearTimeout(node._usageState.tipTimer); node._usageState.tipTimer = null; }
     clearFooterLayout(node);
   };
   // A late legacy injector may recreate its light-DOM strip after migration.
@@ -204,11 +206,11 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   if (host.getAttribute('translate') !== 'no') host.setAttribute('translate', 'no');
 
   // Upgrade or initialize DOM structure in-place
-  if (root.getAttribute('data-deck-ver') !== '143') {
+  if (root.getAttribute('data-deck-ver') !== '147') {
     release(root);
     root._pinnedGroup = null;
     root.removeAttribute('data-pinned');
-    root.setAttribute('data-deck-ver', '143');
+    root.setAttribute('data-deck-ver', '147');
     root._speedActivity = null;
     root._motionPrev = null;
     root.style.cssText = [
@@ -245,7 +247,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         }
         #deck-metrics-strip button.dk-pill[data-el="modelPicker"] {
           display: inline-flex; align-items: center; gap: 4px;
-          height: 28px; max-width: 18em; padding: 0 4px 0 8px; margin-right: 6px; border-radius: 9999px;
+          max-width: 18em; padding: 3px 4px 3px 6px; margin-right: 6px; border-radius: 6px;
           cursor: pointer; white-space: nowrap;
           color: var(--secondary-foreground, var(--foreground, inherit));
         }
@@ -256,7 +258,8 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         #deck-metrics-strip button.dk-pill[data-el="modelPicker"] .dk-mp-effort { color: inherit; opacity: 0.7; font-weight: 350; }
         #deck-metrics-strip button.dk-pill[data-el="modelPicker"] .dk-mp-down { width: 14px; height: 14px; flex-shrink: 0; display: block; }
         #deck-metrics-strip button.dk-pill[data-el="modelPicker"]:hover,
-        #deck-metrics-strip button.dk-pill[data-el="modelPicker"]:focus-visible {
+        #deck-metrics-strip button.dk-pill[data-el="modelPicker"]:focus-visible,
+        #deck-metrics-strip button.dk-pill[data-el="modelPicker"][aria-expanded="true"] {
           background: var(--secondary, rgba(128, 128, 128, 0.12));
           color: var(--secondary-foreground, var(--foreground, #0a0a0c));
           outline: none;
@@ -496,6 +499,9 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         #deck-metrics-strip.dk-hide-quota [data-el="grpQuota"] {
           display: none;
         }
+        #deck-metrics-strip.dk-hide-usage [data-el="grpUsage"] {
+          display: none;
+        }
         #deck-metrics-strip.dk-hide-all {
           display: none !important;
         }
@@ -550,6 +556,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         #deck-metrics-strip .dk-grp[data-pinned="true"] .dk-pop { display: block; pointer-events: auto; }
         #deck-metrics-strip[data-pinned] .dk-grp:not([data-pinned="true"]):hover .dk-pop { display: none; }
         #deck-metrics-strip .dk-grp[data-dismissed="true"] .dk-pop { display: none; }
+        #deck-metrics-strip .dk-pop[hidden] { display: none !important; }
         #deck-metrics-strip .dk-grp .dk-pop[popover] { position: fixed; inset: auto; margin: 0; }
         #deck-metrics-strip .dk-grp .dk-pop[popover]:not(:popover-open) { display: none; }
         /* Context Popover (matches plugin UI) */
@@ -822,6 +829,118 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         #deck-metrics-strip .cu-read { background: #93c5fd; }
         #deck-metrics-strip .cu-uncached { background: #1d4ed8; }
         #deck-metrics-strip .cu-out { background: #e86a24; }
+        /* Usage Capsule Popover */
+        #deck-metrics-strip .dk-usage-pop { width: 320px; overflow: visible; font-size: 12.5px; }
+        #deck-metrics-strip .dk-usage-pop[data-usage-cols="2"] { width: 620px; }
+        #deck-metrics-strip .dk-usage-scroll { max-height: min(520px, calc(100vh - 96px)); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; container-type: inline-size; container-name: usage-pop; }
+        #deck-metrics-strip .dk-usage-scroll::-webkit-scrollbar { display: none; }
+        #deck-metrics-strip .dk-usage-panels { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 14px; min-width: 0; }
+        #deck-metrics-strip .dk-usage-pop[data-usage-cols="2"] .dk-usage-panels { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+        #deck-metrics-strip .dk-usage-pop[data-usage-cols="2"] .usage-block[data-usage-block="models"] { padding-left: 14px; border-left: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.24)) 70%, transparent); }
+        @container usage-pop (width < 480px) {
+          #deck-metrics-strip .dk-usage-pop[data-usage-cols="2"] .dk-usage-panels { grid-template-columns: minmax(0, 1fr); }
+          #deck-metrics-strip .dk-usage-pop[data-usage-cols="2"] .usage-block[data-usage-block="models"] { padding-left: 0; border-left: 0; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.24)) 70%, transparent); }
+        }
+        #deck-metrics-strip .usage-block[hidden] { display: none; }
+        #deck-metrics-strip .usage-block { display: flex; flex-direction: column; gap: var(--agy-section-gap, 6px); min-width: 0; height: 100%; container-type: inline-size; container-name: usage; font-variant-numeric: tabular-nums; }
+        #deck-metrics-strip .usage-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        #deck-metrics-strip .usage-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--foreground, #ebebeb); color: color-mix(in srgb, var(--foreground, #ebebeb) 88%, transparent); }
+        #deck-metrics-strip .usage-seg { display: inline-flex; flex-shrink: 0; gap: 2px; padding: 2px; border-radius: 6px; background: color-mix(in srgb, var(--foreground, #ebebeb) 6%, transparent); border: 1px solid color-mix(in srgb, var(--foreground, #ebebeb) 12%, transparent); }
+        #deck-metrics-strip .usage-seg button { padding: 1px 7px; border: 0; border-radius: 4px; background: transparent; color: var(--muted-foreground, #8e8e93); font: inherit; font-size: 11.5px; cursor: pointer; }
+        #deck-metrics-strip .usage-seg button:hover, #deck-metrics-strip .usage-seg button[aria-pressed="true"] { color: var(--foreground, #ebebeb); }
+        #deck-metrics-strip .usage-seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--foreground, #ebebeb) 14%, var(--card, #222225)); }
+        #deck-metrics-strip .usage-note, #deck-metrics-strip .usage-foot, #deck-metrics-strip .usage-total > span { font-size: 11.5px; color: var(--muted-foreground, #8e8e93); }
+        #deck-metrics-strip .usage-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+        #deck-metrics-strip .usage-total { display: flex; flex-direction: column; min-width: 0; }
+        #deck-metrics-strip .usage-total > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #deck-metrics-strip .usage-total > b { overflow: hidden; text-overflow: ellipsis; font-weight: 500; white-space: nowrap; color: var(--foreground, #ebebeb); color: color-mix(in srgb, var(--foreground, #ebebeb) 88%, transparent); }
+        #deck-metrics-strip .usage-heat { --usage-cell: 9px; display: flex; justify-content: space-between; gap: 2px; width: 100%; max-width: 100%; margin: auto 0; padding: 14px 2px 2px 2px; overflow: hidden; }
+        #deck-metrics-strip .usage-heat-col { position: relative; flex: none; display: flex; flex-direction: column; gap: 2px; }
+        #deck-metrics-strip .usage-heat-month { position: absolute; left: 0; top: -14px; font-size: 10px; line-height: 12px; white-space: nowrap; color: var(--muted-foreground, #8e8e93); }
+        #deck-metrics-strip .usage-heat-col:nth-last-child(-n+2) .usage-heat-month { left: auto; right: 0; }
+        #deck-metrics-strip .usage-cell { display: block; flex: none; width: var(--usage-cell, 9px); height: var(--usage-cell, 9px); border-radius: 2px; background: color-mix(in srgb, var(--foreground, #ebebeb) 9%, transparent); }
+        #deck-metrics-strip .usage-heat[data-scale="week"] .usage-cell { height: calc(7 * var(--usage-cell) + 12px); }
+        #deck-metrics-strip .usage-cell[data-level="1"] { background: color-mix(in srgb, #388bfd 30%, transparent); }
+        #deck-metrics-strip .usage-cell[data-level="2"] { background: color-mix(in srgb, #388bfd 52%, transparent); }
+        #deck-metrics-strip .usage-cell[data-level="3"] { background: color-mix(in srgb, #388bfd 76%, transparent); }
+        #deck-metrics-strip .usage-cell[data-level="4"] { background: #388bfd; }
+        #deck-metrics-strip .usage-cell[data-future] { visibility: hidden; }
+        @container usage (width < 580px) { #deck-metrics-strip .usage-heat-col:nth-last-child(n+40) { display: none; } }
+        @container usage (width < 440px) { #deck-metrics-strip .usage-heat-col:nth-last-child(n+27) { display: none; } }
+        @container usage (width < 310px) { #deck-metrics-strip .usage-heat-col:nth-last-child(n+24) { display: none; } }
+        @container usage (width < 260px) { #deck-metrics-strip .usage-heat-col:nth-last-child(n+20) { display: none; } }
+        #deck-metrics-strip .usage-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+        #deck-metrics-strip .usage-foot > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #deck-metrics-strip .usage-legend { display: inline-flex; flex-shrink: 0; align-items: center; gap: 3px; }
+        #deck-metrics-strip .usage-nav { display: flex; align-items: center; gap: 4px; min-height: 20px; font-size: 11.5px; color: var(--muted-foreground, #8e8e93); }
+        #deck-metrics-strip .usage-nav button[data-usage-shift] { flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+        #deck-metrics-strip .usage-nav button[data-usage-shift]:hover:enabled { color: var(--foreground, #ebebeb); background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); }
+        #deck-metrics-strip .usage-nav button[data-usage-shift]:disabled { opacity: .35; cursor: default; }
+        #deck-metrics-strip .usage-range { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; height: 20px; padding: 0 5px; font-size: 11.5px; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #deck-metrics-strip button.usage-range { gap: 3px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+        #deck-metrics-strip button.usage-range:hover, #deck-metrics-strip button.usage-range[aria-expanded="true"] { color: var(--foreground, #ebebeb); background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); }
+        #deck-metrics-strip .usage-range-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #deck-metrics-strip .usage-range-caret { flex: none; font-size: 9px; opacity: .7; transition: transform .14s ease; }
+        #deck-metrics-strip .usage-range[aria-expanded="true"] .usage-range-caret { transform: rotate(180deg); }
+        #deck-metrics-strip .usage-nav-total { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: auto; white-space: nowrap; color: var(--foreground, #ebebeb); color: color-mix(in srgb, var(--foreground, #ebebeb) 88%, transparent); }
+        #deck-metrics-strip .usage-bars { display: flex; gap: 3px; height: 72px; margin-bottom: 14px; border-bottom: 1px solid var(--border, rgba(142, 142, 147, 0.24)); }
+        #deck-metrics-strip .usage-bar { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+        #deck-metrics-strip .usage-bar-stack { display: flex; flex-direction: column-reverse; width: 100%; max-width: 16px; min-height: 2px; border-radius: 2px 2px 0 0; overflow: hidden; }
+        #deck-metrics-strip .usage-bar-x { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); font-size: 9.5px; line-height: 14px; white-space: nowrap; color: var(--muted-foreground, #8e8e93); }
+        #deck-metrics-strip .usage-models { display: flex; flex-direction: column; gap: var(--agy-row-gap, 4px); }
+        #deck-metrics-strip .usage-model { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; align-items: center; column-gap: 8px; }
+        #deck-metrics-strip .usage-dot { width: 10px; height: 10px; border-radius: 3px; }
+        #deck-metrics-strip .usage-model-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #deck-metrics-strip .usage-model-share { min-width: 30px; text-align: right; color: var(--muted-foreground, #8e8e93); }
+        #deck-metrics-strip .usage-model-tokens { min-width: 40px; text-align: right; white-space: nowrap; font-weight: 500; color: var(--foreground, #ebebeb); color: color-mix(in srgb, var(--foreground, #ebebeb) 88%, transparent); }
+        #deck-metrics-strip .usage-title[data-usage-tip] { cursor: help; }
+        #deck-metrics-strip .usage-total[data-usage-tip], #deck-metrics-strip .usage-model[data-usage-tip], #deck-metrics-strip .usage-nav-total[data-usage-tip] { border-radius: 4px; transition: background .1s ease; }
+        #deck-metrics-strip .usage-total[data-usage-tip]:hover, #deck-metrics-strip .usage-total[data-usage-tip][data-tip-active],
+        #deck-metrics-strip .usage-model[data-usage-tip]:hover, #deck-metrics-strip .usage-model[data-usage-tip][data-tip-active],
+        #deck-metrics-strip .usage-nav-total[data-usage-tip]:hover, #deck-metrics-strip .usage-nav-total[data-usage-tip][data-tip-active] { background: color-mix(in srgb, var(--foreground, #ebebeb) 6%, transparent); }
+        #deck-metrics-strip .usage-cell[data-usage-tip]:hover, #deck-metrics-strip .usage-cell[data-usage-tip][data-tip-active] { position: relative; z-index: 1; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--foreground, #ebebeb) 72%, transparent); }
+        #deck-metrics-strip .usage-bar[data-usage-tip] { border-radius: 3px 3px 0 0; transition: background .1s ease; }
+        #deck-metrics-strip .usage-bar[data-usage-tip]:hover, #deck-metrics-strip .usage-bar[data-usage-tip][data-tip-active] { background: color-mix(in srgb, var(--foreground, #ebebeb) 7%, transparent); }
+        #deck-metrics-strip .usage-calendar { position: fixed; inset: auto; margin: 0; top: 0; left: 0; z-index: 1000002; box-sizing: border-box; width: 224px; max-width: calc(100vw - 16px); padding: 8px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.32)) 90%, transparent); background: color-mix(in srgb, var(--card, #222225) 97%, var(--background, #141414)); color: var(--foreground, #ebebeb); box-shadow: 0 8px 24px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .22); font-size: 11.5px; font-variant-numeric: tabular-nums; backdrop-filter: blur(8px); }
+        #deck-metrics-strip .usage-calendar[hidden], #deck-metrics-strip .usage-calendar[popover]:not(:popover-open) { display: none; }
+        #deck-metrics-strip .usage-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+        #deck-metrics-strip .usage-cal-title { font-weight: 600; font-size: 12px; color: var(--foreground, #ebebeb); }
+        #deck-metrics-strip .usage-cal-nav { flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--muted-foreground, #8e8e93); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+        #deck-metrics-strip .usage-cal-nav:hover:enabled { color: var(--foreground, #ebebeb); background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); }
+        #deck-metrics-strip .usage-cal-nav:disabled { opacity: .3; cursor: default; }
+        #deck-metrics-strip .usage-cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 3px; text-align: center; font-size: 10px; color: var(--muted-foreground, #8e8e93); }
+        #deck-metrics-strip .usage-cal-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+        #deck-metrics-strip .usage-cal-months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+        #deck-metrics-strip .usage-cal-cell { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 26px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--foreground, #ebebeb); font: inherit; font-size: 11px; line-height: 1; cursor: pointer; }
+        #deck-metrics-strip .usage-cal-month { height: 30px; font-size: 11.5px; }
+        #deck-metrics-strip .usage-cal-cell:hover:enabled { background: color-mix(in srgb, var(--foreground, #ebebeb) 10%, transparent); }
+        #deck-metrics-strip .usage-cal-cell[data-outside] { color: var(--muted-foreground, #8e8e93); opacity: .55; }
+        #deck-metrics-strip .usage-cal-cell[data-in-range] { background: color-mix(in srgb, #388bfd 16%, transparent); }
+        #deck-metrics-strip .usage-cal-cell[data-today] { box-shadow: inset 0 0 0 1px color-mix(in srgb, #388bfd 65%, transparent); }
+        #deck-metrics-strip .usage-cal-cell[data-selected] { background: #388bfd; color: #fff; font-weight: 600; opacity: 1; }
+        #deck-metrics-strip .usage-cal-cell:disabled { opacity: .28; cursor: default; }
+        #deck-metrics-strip .usage-cal-dot { width: 4px; height: 4px; border-radius: 50%; background: #388bfd; margin-top: 2px; flex: none; }
+        #deck-metrics-strip .usage-cal-cell[data-selected] .usage-cal-dot { background: #fff; }
+        #deck-metrics-strip .usage-cal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.24)) 70%, transparent); font-size: 10.5px; color: var(--muted-foreground, #8e8e93); }
+        #deck-metrics-strip .usage-cal-legend { display: inline-flex; align-items: center; gap: 4px; }
+        #deck-metrics-strip .usage-cal-legend .usage-cal-dot { margin-top: 0; }
+        #deck-metrics-strip .usage-cal-today { padding: 2px 6px; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); color: var(--foreground, #ebebeb); font: inherit; font-size: 10.5px; cursor: pointer; }
+        #deck-metrics-strip .usage-cal-today:hover:enabled { background: color-mix(in srgb, var(--foreground, #ebebeb) 14%, transparent); }
+        #deck-metrics-strip .usage-cal-today:disabled { opacity: .35; cursor: default; }
+        #deck-metrics-strip .usage-tooltip { position: fixed; inset: auto; margin: 0; top: 0; left: 0; z-index: 1000003; pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(296px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.32)) 90%, transparent); background: color-mix(in srgb, var(--card, #222225) 96%, var(--background, #141414)); color: var(--foreground, #ebebeb); box-shadow: 0 6px 20px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .22); font-size: 11.5px; line-height: 1.45; font-variant-numeric: tabular-nums; backdrop-filter: blur(8px); }
+        #deck-metrics-strip .usage-tooltip[hidden], #deck-metrics-strip .usage-tooltip[popover]:not(:popover-open) { display: none; }
+        #deck-metrics-strip .usage-tip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+        #deck-metrics-strip .usage-tip-title { font-weight: 600; color: var(--foreground, #ebebeb); white-space: nowrap; }
+        #deck-metrics-strip .usage-tip-meta { font-size: 11px; color: var(--muted-foreground, #8e8e93); white-space: nowrap; }
+        #deck-metrics-strip .usage-tip-total { margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--foreground, #ebebeb); }
+        #deck-metrics-strip .usage-tip-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.24)) 70%, transparent); }
+        #deck-metrics-strip .usage-tip-rows:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+        #deck-metrics-strip .usage-tip-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        #deck-metrics-strip .usage-tip-k { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground, #8e8e93); }
+        #deck-metrics-strip .usage-tip-dot { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+        #deck-metrics-strip .usage-tip-v { flex: none; font-weight: 500; color: color-mix(in srgb, var(--foreground, #ebebeb) 92%, transparent); white-space: nowrap; }
+        #deck-metrics-strip .usage-tip-foot { margin-top: 6px; padding-top: 5px; border-top: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.24)) 70%, transparent); font-size: 10.5px; color: var(--muted-foreground, #8e8e93); overflow-wrap: anywhere; }
+        #deck-metrics-strip .usage-tip-prose { color: color-mix(in srgb, var(--foreground, #ebebeb) 90%, transparent); overflow-wrap: anywhere; }
         #deck-metrics-strip [data-generation-block]:not([hidden]) + [data-turn-metrics-block] { border-top: 0; padding-top: 0; margin-top: var(--agy-section-gap); }
         #deck-metrics-strip .generation-heading { margin-bottom: var(--agy-row-gap); }
         #deck-metrics-strip .dk-q-group { margin: 0; }
@@ -934,6 +1053,21 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         </button>
         <div class="dk-pop dk-quota-pop" data-el="quotaPop"></div>
       </div>
+      <!-- Optional Usage Capsule + Popover -->
+      <div class="dk-grp" data-el="grpUsage" hidden>
+        <button type="button" class="dk-pill dk-pill-usage" aria-expanded="false">
+          <svg class="dk-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19V11"/><path d="M12 19V5"/><path d="M19 19V14"/></svg>
+          <span class="dk-val" data-k="pillUsage">--</span>
+        </button>
+        <div class="dk-pop dk-usage-pop" data-el="usagePop" hidden>
+          <div class="dk-usage-scroll" data-el="usageScroll">
+            <div class="dk-panel-content dk-usage-panels">
+              <div class="usage-block" data-usage-block="activity" hidden></div>
+              <div class="usage-block" data-usage-block="models" hidden></div>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="dk-grp" data-el="grpError" data-alert-mode="none" hidden>
         <button type="button" class="dk-pill" aria-expanded="false">
           <svg class="dk-svg" data-alert-icon="error" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>
@@ -946,6 +1080,8 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
           <div class="dk-error-diagnostic" data-request-error="diagnostic"></div>
         </div>
       </div>
+      <div class="usage-tooltip" data-el="usageTip" role="tooltip" hidden></div>
+      <div class="usage-calendar" data-el="usageCal" role="dialog" aria-modal="false" hidden></div>
     `;
 
     // Only native layout integration stays outside the shadow boundary.
@@ -1029,12 +1165,14 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         const pop = pinned.querySelector('.dk-pop');
         if (useTopLayer && pop.matches(':popover-open')) pop.hidePopover();
       }
+      root._hideUsageOverlays?.();
       root._pinnedGroup = null;
       root.removeAttribute('data-pinned');
     };
     root._layoutPopovers = (grp = root._pinnedGroup || root.querySelector('.dk-grp:hover')) => {
-      const pop = grp && !grp.hidden && !grp.dataset.dismissed && !root.classList.contains('dk-hide-all')
+      const candidate = grp && !grp.hidden && !grp.dataset.dismissed && !root.classList.contains('dk-hide-all')
         ? grp.querySelector('.dk-pop') : null;
+      const pop = candidate && !candidate.hidden ? candidate : null;
       // Composer strips can sit in a stacking context below sibling overlays
       // such as the native Queued Messages tray or sidebar composer. Promote
       // the open panel into the browser's top layer so it renders above them.
@@ -1076,6 +1214,8 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
       grp.addEventListener('mouseenter', () => {
         root._refreshCacheTooltip?.();
         grp.removeAttribute('data-dismissed');
+        const pop = grp.querySelector('.dk-pop');
+        if (pop?.hidden) return;
         if (!root._pinnedGroup || root._pinnedGroup === grp) grp.querySelector('.dk-pill').setAttribute('aria-expanded', 'true');
         root._layoutPopovers(root._pinnedGroup || grp);
       });
@@ -1096,6 +1236,8 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         if (grp.dataset.el === 'grpQuota') {
           try { window.__agyCapsuleQuotaManualRefresh?.(); } catch {}
         }
+        const pop = grp.querySelector('.dk-pop');
+        if (pop?.hidden) return;
         const wasPinned = root._pinnedGroup === grp;
         closePinned();
         if (wasPinned) {
@@ -1111,6 +1253,241 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         }
       });
     }
+    const usageUi = createUsagePresentation(presentation.formatTokens, presentation.escapeHtml);
+    const usageState = root._usageState = {
+      ui: usageUi, scale: 'day', period: 'day', anchor: null, calendarOpen: false, calendarCursor: null,
+      keys: { activity: '', models: '' }, tipTarget: null, tipPending: null, tipTimer: null, data: null, prefs: null, language: 'en',
+    };
+    const usagePopEl = root.querySelector('[data-el="usagePop"]');
+    const usageScrollEl = root.querySelector('[data-el="usageScroll"]');
+    const usageTipEl = root.querySelector('[data-el="usageTip"]');
+    const usageCalEl = root.querySelector('[data-el="usageCal"]');
+    if (useTopLayer) {
+      if (usageTipEl) usageTipEl.popover = 'manual';
+      if (usageCalEl) usageCalEl.popover = 'manual';
+    }
+    const clearUsageTipTimer = () => {
+      if (usageState.tipTimer) { clearTimeout(usageState.tipTimer); usageState.tipTimer = null; }
+      usageState.tipPending = null;
+    };
+    const hideUsageTip = () => {
+      clearUsageTipTimer();
+      if (usageState.tipTarget) {
+        usageState.tipTarget.removeAttribute('data-tip-active');
+        usageState.tipTarget = null;
+      }
+      if (usageTipEl) {
+        if (useTopLayer && usageTipEl.matches(':popover-open')) usageTipEl.hidePopover();
+        usageTipEl.hidden = true;
+      }
+    };
+    const positionUsageTip = (target) => {
+      if (!usageTipEl || usageTipEl.hidden) return;
+      const anchor = target.getBoundingClientRect();
+      const box = usageTipEl.getBoundingClientRect();
+      const pad = 8, gap = 8;
+      const vw = window.innerWidth || 320, vh = window.innerHeight || 500;
+      let top = anchor.top - box.height - gap;
+      if (top < pad && anchor.bottom + gap + box.height <= vh - pad) top = anchor.bottom + gap;
+      top = Math.max(pad, Math.min(vh - box.height - pad, top));
+      let left = anchor.left + anchor.width / 2 - box.width / 2;
+      left = Math.max(pad, Math.min(vw - box.width - pad, left));
+      usageTipEl.style.left = Math.round(left) + 'px';
+      usageTipEl.style.top = Math.round(top) + 'px';
+    };
+    const showUsageTip = (target) => {
+      if (!usageTipEl) return;
+      const raw = target.getAttribute('data-usage-tip');
+      if (!raw) { hideUsageTip(); return; }
+      if (usageState.tipTarget !== target) {
+        if (usageState.tipTarget) usageState.tipTarget.removeAttribute('data-tip-active');
+        usageState.tipTarget = target;
+        target.setAttribute('data-tip-active', '');
+        usageTipEl.innerHTML = usageUi.tooltipHtml(raw);
+      }
+      usageTipEl.hidden = false;
+      if (useTopLayer && !usageTipEl.matches(':popover-open')) usageTipEl.showPopover();
+      positionUsageTip(target);
+    };
+    const scheduleUsageTip = (target) => {
+      if (usageState.prefs?.usageTooltipDelay !== true) {
+        clearUsageTipTimer();
+        showUsageTip(target);
+        return;
+      }
+      if (target === usageState.tipTarget && usageTipEl && !usageTipEl.hidden) {
+        positionUsageTip(target);
+        return;
+      }
+      if (target === usageState.tipPending) return;
+      hideUsageTip();
+      usageState.tipPending = target;
+      usageState.tipTimer = setTimeout(() => {
+        usageState.tipTimer = null;
+        if (usageState.tipPending === target) {
+          usageState.tipPending = null;
+          showUsageTip(target);
+        }
+      }, 1000);
+    };
+    const positionUsageCal = () => {
+      const anchor = usagePopEl?.querySelector('[data-usage-calendar-toggle]');
+      if (!usageCalEl || usageCalEl.hidden || !anchor) return;
+      const rect = anchor.getBoundingClientRect();
+      const box = usageCalEl.getBoundingClientRect();
+      const pad = 8, gap = 6;
+      const vw = window.innerWidth || 320, vh = window.innerHeight || 500;
+      let top = rect.bottom + gap;
+      if (top + box.height > vh - pad && rect.top - gap - box.height >= pad) top = rect.top - box.height - gap;
+      top = Math.max(pad, Math.min(vh - box.height - pad, top));
+      let left = rect.left;
+      left = Math.max(pad, Math.min(vw - box.width - pad, left));
+      usageCalEl.style.left = Math.round(left) + 'px';
+      usageCalEl.style.top = Math.round(top) + 'px';
+    };
+    const renderUsageCal = () => {
+      if (!usageCalEl) return;
+      if (!usageState.calendarOpen || !usageState.data || usageState.prefs?.showModelUsage !== true || usageState.period === 'month') {
+        if (useTopLayer && usageCalEl.matches(':popover-open')) usageCalEl.hidePopover();
+        usageCalEl.hidden = true;
+        return;
+      }
+      usageCalEl.innerHTML = usageUi.calendarHtml(usageState.data, {
+        today: usageUi.localDay(Date.now()),
+        period: usageState.period,
+        anchor: usageState.anchor,
+        cursor: usageState.calendarCursor,
+        language: usageState.language,
+      });
+      usageCalEl.hidden = false;
+      if (useTopLayer && !usageCalEl.matches(':popover-open')) usageCalEl.showPopover();
+      positionUsageCal();
+    };
+    const closeUsageCal = (redraw = true) => {
+      if (!usageState.calendarOpen) return;
+      usageState.calendarOpen = false;
+      usageState.calendarCursor = null;
+      if (usageCalEl) {
+        if (useTopLayer && usageCalEl.matches(':popover-open')) usageCalEl.hidePopover();
+        usageCalEl.hidden = true;
+      }
+      if (redraw) root._renderUsagePanels?.();
+    };
+    root._hideUsageOverlays = () => {
+      hideUsageTip();
+      closeUsageCal(false);
+    };
+    root._renderUsagePanels = () => {
+      if (!usagePopEl) return;
+      const showActivity = usageState.prefs?.showUsageActivity === true;
+      const showModels = usageState.prefs?.showModelUsage === true;
+      const hasPop = showActivity || showModels;
+      usagePopEl.hidden = !hasPop;
+      usagePopEl.dataset.usageCols = showActivity && showModels ? '2' : '1';
+      if (!hasPop) {
+        hideUsageTip();
+        closeUsageCal(false);
+        return;
+      }
+      if (!showModels) closeUsageCal(false);
+      const common = { today: usageUi.localDay(Date.now()), language: usageState.language };
+      const views = {
+        activity: { ...common, scale: usageState.scale },
+        models: { ...common, period: usageState.period, anchor: usageState.anchor, calendarOpen: usageState.calendarOpen, showUnread: !showActivity },
+      };
+      for (const [name, enabled] of [['activity', showActivity], ['models', showModels]]) {
+        const block = usagePopEl.querySelector(`[data-usage-block="${name}"]`);
+        if (!block) continue;
+        if (block.hidden === enabled) block.hidden = !enabled;
+        if (!enabled) continue;
+        const key = JSON.stringify([usageState.data, views[name]]);
+        if (key === usageState.keys[name]) continue;
+        usageState.keys[name] = key;
+        hideUsageTip();
+        block.innerHTML = name === 'activity'
+          ? usageUi.activityHtml(usageState.data, views.activity)
+          : usageUi.modelsHtml(usageState.data, views.models);
+      }
+      if (usageState.calendarOpen) renderUsageCal();
+    };
+    usageCalEl?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const calControl = event.target?.closest?.('[data-usage-cal-nav], [data-usage-cal-pick], [data-usage-cal-today]');
+      if (!calControl || calControl.disabled) return;
+      const today = usageUi.localDay(Date.now());
+      const earliest = (usageState.data?.days || []).find(item => item?.date && item.date <= today)?.date || '2000-01-01';
+      if (calControl.dataset.usageCalNav) {
+        const delta = Number(calControl.dataset.usageCalNav) || 0;
+        if (usageState.period === 'week') {
+          const maxYear = Number(today.slice(0, 4));
+          const minYear = Math.min(maxYear, Number(earliest.slice(0, 4)));
+          const cur = Number(String(usageState.calendarCursor || (usageState.anchor || today).slice(0, 4)).slice(0, 4));
+          usageState.calendarCursor = String(Math.max(minYear, Math.min(maxYear, cur + delta)));
+        } else {
+          const maxYm = today.slice(0, 7);
+          const minYm = earliest.slice(0, 7) < maxYm ? earliest.slice(0, 7) : maxYm;
+          const cur = usageState.calendarCursor || (usageState.anchor || today).slice(0, 7);
+          const next = usageUi.addMonths(cur, delta);
+          usageState.calendarCursor = next > maxYm ? maxYm : next < minYm ? minYm : next;
+        }
+        renderUsageCal();
+        return;
+      }
+      if (calControl.dataset.usageCalPick) {
+        const picked = calControl.dataset.usageCalPick;
+        usageState.anchor = picked >= today ? null : picked;
+        closeUsageCal(false);
+        root._renderUsagePanels();
+        return;
+      }
+      if ('usageCalToday' in calControl.dataset) {
+        usageState.anchor = null;
+        closeUsageCal(false);
+        root._renderUsagePanels();
+      }
+    });
+    usagePopEl?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const control = event.target?.closest?.('[data-usage-scale], [data-usage-period], [data-usage-shift], [data-usage-calendar-toggle]');
+      if (!control || control.disabled) {
+        if (usageState.calendarOpen) closeUsageCal();
+        return;
+      }
+      if ('usageCalendarToggle' in control.dataset) {
+        if (usageState.calendarOpen) closeUsageCal();
+        else if (usageState.data && usageState.prefs?.showModelUsage === true && usageState.period !== 'month') {
+          hideUsageTip();
+          const today = usageUi.localDay(Date.now());
+          const effective = usageState.anchor || today;
+          usageState.calendarOpen = true;
+          usageState.calendarCursor = usageState.period === 'week' ? effective.slice(0, 4) : effective.slice(0, 7);
+          root._renderUsagePanels();
+          renderUsageCal();
+        }
+        return;
+      }
+      const { usageScale: scale, usagePeriod: period, usageShift: shift } = control.dataset;
+      if (scale) usageState.scale = scale;
+      if (period) { usageState.period = period; usageState.anchor = null; closeUsageCal(false); }
+      if (shift) {
+        const today = usageUi.localDay(Date.now());
+        const next = usageUi.stepAnchor(usageState.anchor || today, usageState.period, Number(shift), today);
+        usageState.anchor = next >= today ? null : next;
+        closeUsageCal(false);
+      }
+      root._renderUsagePanels();
+      root._layoutPopovers();
+    });
+    usagePopEl?.addEventListener('pointerover', (event) => {
+      const target = event.target?.closest?.('[data-usage-tip]');
+      if (target) scheduleUsageTip(target);
+      else hideUsageTip();
+    });
+    usagePopEl?.addEventListener('pointerleave', hideUsageTip);
+    usageScrollEl?.addEventListener('scroll', () => {
+      hideUsageTip();
+      if (usageState.calendarOpen) closeUsageCal();
+    }, { passive: true });
     root._onOutsideClick = (event) => { if (!event.composedPath().includes(root)) closePinned(); };
     root._onEscape = (event) => {
       if (event.key !== 'Escape') return;
@@ -1177,10 +1554,33 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   const now = Date.now();
   const alerts = presentation.renderAlerts(root, { ...d.contextData, requestError: d.requestError, turnQueue: d.turnQueue }, d.prefs, labels, now, cancelBtnVisible || !!d.turnQueue?.hasPendingPlanner);
   root.querySelector('[data-el="grpQuota"]').hidden = (!!childAnchor && !sideFooter) || d.cloudPaygo || d.hideQuota;
+  const grpUsage = root.querySelector('[data-el="grpUsage"]');
+  const showUsageCapsule = !(!!childAnchor && !sideFooter) && d.prefs?.showUsageCapsule === true;
+  if (grpUsage) {
+    grpUsage.hidden = !showUsageCapsule;
+    const uState = root._usageState;
+    if (uState) {
+      uState.data = d.usageData ?? null;
+      uState.prefs = d.prefs || null;
+      uState.language = root.dataset.language || d.prefs?.language || 'en';
+      if (showUsageCapsule) {
+        const pillUsageText = uState.data && Array.isArray(uState.data.days)
+          ? presentation.formatTokens(uState.ui.usageTotals(uState.data, uState.ui.localDay(now)).today)
+          : '--';
+        const pillUsageEl = root.querySelector('[data-k="pillUsage"]');
+        if (pillUsageEl && pillUsageEl.textContent !== pillUsageText) pillUsageEl.textContent = pillUsageText;
+        const usagePill = grpUsage.querySelector('.dk-pill');
+        usagePill?.setAttribute('aria-label', labels.usageCapsule + (pillUsageText !== '--' ? ': ' + pillUsageText : ''));
+        root._renderUsagePanels?.();
+      } else {
+        root._hideUsageOverlays?.();
+      }
+    }
+  }
   if (childAnchor) host.hidden = !alerts.visible && childContext.hidden && !showPillSpeed && root.querySelector('[data-el="childModel"]').hidden
-    && root.querySelector('[data-el="grpQuota"]').hidden;
+    && root.querySelector('[data-el="grpQuota"]').hidden && (!grpUsage || grpUsage.hidden);
   if (childAnchor) host.style.display = host.hidden ? 'none' : sideFooter ? 'contents' : 'block';
-  if (root._pinnedGroup?.hidden) root._closePinned();
+  if (root._pinnedGroup?.hidden || root._pinnedGroup?.querySelector('.dk-pop')?.hidden) root._closePinned();
   root._refreshCacheTooltip = () => {
     root.querySelector('[data-el="rowCacheHit"]').title = presentation.cacheTooltip(d.cache, labels, Date.now(), d.prefs);
   };
@@ -1457,7 +1857,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     };
 
     const compactCls = root.dataset.preferWkOnly === '1' ? 'dk-hide-5h' : 'dk-hide-wk';
-    const modeClasses = ['dk-hide-speed', 'dk-hide-wk', 'dk-hide-5h', 'dk-hide-qval', 'dk-hide-cval', 'dk-hide-quota', 'dk-hide-error-label', 'dk-hide-ctx', 'dk-hide-all'];
+    const modeClasses = ['dk-hide-speed', 'dk-hide-usage', 'dk-hide-wk', 'dk-hide-5h', 'dk-hide-qval', 'dk-hide-cval', 'dk-hide-quota', 'dk-hide-error-label', 'dk-hide-ctx', 'dk-hide-all'];
     const modes = [
       { classes: [], compress: '' },
       ...(showPillCacheHit ? [{ classes: [], compress: '' }] : []),
@@ -1465,14 +1865,15 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
       // Keep it collapsed through ALL capsule stages, never alternate priorities.
       ...(turbo ? [{ classes: [], compress: '' }] : []),
       { classes: ['dk-hide-speed'], compress: '' },
-      ...(alerts.visible ? [{ classes: ['dk-hide-error-label'], compress: '' }] : []),
-      { classes: [compactCls, 'dk-hide-error-label'], compress: '' },
-      { classes: [compactCls, 'dk-hide-qval', 'dk-hide-error-label'], compress: '' },
-      { classes: [compactCls, 'dk-hide-qval', 'dk-hide-error-label', 'dk-hide-cval'], compress: '' },
-      { classes: [compactCls, 'dk-hide-qval', 'dk-hide-error-label', 'dk-hide-cval'], compress: 'soft' },
-      { classes: [compactCls, 'dk-hide-qval', 'dk-hide-error-label', 'dk-hide-cval'], compress: 'hard' },
-      { classes: ['dk-hide-cval', 'dk-hide-quota', 'dk-hide-error-label'], compress: 'hard' },
-      ...(alerts.visible ? [{ classes: ['dk-hide-ctx', 'dk-hide-quota', 'dk-hide-error-label'], compress: 'hard' }] : []),
+      ...(showUsageCapsule ? [{ classes: ['dk-hide-usage'], compress: '' }] : []),
+      ...(alerts.visible ? [{ classes: ['dk-hide-usage', 'dk-hide-error-label'], compress: '' }] : []),
+      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-error-label'], compress: '' },
+      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-qval', 'dk-hide-error-label'], compress: '' },
+      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-qval', 'dk-hide-error-label', 'dk-hide-cval'], compress: '' },
+      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-qval', 'dk-hide-error-label', 'dk-hide-cval'], compress: 'soft' },
+      { classes: [compactCls, 'dk-hide-usage', 'dk-hide-qval', 'dk-hide-error-label', 'dk-hide-cval'], compress: 'hard' },
+      { classes: ['dk-hide-usage', 'dk-hide-cval', 'dk-hide-quota', 'dk-hide-error-label'], compress: 'hard' },
+      ...(alerts.visible ? [{ classes: ['dk-hide-usage', 'dk-hide-ctx', 'dk-hide-quota', 'dk-hide-error-label'], compress: 'hard' }] : []),
       { classes: ['dk-hide-all'], compress: '' },
     ];
 
@@ -1769,6 +2170,7 @@ function toView(d) {
     valTurn0: ctx.turn0Pct + ' · ' + ctx.turn0K,
     quotaSummaryGroups,
     staleNote, quotaHtml,
+    usageData: d.usageData ?? null,
     instanceTs: INSTANCE_TS,
   };
 }
@@ -1846,6 +2248,7 @@ function installRuntime(owner, hash) {
   const mainHosts = new Map();
   const quotas = createQuotaSnapshot();
   const composerTurnState = new Map();
+  let usageCapsuleState = { data: null, sig: '' };
   let disposed = false;
   let manualQuotaRefreshSeq = 0;
   let activeQuotaEntry = null;
@@ -1998,9 +2401,9 @@ function installRuntime(owner, hash) {
       } else if (render) {
         const sample = entry.data.useComposerQuota && quotas.read();
         const paused = entry.data.useComposerQuota ? Boolean(sample?.paused) : entry.data.quotaPaused === true;
-        pageMount(toView(entry.data.useComposerQuota ? { ...entry.data, quotaGroups: sample?.groups ?? [],
+        pageMount(toView({ ...(entry.data.useComposerQuota ? { ...entry.data, quotaGroups: sample?.groups ?? [],
           quotaStaleAt: sample?.stale && sample.at > 0 ? sample.at : null, quotaPaused: paused,
-          hideQuota: !paused && !sample?.groups.length } : entry.data),
+          hideQuota: !paused && !sample?.groups.length } : entry.data), usageData: usageCapsuleState.data }),
           null, { footer: entry.footer, primary: entry.primary });
         window.__agyCapsuleCleanup = cleanupAllMain;
       }
@@ -2012,7 +2415,7 @@ function installRuntime(owner, hash) {
         if (entry) removeChild(anchor, entry);
         continue;
       }
-      pageMount(toView(next), anchor);
+      pageMount(toView({ ...next, usageData: usageCapsuleState.data }), anchor);
       if (!entry) {
         const host = anchor.querySelector(anchor.matches('[data-testid="side-question-tab-composer"]') ? '[data-agy-capsule-subagent]' : ':scope > [data-agy-capsule-subagent]');
         if (!host) continue;
@@ -2079,6 +2482,7 @@ function installRuntime(owner, hash) {
         bubbleColorSync,
         launch: launchPanel.state(),
         pet: inputPet.state(),
+        usage: { sig: usageCapsuleState.sig },
         contextEstimate: primaryMeta.contextEstimate,
         ...(opts?.includeQuota && { quotaSnapshot: quotas.read() }),
         conversationId: primaryEntry?.conversationId || '',
@@ -2124,6 +2528,13 @@ function installRuntime(owner, hash) {
       if (caller < owner) return 'superseded';
       if (caller !== owner || disposed) return false;
       try { return launchPanel.applyWallpaper(key, url); } catch { return false; }
+    },
+    applyUsageData(data, sig, caller) {
+      if (caller < owner) return 'superseded';
+      if (caller !== owner || disposed) return false;
+      usageCapsuleState = { data: data && typeof data === 'object' ? data : null, sig: String(sig || '') };
+      sync(true);
+      return true;
     },
     readCloudTelemetry(caller, path, convId) {
       if (caller < owner) return 'superseded';
@@ -2186,7 +2597,7 @@ function installRuntime(owner, hash) {
 }
 
 export function buildRuntimeBundle(owner = INSTANCE_TS, readBilling) {
-  const functions = [toView, findMainFooters, findFooterLeft, conversationIdOf, readCompactionEstimate, findSubagentAnchors, resolveInheritedLabel, readPickerState, readAgentState, renderAgentEntry, createMotionThemes, motionThemes, createUpstreamEffort, effortEffects, mountEffortBar, mountOrchestratorSwitch, createBubbleColorRuntime, createTimelineRuntime, createLaunchPanelRuntime, createInputPetRuntime, syncModelPicker, readCloudTrajectory, classifyQuotaFailure, createQuotaScheduler, createQuotaSnapshot, readComposerQuota, pageMount, installRuntime].map(fn => fn.toString()).join('\n');
+  const functions = [toView, createUsagePresentation, findMainFooters, findFooterLeft, conversationIdOf, readCompactionEstimate, findSubagentAnchors, resolveInheritedLabel, readPickerState, readAgentState, renderAgentEntry, createMotionThemes, motionThemes, createUpstreamEffort, effortEffects, mountEffortBar, mountOrchestratorSwitch, createBubbleColorRuntime, createTimelineRuntime, createLaunchPanelRuntime, createInputPetRuntime, syncModelPicker, readCloudTrajectory, classifyQuotaFailure, createQuotaScheduler, createQuotaSnapshot, readComposerQuota, pageMount, installRuntime].map(fn => fn.toString()).join('\n');
   const effortBar = `const EFFORT_BAR_CSS=${JSON.stringify(EFFORT_BAR_CSS)};const AGENT_ENTRY_CSS=${JSON.stringify(AGENT_ENTRY_CSS)};const BUBBLE_COLOR_CSS=${JSON.stringify(BUBBLE_COLOR_CSS)};const BUBBLE_COLOR_PRESETS=${JSON.stringify(BUBBLE_COLOR_PRESETS)};const TIMELINE_CSS=${JSON.stringify(TIMELINE_CSS)};const LAUNCH_PANEL_CSS=${JSON.stringify(LAUNCH_PANEL_CSS)};const INPUT_PET_CSS=${JSON.stringify(INPUT_PET_CSS)};const PET_SPRITE_SVG=${JSON.stringify(PET_SPRITE_SVG)};`;
   const source = getPresentationScript() + '\n' + effortBar + '\nconst readBillingMode=' + (readBilling?.toString() || 'null') + ';\n' + functions;
   const hash = createHash('sha256').update(source).digest('hex').slice(0, 16);
@@ -2518,6 +2929,15 @@ export function startDeckInjector(inspect, options = {}) {
             const sig = pet?.sig || '';
             if ((state.pet?.sig || '') !== sig) {
               const applied = await run(`globalThis.__agyCapsuleDeck?.applyInputPet(${JSON.stringify(pet?.view ?? null)},${JSON.stringify(pet?.images ?? {})},${JSON.stringify(sig)},${owner})??false`);
+              if (applied === 'superseded') return await supersede();
+            }
+          }
+          if (options.readUsageData) {
+            const usage = await Promise.resolve().then(() => options.readUsageData()).catch(() => null);
+            if (stopped) break;
+            const sig = usage?.sig || '';
+            if ((state.usage?.sig || '') !== sig) {
+              const applied = await run(`globalThis.__agyCapsuleDeck?.applyUsageData(${JSON.stringify(usage?.data ?? null)},${JSON.stringify(sig)},${owner})??false`);
               if (applied === 'superseded') return await supersede();
             }
           }

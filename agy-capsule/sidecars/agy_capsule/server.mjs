@@ -323,12 +323,18 @@ async function inspectUsage(prefs = settingsStore.read(), activeConversationId =
 // until the first scan finishes the panel shows quota only.
 const wallpaperStore = createWallpaperStore();
 const LAUNCH_USAGE_TTL_MS = 30_000;
-const launchUsage = { at: 0, data: null, scanning: false };
+const launchUsage = { at: 0, data: null, sig: '', scanning: false };
 function refreshLaunchUsage() {
   if (launchUsage.scanning || Date.now() - launchUsage.at < LAUNCH_USAGE_TTL_MS) return;
   launchUsage.scanning = true;
-  usageHistory.read().then(data => { launchUsage.data = data; }, () => {})
+  usageHistory.read().then(data => { launchUsage.data = data; launchUsage.sig = JSON.stringify(data); }, () => {})
     .finally(() => { launchUsage.at = Date.now(); launchUsage.scanning = false; });
+}
+function readUsageData() {
+  const prefs = settingsStore.read();
+  if (prefs.showUsageCapsule !== true) return null;
+  refreshLaunchUsage();
+  return { data: launchUsage.data, sig: launchUsage.sig || 'loading' };
 }
 async function readLaunchPanel() {
   const prefs = settingsStore.read();
@@ -624,6 +630,7 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
     readTimeline,
     sideChatEnabled: () => settingsStore.read().showSideChatCapsules === true,
     readLaunchPanel,
+    readUsageData,
     readInputPet,
   });
   let petTimer;

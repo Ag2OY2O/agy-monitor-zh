@@ -106,6 +106,18 @@ exports.activate = async function activate(context) {
         useComposerQuota: true,
       };
     };
+    const usageCache = { at: 0, data: null, sig: '', scanning: false };
+    const readUsageData = () => {
+      if (store.read().showUsageCapsule !== true) return null;
+      const usageDir = composerRoots.directory;
+      if (!usageDir) return { data: { days: [], unread: 1 }, sig: 'unread' };
+      if (!usageCache.scanning && Date.now() - usageCache.at >= 30_000) {
+        usageCache.scanning = true;
+        historyFor(usageDir).read().then(data => { usageCache.data = data; usageCache.sig = JSON.stringify(data); }, () => {})
+          .finally(() => { usageCache.at = Date.now(); usageCache.scanning = false; });
+      }
+      return { data: usageCache.data, sig: usageCache.sig || 'loading' };
+    };
     const instance = startDeckInjector(inspect, { ...session, instanceTs: Date.now(), readBillingMode: readComposerBilling,
       needsCloudTelemetry: fallback.needsCloudTelemetry, onCloudTelemetry: fallback.onCloudTelemetry,
       onStatus: state => { if (footer === instance && state !== 'ok') maintenance.observeCdp(state); },
@@ -113,6 +125,7 @@ exports.activate = async function activate(context) {
       onQuota(sample) { if (footer === instance) poolCache.observe(sample); },
       sideChatEnabled: () => store.read().showSideChatCapsules,
       onEffortSettingsPatch: patch => store.update(patch),
+      readUsageData,
       onSuperseded() { /* Retire this injector, never the shared extension host. */ },
     });
     footer = instance;

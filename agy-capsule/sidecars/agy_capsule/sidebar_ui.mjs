@@ -6,7 +6,7 @@ import { createMotionThemes } from './motion_themes.mjs';
 import { createVersionPanel } from './version_ui.mjs';
 import { BUBBLE_COLOR_PRESETS } from './bubble_colors.mjs';
 
-export const PANEL_VERSION = 172;
+export const PANEL_VERSION = 173;
 const presentation = createPresentation();
 
 const PV_SVG = {
@@ -14,6 +14,7 @@ const PV_SVG = {
   clock: '<svg class="pv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
   cal: '<svg class="pv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
   warn: '<svg class="pv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><circle cx="12" cy="17" r=".8" fill="currentColor"/></svg>',
+  usage: '<svg class="pv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V11"/><path d="M12 19V5"/><path d="M19 19V14"/></svg>',
   check: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><polyline points="2 6.5 4.8 9.2 10 3"/></svg>',
   edit: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 2.5a1.8 1.8 0 0 1 2.5 2.5L5.5 13.5 2 14l.5-3.5Z"/></svg>',
   ring: '<svg width="13" height="13" viewBox="0 0 18 18" style="transform:rotate(-90deg);flex-shrink:0"><circle cx="9" cy="9" r="6.5" fill="none" stroke="rgba(142,142,147,0.28)" stroke-width="2.4"/><circle cx="9" cy="9" r="6.5" fill="none" stroke="#4ea84e" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="40.84" stroke-dashoffset="6.1"/></svg>',
@@ -57,6 +58,11 @@ const PV_CARD_PREVIEW = {
   </div>`,
   showCompactionCount: `<div class="pv-req-line"><div class="pv-pill pv-req-pill"><span><b>90%</b> <span data-i18n="used"></span></span><span style="display:inline-flex;align-items:baseline"><span class="pv-comp-seg" data-comp-pv>2 压 ·</span><span>458K / 512K</span></span></div></div>`,
   showConversationUsage: `<div class="pv-detail-card pv-live"><div class="conv-usage-head"><span class="conv-usage-label"><span data-i18n="convUsageLabel"></span> (18)</span><span class="conv-usage-total">1.8M</span></div><div class="conv-usage-bar"><span class="cu-seg cu-read" style="width:74%"></span><span class="cu-seg cu-uncached" style="width:18%"></span><span class="cu-seg cu-out" style="width:8%"></span></div></div>`,
+  showUsageCapsule: `<div class="pv-usage-cap-strip">
+    <span class="pv-pill">${PV_SVG.db}<span>42%</span></span>
+    <span class="pv-pill">${PV_SVG.clock}<span>85%</span></span>
+    <span class="pv-pill pv-pill-usage">${PV_SVG.usage}<span>128K</span></span>
+  </div>`,
   showUsageActivity: `<div class="pv-usage-heat">${[0, 1, 0, 2, 3, 1, 0, 4, 2, 1, 3, 0, 1, 2, 4, 3, 1, 2].map(level => `<i class="usage-cell" data-level="${level}"></i>`).join('')}</div>`,
   showModelUsage: `<div class="pv-usage-bars">${[[5, 3], [8, 2], [4, 6], [9, 5], [6, 2], [10, 7], [7, 4], [3, 2]].map(([lower, upper]) => `<span><i style="height:${upper}px;background:#e86a24"></i><i style="height:${lower}px;background:#388bfd"></i></span>`).join('')}</div>`,
 };
@@ -480,6 +486,14 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .nowrap { white-space: nowrap; }
     .settings-scope { display: flex; align-items: center; gap: 7px; margin-top: 12px; padding: 6px 0 4px; font-size: 13px; font-weight: 600; color: var(--foreground, #ebebeb); letter-spacing: .01em; }
     .settings-scope::before { content: ''; width: 3px; height: 13px; border-radius: 2px; background: var(--agy-theme-accent, #3b82f6); flex: none; }
+    #sidebar-settings > .settings-scope[data-settings-scope] { cursor: pointer; user-select: none; padding: 6px 6px 5px 4px; border-radius: 5px; transition: background .12s ease; }
+    #sidebar-settings > .settings-scope[data-settings-scope]:hover { background: color-mix(in srgb, var(--foreground, #ebebeb) 5%, transparent); }
+    #sidebar-settings > .settings-scope[data-settings-scope]:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
+    #sidebar-settings > .settings-scope[data-settings-scope]::after { content: ''; width: 5px; height: 5px; margin-left: auto; margin-right: 4px; flex: none; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; opacity: .55; transform: translateY(-1px) rotate(45deg); transition: transform .16s ease, opacity .14s ease; }
+    #sidebar-settings > .settings-scope[data-settings-scope]:hover::after { opacity: .9; }
+    #sidebar-settings > .settings-scope[data-settings-scope][data-collapsed="true"]::after { transform: translateY(0) rotate(-45deg); }
+    #sidebar-settings > [data-scope-hidden="true"] { display: none !important; }
+    @media(prefers-reduced-motion:reduce) { #sidebar-settings > .settings-scope[data-settings-scope]::after { transition: none; } }
     .settings-scope.metric-setting { position: relative; }
     .settings-scope.metric-setting > .setting-head:focus-visible { outline: 2px solid #388bfd; outline-offset: 2px; border-radius: 4px; }
     .settings-scope .metric-help { font-weight: 400; font-size: 12px; letter-spacing: normal; }
@@ -738,7 +752,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .usage-total > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .usage-total > b { overflow: hidden; text-overflow: ellipsis; font-weight: 500; white-space: nowrap; color: var(--foreground, #ebebeb); color: color-mix(in srgb, var(--foreground, #ebebeb) 88%, transparent); }
     /* One column per week, newest on the right; a block too narrow for a year drops the oldest weeks. */
-    .usage-heat { --usage-cell: 10px; display: flex; justify-content: flex-end; gap: 2px; width: fit-content; max-width: 100%; padding-top: 14px; overflow: hidden; }
+    .usage-heat { --usage-cell: 10px; display: flex; justify-content: flex-end; gap: 2px; width: fit-content; max-width: 100%; padding: 14px 2px 2px 2px; overflow: hidden; }
     .usage-heat-col { position: relative; flex: none; display: flex; flex-direction: column; gap: 2px; }
     .usage-heat-month { position: absolute; left: 0; top: -14px; font-size: 10px; line-height: 12px; white-space: nowrap; color: var(--muted-foreground, #8e8e93); }
     .usage-heat-col:nth-last-child(-n+2) .usage-heat-month { left: auto; right: 0; }
@@ -951,6 +965,9 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .pv-model-item { width: auto; max-width: 100%; min-height: 22px; justify-content: center; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .pv-model-item[data-active="true"] { border-color: #4ea84e; background: color-mix(in srgb, #4ea84e 14%, var(--card, #222225)); }
     .pv-model-empty { font-size: 11.5px; color: var(--muted-foreground, #8e8e93); padding: 2px 2px 0; }
+    .pv-usage-cap-strip { display: inline-flex; align-items: center; gap: 4px; }
+    .pv-pill-usage { transition: opacity .18s ease; }
+    [data-setting-card="showUsageCapsule"][data-checked="false"] .pv-pill-usage { opacity: .35; }
     .pv-usage-heat { display: flex; gap: 2px; transition: opacity .18s ease; }
     .pv-usage-bars { display: flex; align-items: flex-end; gap: 3px; height: 18px; transition: opacity .18s ease; }
     .pv-usage-bars > span { display: flex; flex-direction: column; width: 6px; border-radius: 1.5px 1.5px 0 0; overflow: hidden; }
@@ -1490,6 +1507,12 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     ${renderCheckCard({ id: 'setting-hide-unavailable-quota', key: 'hideUnavailableQuota', checked: DEFAULT_SETTINGS.hideUnavailableQuota })}
     ${renderCheckCard({ id: 'setting-highlight-active-model', key: 'highlightActiveModel', checked: false })}
 
+    <div class="settings-scope" data-settings-scope="usage" data-i18n="usageSection"></div>
+    ${renderCheckCard({ id: 'setting-usage-capsule', helpId: 'usage-capsule', key: 'showUsageCapsule', tip: 'showUsageCapsuleTip', checked: DEFAULT_SETTINGS.showUsageCapsule })}
+    ${renderCheckCard({ id: 'setting-usage-activity', helpId: 'usage-scope', key: 'showUsageActivity', tip: 'usageSectionTip', checked: DEFAULT_SETTINGS.showUsageActivity })}
+    ${renderCheckCard({ id: 'setting-model-usage', key: 'showModelUsage', checked: DEFAULT_SETTINGS.showModelUsage })}
+    ${renderCheckCard({ id: 'setting-usage-tooltip-delay', helpId: 'usage-tooltip-delay', key: 'usageTooltipDelay', tip: 'usageTooltipDelayTip', checked: DEFAULT_SETTINGS.usageTooltipDelay })}
+
     <div class="settings-scope" data-settings-scope="alert" data-i18n="alertCapsuleSection"></div>
     ${renderCheckCard({ id: 'setting-request-errors', key: 'showRequestErrors', checked: true })}
     <div class="setting-card setting-threshold-card" data-setting-card="showQueueWarnings" data-checked="${DEFAULT_SETTINGS.showQueueWarnings}" data-editing="false">
@@ -1511,11 +1534,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         <button type="button" class="pv-edit-btn" data-threshold-edit aria-label="Edit">${PV_SVG.edit}</button>
       </div>
     </div>
-
-    <div class="settings-scope" data-settings-scope="usage" data-i18n="usageSection"></div>
-    ${renderCheckCard({ id: 'setting-usage-activity', helpId: 'usage-scope', key: 'showUsageActivity', tip: 'usageSectionTip', checked: DEFAULT_SETTINGS.showUsageActivity })}
-    ${renderCheckCard({ id: 'setting-model-usage', key: 'showModelUsage', checked: DEFAULT_SETTINGS.showModelUsage })}
-    ${renderCheckCard({ id: 'setting-usage-tooltip-delay', helpId: 'usage-tooltip-delay', key: 'usageTooltipDelay', tip: 'usageTooltipDelayTip', checked: DEFAULT_SETTINGS.usageTooltipDelay })}
 
     <div class="settings-scope" data-settings-scope="chat" data-i18n="chatWindowSection"></div>
     ${renderCheckCard({ id: 'setting-side-chat-capsules', helpId: 'side-chat-capsules', key: 'showSideChatCapsules', tip: 'sideChatCapsulesTip', checked: DEFAULT_SETTINGS.showSideChatCapsules })}
@@ -2830,10 +2848,56 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         swatch.setAttribute('aria-label', name);
         swatch.removeAttribute('title');
       }
+      syncCollapsedSections();
       syncConversation();
       renderUsage();
       if (sidebarView === 'stats') replayStats();
       if (lastData) renderHealthNotice();
+    }
+    function syncCollapsedSections() {
+      const collapsed = new Set(Array.isArray(prefs.collapsedSettingsSections) ? prefs.collapsedSettingsSections : []);
+      const container = document.getElementById('sidebar-settings');
+      if (!container) return;
+      for (const header of container.querySelectorAll(':scope > .settings-scope[data-settings-scope]')) {
+        const scope = header.dataset.settingsScope;
+        if (!scope) continue;
+        const isCollapsed = collapsed.has(scope);
+        header.setAttribute('role', 'button');
+        header.setAttribute('tabindex', '0');
+        header.dataset.collapsed = String(isCollapsed);
+        header.setAttribute('aria-expanded', String(!isCollapsed));
+        let sib = header.nextElementSibling;
+        while (sib && !sib.classList.contains('settings-scope')) {
+          sib.dataset.scopeHidden = String(isCollapsed);
+          sib = sib.nextElementSibling;
+        }
+      }
+    }
+    function toggleSettingsSection(scope) {
+      if (!scope) return;
+      const current = Array.isArray(prefs.collapsedSettingsSections) ? prefs.collapsedSettingsSections : [];
+      const next = current.includes(scope) ? current.filter(item => item !== scope) : [...current, scope];
+      if (scope === 'appearance' && next.includes(scope)) {
+        const fontPop = document.getElementById('pv-font-pop');
+        const fontTrigger = document.getElementById('setting-font-family');
+        if (fontPop && !fontPop.hidden) {
+          fontPop.hidden = true;
+          fontTrigger?.setAttribute('aria-expanded', 'false');
+        }
+      }
+      void saveSettings({ collapsedSettingsSections: next });
+    }
+    {
+      const settingsContainer = document.getElementById('sidebar-settings');
+      for (const header of settingsContainer?.querySelectorAll(':scope > .settings-scope[data-settings-scope]') || []) {
+        header.addEventListener('click', () => toggleSettingsSection(header.dataset.settingsScope));
+        header.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            toggleSettingsSection(header.dataset.settingsScope);
+          }
+        });
+      }
     }
     applySettings(prefs);
     let panelLocked = false;
