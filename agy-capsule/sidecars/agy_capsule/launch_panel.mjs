@@ -23,6 +23,46 @@ const MIME_BY_EXT = Object.fromEntries(WALLPAPER_TYPES.map(([mime, ext]) => [ext
 // (PNG/JPG/WebP/GIF) and self-contained single-file HTML5 dynamic wallpapers.
 export function createWallpaperStore(directory = join(homedir(), '.gemini', 'config', 'agy-capsule'), name = 'launch-wallpaper', maxBytes = WALLPAPER_MAX_BYTES) {
   const legacyBase = join(directory, name);
+  if (name !== 'launch-wallpaper') {
+    let singleCache = null;
+    const remove = () => {
+      singleCache = null;
+      for (const [, ext] of WALLPAPER_TYPES) {
+        try { unlinkSync(`${legacyBase}.${ext}`); } catch {}
+      }
+    };
+    const read = () => {
+      for (const [mime, ext] of WALLPAPER_TYPES) {
+        const filePath = `${legacyBase}.${ext}`;
+        const stat = statSync(filePath, { throwIfNoEntry: false });
+        if (!stat?.isFile() || stat.size > maxBytes) continue;
+        const key = `${ext}:${stat.size}:${Math.round(stat.mtimeMs)}`;
+        if (singleCache?.key === key) return singleCache;
+        try {
+          singleCache = { key, dataUrl: `data:${mime};base64,${readFileSync(filePath).toString('base64')}` };
+          return singleCache;
+        } catch { return null; }
+      }
+      singleCache = null;
+      return null;
+    };
+    const save = dataUrl => {
+      const match = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/.exec(typeof dataUrl === 'string' ? dataUrl : '');
+      if (!match) return { error: 'type' };
+      const type = WALLPAPER_TYPES.find(([mime]) => mime === match[1]);
+      const buf = Buffer.from(match[2], 'base64');
+      if (!buf.length || buf.length > maxBytes) return { error: 'size' };
+      if (!type[2](buf)) return { error: 'type' };
+      mkdirSync(directory, { recursive: true });
+      remove();
+      const target = `${legacyBase}.${type[1]}`;
+      const tmp = `${target}.${process.pid}.tmp`;
+      writeFileSync(tmp, buf);
+      renameSync(tmp, target);
+      return { ok: true };
+    };
+    return { read, save, remove };
+  }
   const galleryDir = join(directory, `${name}s`);
   const indexPath = join(galleryDir, 'index.json');
   const cache = new Map();
