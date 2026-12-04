@@ -9,57 +9,208 @@ import { createUsagePresentation } from './usage_ui.mjs';
 import { createMotionThemes } from './motion_themes.mjs';
 
 export const WALLPAPER_MAX_BYTES = 6 * 1024 * 1024;
+export const HTML_WALLPAPER_MAX_BYTES = 15 * 1024 * 1024;
+export const WALLPAPER_MAX_ITEMS = 30;
 const WALLPAPER_TYPES = [
   ['image/png', 'png', buf => buf.length > 8 && buf.readUInt32BE(0) === 0x89504e47],
   ['image/jpeg', 'jpg', buf => buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff],
   ['image/webp', 'webp', buf => buf.length > 12 && buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP'],
   ['image/gif', 'gif', buf => buf.length > 6 && buf.toString('latin1', 0, 4) === 'GIF8'],
 ];
+const MIME_BY_EXT = Object.fromEntries(WALLPAPER_TYPES.map(([mime, ext]) => [ext, mime]));
 
-// One wallpaper file lives beside settings.json. The page receives it as a data URL,
-// read again only after the file changes.
+// Gallery store beside settings.json under launch-wallpapers/. Supports static images
+// (PNG/JPG/WebP/GIF) and self-contained single-file HTML5 dynamic wallpapers.
 export function createWallpaperStore(directory = join(homedir(), '.gemini', 'config', 'agy-capsule'), name = 'launch-wallpaper', maxBytes = WALLPAPER_MAX_BYTES) {
-  const base = join(directory, name);
-  let cached = null;
-  const find = () => {
-    for (const [mime, ext] of WALLPAPER_TYPES) {
-      const path = `${base}.${ext}`;
-      const stat = statSync(path, { throwIfNoEntry: false });
-      if (stat?.isFile()) return { path, mime, stat };
-    }
-    return null;
-  };
-  function read() {
-    const file = find();
-    if (!file || file.stat.size > maxBytes) { cached = null; return null; }
-    const key = `${file.mime}:${file.stat.size}:${Math.round(file.stat.mtimeMs)}`;
-    if (cached?.key === key) return cached;
-    try {
-      cached = { key, dataUrl: `data:${file.mime};base64,${readFileSync(file.path).toString('base64')}` };
-    } catch { cached = null; }
-    return cached;
+  const legacyBase = join(directory, name);
+  const galleryDir = join(directory, `${name}s`);
+  const indexPath = join(galleryDir, 'index.json');
+  const cache = new Map();
+
+  const cleanName = value => String(value || '').replace(/[\u0000-\u001f\u007f\\/:*?"<>|]/g, ' ').trim().slice(0, 64) || 'wallpaper';
+  const clampNum = (v, min, max, fallback) => (Number.isFinite(Number(v)) ? Math.max(min, Math.min(max, Math.round(Number(v)))) : fallback);
+
+  function writeIndex(items) {
+    mkdirSync(galleryDir, { recursive: true });
+    const tmp = `${indexPath}.${process.pid}.tmp`;
+    writeFileSync(tmp, JSON.stringify({ items }, null, 2) + '\n', 'utf8');
+    renameSync(tmp, indexPath);
   }
-  function remove() {
+
+  function migrateLegacyIfNeeded() {
+    if (statSync(indexPath, { throwIfNoEntry: false })?.isFile()) return;
     for (const [, ext] of WALLPAPER_TYPES) {
-      try { unlinkSync(`${base}.${ext}`); } catch {}
+      const oldPath = `${legacyBase}.${ext}`;
+      const stat = statSync(oldPath, { throwIfNoEntry: false });
+      if (!stat?.isFile() || stat.size > maxBytes) continue;
+      mkdirSync(galleryDir, { recursive: true });
+      const id = 'wp-legacy';
+      const target = join(galleryDir, `${id}.${ext}`);
+      try {
+        renameSync(oldPath, target);
+      } catch {
+        try { writeFileSync(target, readFileSync(oldPath)); unlinkSync(oldPath); } catch { continue; }
+      }
+      writeIndex([{ id, name: `wallpaper.${ext}`, kind: 'image', ext, size: stat.size, createdAt: Math.round(stat.mtimeMs), focusX: 50, focusY: 20, zoom: 100 }]);
+      return;
     }
-    cached = null;
   }
-  function save(dataUrl) {
-    const match = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/.exec(typeof dataUrl === 'string' ? dataUrl : '');
+
+  function readIndex() {
+    migrateLegacyIfNeeded();
+    try {
+      const parsed = JSON.parse(readFileSync(indexPath, 'utf8'));
+      const raw = Array.isArray(parsed?.items) ? parsed.items : [];
+      return raw.filter(item => item && typeof item.id === 'string' && /^wp-[a-z0-9_-]{1,56}$/i.test(item.id)
+        && (item.kind === 'html' ? item.ext === 'html' : Boolean(MIME_BY_EXT[item.ext]))
+        && statSync(join(galleryDir, `${item.id}.${item.ext}`), { throwIfNoEntry: false })?.isFile());
+    } catch { return []; }
+  }
+
+  function thumbFor(item) {
+    if (item.kind === 'html') return '';
+    const thumbPath = join(galleryDir, `${item.id}.thumb.webp`);
+    const tStat = statSync(thumbPath, { throwIfNoEntry: false });
+    if (tStat?.isFile() && tStat.size <= 160 * 1024) {
+      try { return `data:image/webp;base64,${readFileSync(thumbPath).toString('base64')}`; } catch {}
+    }
+    const filePath = join(galleryDir, `${item.id}.${item.ext}`);
+    const fStat = statSync(filePath, { throwIfNoEntry: false });
+    if (fStat?.isFile() && fStat.size <= 600 * 1024) {
+      try { return `data:${MIME_BY_EXT[item.ext]};base64,${readFileSync(filePath).toString('base64')}`; } catch {}
+    }
+    return '';
+  }
+
+  function list() {
+    return readIndex().map(item => ({
+      id: item.id,
+      name: item.name,
+      kind: item.kind,
+      size: item.size,
+      createdAt: item.createdAt,
+      focusX: clampNum(item.focusX, 0, 100, 50),
+      focusY: clampNum(item.focusY, 0, 100, 20),
+      zoom: clampNum(item.zoom, 100, 300, 100),
+      thumb: thumbFor(item),
+    }));
+  }
+
+  function read(id = 'custom') {
+    if (!id || id === 'none') return null;
+    const items = readIndex();
+    const item = id === 'custom' ? items[0] : items.find(entry => entry.id === id);
+    if (!item) return null;
+    const filePath = join(galleryDir, `${item.id}.${item.ext}`);
+    const stat = statSync(filePath, { throwIfNoEntry: false });
+    const limit = item.kind === 'html' ? HTML_WALLPAPER_MAX_BYTES : maxBytes;
+    if (!stat?.isFile() || stat.size > limit) return null;
+    const key = `${item.id}:${item.kind}:${stat.size}:${Math.round(stat.mtimeMs)}`;
+    const hit = cache.get(item.id);
+    if (hit?.key === key) return { ...hit, focusX: clampNum(item.focusX, 0, 100, 50), focusY: clampNum(item.focusY, 0, 100, 20), zoom: clampNum(item.zoom, 100, 300, 100) };
+    try {
+      const mime = item.kind === 'html' ? 'text/html' : MIME_BY_EXT[item.ext];
+      const entry = {
+        id: item.id,
+        key,
+        kind: item.kind,
+        name: item.name,
+        dataUrl: `data:${mime};base64,${readFileSync(filePath).toString('base64')}`,
+        focusX: clampNum(item.focusX, 0, 100, 50),
+        focusY: clampNum(item.focusY, 0, 100, 20),
+        zoom: clampNum(item.zoom, 100, 300, 100),
+      };
+      cache.set(item.id, entry);
+      return entry;
+    } catch { return null; }
+  }
+
+  function add(input = {}) {
+    const items = readIndex();
+    if (items.length >= WALLPAPER_MAX_ITEMS) return { error: 'limit' };
+    const id = `wp-${Date.now().toString(36)}-${createHash('sha256').update(String(Math.random()) + Date.now()).digest('hex').slice(0, 6)}`;
+    const htmlMatch = typeof input.dataUrl === 'string' ? /^data:text\/html(?:;charset=[^;,]+)?;base64,([A-Za-z0-9+/]+={0,2})$/i.exec(input.dataUrl) : null;
+    if (typeof input.html === 'string' || htmlMatch) {
+      const buf = typeof input.html === 'string' ? Buffer.from(input.html, 'utf8') : Buffer.from(htmlMatch[1], 'base64');
+      if (!buf.length || buf.length > HTML_WALLPAPER_MAX_BYTES) return { error: 'size' };
+      const head = buf.subarray(0, 4096).toString('utf8');
+      if (!/<(?:!doctype|html|head|body|canvas|svg|script|style|div)\b/i.test(head)) return { error: 'type' };
+      mkdirSync(galleryDir, { recursive: true });
+      const target = join(galleryDir, `${id}.html`);
+      const tmp = `${target}.${process.pid}.tmp`;
+      writeFileSync(tmp, buf);
+      renameSync(tmp, target);
+      const item = { id, name: cleanName(input.name || 'wallpaper.html'), kind: 'html', ext: 'html', size: buf.length, createdAt: Date.now(), focusX: 50, focusY: 50, zoom: 100 };
+      items.unshift(item);
+      writeIndex(items);
+      return { ok: true, item };
+    }
+    const match = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/.exec(typeof input.dataUrl === 'string' ? input.dataUrl : '');
     if (!match) return { error: 'type' };
     const type = WALLPAPER_TYPES.find(([mime]) => mime === match[1]);
     const buf = Buffer.from(match[2], 'base64');
     if (!buf.length || buf.length > maxBytes) return { error: 'size' };
     if (!type[2](buf)) return { error: 'type' };
-    mkdirSync(directory, { recursive: true });
-    const tmp = `${base}.${process.pid}.tmp`;
+    mkdirSync(galleryDir, { recursive: true });
+    const target = join(galleryDir, `${id}.${type[1]}`);
+    const tmp = `${target}.${process.pid}.tmp`;
     writeFileSync(tmp, buf);
-    remove();
-    renameSync(tmp, `${base}.${type[1]}`);
-    return { ok: true };
+    renameSync(tmp, target);
+    if (typeof input.thumb === 'string') {
+      const tm = /^data:image\/webp;base64,([A-Za-z0-9+/]+={0,2})$/.exec(input.thumb);
+      if (tm) {
+        const tBuf = Buffer.from(tm[1], 'base64');
+        if (tBuf.length > 12 && tBuf.length <= 160 * 1024 && WALLPAPER_TYPES[2][2](tBuf)) {
+          try { writeFileSync(join(galleryDir, `${id}.thumb.webp`), tBuf); } catch {}
+        }
+      }
+    }
+    const item = { id, name: cleanName(input.name || `wallpaper.${type[1]}`), kind: 'image', ext: type[1], size: buf.length, createdAt: Date.now(), focusX: 50, focusY: 20, zoom: 100 };
+    items.unshift(item);
+    writeIndex(items);
+    return { ok: true, item };
   }
-  return { read, save, remove };
+
+  function updateMeta(id, patch = {}) {
+    const items = readIndex();
+    const target = items.find(entry => entry.id === id);
+    if (!target) return { error: 'not_found' };
+    if (patch.focusX !== undefined) target.focusX = clampNum(patch.focusX, 0, 100, target.focusX);
+    if (patch.focusY !== undefined) target.focusY = clampNum(patch.focusY, 0, 100, target.focusY);
+    if (patch.zoom !== undefined) target.zoom = clampNum(patch.zoom, 100, 300, target.zoom);
+    writeIndex(items);
+    return { ok: true, item: target };
+  }
+
+  function remove(id) {
+    const items = readIndex();
+    if (!id) {
+      for (const item of items) {
+        try { unlinkSync(join(galleryDir, `${item.id}.${item.ext}`)); } catch {}
+        try { unlinkSync(join(galleryDir, `${item.id}.thumb.webp`)); } catch {}
+      }
+      for (const [, ext] of WALLPAPER_TYPES) {
+        try { unlinkSync(`${legacyBase}.${ext}`); } catch {}
+      }
+      cache.clear();
+      if (items.length) writeIndex([]);
+      return { ok: true, items: [] };
+    }
+    const target = items.find(entry => entry.id === id);
+    if (!target) return { ok: true, items: list() };
+    try { unlinkSync(join(galleryDir, `${target.id}.${target.ext}`)); } catch {}
+    try { unlinkSync(join(galleryDir, `${target.id}.thumb.webp`)); } catch {}
+    cache.delete(target.id);
+    const next = items.filter(entry => entry.id !== id);
+    writeIndex(next);
+    return { ok: true, items: list() };
+  }
+
+  function save(dataUrl) {
+    return add({ dataUrl });
+  }
+
+  return { list, read, add, save, updateMeta, remove };
 }
 
 const WINDOW_MS = { '5h': 5 * 3600_000, weekly: 7 * 86400_000 };
@@ -183,14 +334,15 @@ export function buildLaunchView({ prefs = {}, quotaGroups = [], usage = null, wa
     }
   }
   const width = Number(prefs.launchPanelWidth) || 780;
-  const layout = ['bottom', 'left', 'right'].includes(prefs.launchLayout) ? prefs.launchLayout : 'right';
+  const layout = ['top-left', 'bottom-left', 'top-right', 'bottom-right'].includes(prefs.launchLayout) ? prefs.launchLayout : 'bottom-right';
+  const arrangement = ['vertical', 'horizontal-compact', 'horizontal-fill'].includes(prefs.launchArrangement) ? prefs.launchArrangement : 'horizontal-fill';
   const style = ['glass', 'dock', 'split'].includes(prefs.launchStyle) ? prefs.launchStyle : 'split';
   const headerStyle = ['poster', 'poster-bottom', 'pill'].includes(prefs.launchHeaderStyle) ? prefs.launchHeaderStyle : 'poster';
   const imageEdge = prefs.launchImageEdge === 'frame' ? 'frame' : 'crisp';
   return {
     language,
     greeting: launchGreeting(prefs.launchGreeting, new Date(now), language),
-    layout, style, headerStyle, imageEdge,
+    layout, arrangement, style, headerStyle, imageEdge,
     width, height: Number(prefs.launchPanelHeight) || 0,
     imageWidth: Number(prefs.launchImageWidth) || 40,
     focusX: Number.isFinite(prefs.launchFocusX) ? prefs.launchFocusX : 50,
@@ -217,48 +369,59 @@ export const LAUNCH_PANEL_CSS = `
   box-shadow:0 18px 50px -24px rgba(40,30,90,.35),0 0 0 1px var(--lp-line)}
 .lp.dark{--lp-gem:#7fa8f5;--lp-cla:#e39c5c;--lp-oth:#5cc09a;--lp-track:rgba(255,255,255,.1);--lp-muted:rgba(230,232,236,.64);--lp-line:rgba(255,255,255,.09)}
 .lp.st-glass,.lp.st-dock{grid-template-columns:1fr}
-.lp.st-split.pos-right{grid-template-columns:var(--lp-iw) 1fr}
-.lp.st-split.pos-left{grid-template-columns:1fr var(--lp-iw)}
-.lp.st-split.pos-bottom{grid-template-columns:1fr;grid-template-rows:minmax(148px,1fr) auto}
+.lp.st-split.dir-right{grid-template-columns:var(--lp-iw) 1fr}
+.lp.st-split.dir-left{grid-template-columns:1fr var(--lp-iw)}
+.lp.st-split.dir-bottom{grid-template-columns:1fr;grid-template-rows:minmax(148px,1fr) auto}
+.lp.st-split.dir-top{grid-template-columns:1fr;grid-template-rows:auto minmax(148px,1fr)}
 .lp.bare{grid-template-columns:1fr}
 .img{position:relative;overflow:hidden}
 .img-box{position:absolute;inset:0;overflow:hidden}
 .img-in{position:absolute;inset:0;background-repeat:no-repeat;background-size:cover;will-change:transform}
+.img-html{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;display:block}
+.img-overlay{position:absolute;inset:0;pointer-events:none;z-index:2}
 .img-scrim{position:absolute;inset:0;pointer-events:none;z-index:1}
 .img-poster{position:absolute;left:14px;right:14px;z-index:2;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start}
-.pos-left .img-poster{align-items:flex-end;text-align:right}
+.lp>[hidden]{display:none!important}
+.h-left .img-poster{align-items:flex-end;text-align:right}
 .img-poster.is-top{top:12px}
 .img-poster.is-bottom{bottom:12px}
 .st-glass .img,.st-dock .img{position:absolute;inset:0;z-index:0}
 .st-split{background:var(--lp-bg)}
-.st-split.edge-crisp.pos-right .img-box{border-right:1px solid var(--lp-line)}
-.st-split.edge-crisp.pos-left .img-box{border-left:1px solid var(--lp-line)}
-.st-split.edge-crisp.pos-bottom .img-box{border-bottom:1px solid var(--lp-line)}
+.st-split.edge-crisp.dir-right .img-box{border-right:1px solid var(--lp-line)}
+.st-split.edge-crisp.dir-left .img-box{border-left:1px solid var(--lp-line)}
+.st-split.edge-crisp.dir-bottom .img-box{border-bottom:1px solid var(--lp-line)}
+.st-split.edge-crisp.dir-top .img-box{border-top:1px solid var(--lp-line)}
 .st-split.edge-frame{background:var(--lp-bg)}
 .st-split.edge-frame .img{overflow:visible;background:transparent;z-index:2}
 .st-split.edge-frame .img-box{border-radius:12px;box-shadow:0 6px 18px -8px rgba(20,16,45,.26),0 0 0 1px var(--lp-line)}
 .dark.st-split.edge-frame .img-box{box-shadow:0 6px 18px -8px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.14)}
-.st-split.edge-frame.pos-right .img-box{inset:12px 4px 12px 12px}
-.st-split.edge-frame.pos-left .img-box{inset:12px 12px 12px 4px}
-.st-split.edge-frame.pos-bottom .img-box{inset:12px 12px 4px 12px}
+.st-split.edge-frame.dir-right .img-box{inset:12px 4px 12px 12px}
+.st-split.edge-frame.dir-left .img-box{inset:12px 12px 12px 4px}
+.st-split.edge-frame.dir-bottom .img-box{inset:12px 12px 4px 12px}
+.st-split.edge-frame.dir-top .img-box{inset:4px 12px 12px 12px}
 .scrim{position:absolute;inset:0;z-index:1;pointer-events:none}
 .stage{position:relative;z-index:2;display:flex;flex-direction:column;min-width:0;min-height:0}
-.st-glass.pos-bottom .stage,.st-dock.pos-bottom .stage{justify-content:space-between;padding:16px;gap:10px}
-.st-glass.pos-left .stage,.st-glass.pos-right .stage,.st-dock.pos-left .stage,.st-dock.pos-right .stage{display:grid;padding:14px;gap:12px;align-items:stretch}
-.st-glass.pos-right .stage,.st-dock.pos-right .stage{grid-template-columns:minmax(0,1fr) minmax(0,calc(100% - var(--lp-iw)))}
-.st-glass.pos-left .stage,.st-dock.pos-left .stage{grid-template-columns:minmax(0,calc(100% - var(--lp-iw))) minmax(0,1fr)}
+.st-glass.arr-fill .stage,.st-dock.arr-fill .stage,.st-glass.arr-compact .stage,.st-dock.arr-compact .stage{justify-content:space-between;padding:16px;gap:10px}
+.st-glass.arr-vertical .stage,.st-dock.arr-vertical .stage{display:grid;padding:14px;gap:12px;align-items:stretch}
+.st-glass.arr-vertical.h-right .stage,.st-dock.arr-vertical.h-right .stage{grid-template-columns:minmax(0,1fr) minmax(0,calc(100% - var(--lp-iw)))}
+.st-glass.arr-vertical.h-left .stage,.st-dock.arr-vertical.h-left .stage{grid-template-columns:minmax(0,calc(100% - var(--lp-iw))) minmax(0,1fr)}
 .poster-slot{display:flex;flex-direction:column;justify-content:flex-start;min-width:0;pointer-events:none}
 .poster-slot.is-bottom{justify-content:flex-end}
-.st-glass.pos-left .poster-slot,.st-dock.pos-left .poster-slot{align-items:flex-end;text-align:right}
+.h-left.arr-vertical .poster-slot{align-items:flex-end;text-align:right}
 .poster{padding:2px 4px;max-width:100%}
 .poster .greet{font-size:24px;line-height:1.18;font-weight:600;color:#fffaf0;text-shadow:0 1px 6px rgba(14,10,28,.42),0 1px 2px rgba(14,10,28,.32)}
 .poster .meta{margin-top:4px;color:rgba(255,248,236,.9);text-shadow:0 1px 5px rgba(14,10,28,.45)}
-.info{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:12px;min-width:0}
-.st-glass.pos-bottom .info,.st-dock.pos-bottom .info{justify-content:flex-end;gap:10px}
-.st-glass.pos-left .info,.st-glass.pos-right .info,.st-dock.pos-left .info,.st-dock.pos-right .info{justify-content:center;gap:10px}
-.st-split.pos-right .info{padding:20px 22px 20px 18px;background:var(--lp-bg)}
-.st-split.pos-left .info{padding:20px 18px 20px 22px;background:var(--lp-bg)}
-.st-split.pos-bottom .info{padding:14px 18px 16px;gap:10px;background:var(--lp-bg)}
+.info{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;min-width:0}
+.v-top .info{justify-content:flex-start}
+.v-bottom .info{justify-content:flex-end}
+.arr-compact .info{width:fit-content;max-width:100%}
+.arr-compact.h-left .info{align-self:flex-start}
+.arr-compact.h-right .info{align-self:flex-end}
+.arr-compact.h-right .lp-pill,.arr-fill.h-right .lp-pill{align-self:flex-end}
+.arr-compact.h-right .info>.poster,.arr-fill.h-right .info>.poster{align-self:flex-end;text-align:right}
+.st-split.dir-right .info{padding:18px 22px 18px 18px;background:var(--lp-bg)}
+.st-split.dir-left .info{padding:18px 18px 18px 22px;background:var(--lp-bg)}
+.st-split.dir-bottom .info,.st-split.dir-top .info{padding:14px 18px 16px;gap:10px;background:var(--lp-bg)}
 .st-split.edge-frame .info{background:transparent}
 .bare .info{padding:20px 24px 22px;gap:14px;background:linear-gradient(135deg,var(--lp-tint) 0%,var(--lp-tint2) 100%)}
 .glass{background:rgba(255,255,255,.64);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border:1px solid rgba(255,255,255,.68);border-radius:14px;box-shadow:0 6px 20px -10px rgba(20,24,40,.14)}
@@ -305,8 +468,12 @@ export const LAUNCH_PANEL_CSS = `
 .hm{display:flex;flex-direction:column;gap:6px;flex:1;justify-content:space-between}
 .hm-cap{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .urow{display:inline-flex;gap:12px;white-space:nowrap}
-.pos-bottom .urow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;font-size:11px}
+.arr-fill .urow,.arr-compact .urow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;font-size:11px}
 .urow b{font-weight:500;font-variant-numeric:tabular-nums;margin-left:4px;color:var(--lp-fg)}
+.ufoot{border-top:1px solid var(--lp-line);padding-top:7px;margin-top:2px}
+.ufoot .urow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;font-size:11px}
+.uonly{display:flex;align-items:center}
+.uonly .urow{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px}
 .ms{display:flex;flex-direction:column;gap:8px;flex:1}
 .ms-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .ms-h .cap{white-space:nowrap;flex-shrink:0}
@@ -329,11 +496,19 @@ export const LAUNCH_PANEL_CSS = `
 
 // Runs in the host page. It is serialized into the deck bundle, so it uses no imports.
 export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
-  let view = null, sig = '', wallpaper = { key: '', url: '' };
+  let view = null, sig = '', wallpaper = { key: '', kind: '', url: '' };
   let host = null, scope = null, restorePosition = null, rendered = '', footers = [], resize = null;
   let pageObserver = null, checkQueued = false, hiddenNative = [], modelPeriod = 'week';
+  let rootLp = null, imgEl = null, imgInEl = null, imgOverlayEl = null, scrimEl = null, uiWrapEl = null;
+  let htmlFrame = null, htmlFrameKey = '';
   const tints = new Map();
   let analyzing = '';
+  const decodeBase64Utf8 = b64 => {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+  };
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const mix = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t));
   const rgb = a => `rgb(${a.join(',')})`;
@@ -371,6 +546,10 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     showNative();
     resize?.disconnect();
     resize = null;
+    htmlFrame?.remove();
+    htmlFrame = null;
+    htmlFrameKey = '';
+    rootLp = imgEl = imgInEl = imgOverlayEl = scrimEl = uiWrapEl = null;
     host?.remove();
     host = null;
     if (scope && restorePosition !== null) scope.style.position = restorePosition;
@@ -438,12 +617,20 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     const owner = box?.closest('[data-media-drop-scope]');
     return box && owner ? { box, owner } : null;
   };
-  const markup = (v, layout, styleMode, dark, bg, minHeight, fitWeeks = 0) => {
+  const paint = (v, layout, arrangement, styleMode, dark, bg, minHeight, fitWeeks = 0) => {
     const hasImage = Boolean(v.wallpaperKey && wallpaper.key === v.wallpaperKey && wallpaper.url);
-    const palette = hasImage ? tints.get(wallpaper.key) : null;
+    const isHtml = hasImage && wallpaper.kind === 'html';
+    const isLeft = layout === 'top-left' || layout === 'bottom-left';
+    const isTop = layout === 'top-left' || layout === 'top-right';
+    const isFill = arrangement === 'horizontal-fill';
+    const isCompactH = arrangement === 'horizontal-compact';
+    const isVertical = arrangement === 'vertical';
+    const isRowBand = isFill || (isCompactH && (styleMode === 'glass' || styleMode === 'dock'));
+    const splitDir = isFill ? (isTop ? 'top' : 'bottom') : (isLeft ? 'left' : 'right');
+    const palette = hasImage && !isHtml ? tints.get(wallpaper.key) : null;
     const mainColor = palette?.main || (Array.isArray(palette) ? palette : null);
     const edgeColor = styleMode === 'split'
-      ? (layout === 'right' ? palette?.right : layout === 'left' ? palette?.left : palette?.bottom) || mainColor
+      ? (splitDir === 'right' ? palette?.right : splitDir === 'left' ? palette?.left : palette?.bottom) || mainColor
       : mainColor;
     const base = saturate(mainColor || hexRgb(v.accent), 1.18);
     const edge = saturate(edgeColor || hexRgb(v.accent), 1.18);
@@ -461,32 +648,21 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     const isDock = hasImage && styleMode === 'dock';
     const isOverlayStyle = isGlass || isDock;
     const isSplit = hasImage && styleMode === 'split';
-    const isBottom = layout === 'bottom';
     const headerStyle = ['poster', 'poster-bottom', 'pill'].includes(v.headerStyle) ? v.headerStyle : 'poster';
     const imageEdge = v.imageEdge === 'frame' ? 'frame' : 'crisp';
     const iw = clamp(v.imageWidth, 24, 72);
     const fx = clamp(Number.isFinite(v.focusX) ? v.focusX : 50, 0, 100);
     const fy = clamp(Number.isFinite(v.focusY) ? v.focusY : 20, 0, 100);
     const zoom = clamp(Number.isFinite(v.imageZoom) ? v.imageZoom : 100, 100, 300) / 100;
-    const cls = hasImage ? `st-${styleMode} pos-${layout}${isSplit ? ` edge-${imageEdge}` : ''}` : `bare pos-${layout}`;
-    const style = `--lp-bg:${rgb(bg)};--lp-fg:${rgb(fg)};--lp-tint:${rgb(tint)};--lp-tint2:${rgb(tint2)};--lp-acc:${rgb(acc)};--lp-veil:${rgb(mix(base, bg, dark ? 0.82 : 0.86))};--lp-iw:${iw}%;min-height:${minHeight}px`;
-    let html = `<style>${cssText}</style><div class="lp ${cls}${dark ? ' dark' : ''}" style="${style}">`;
+    const arrCls = isFill ? 'arr-fill' : isCompactH ? 'arr-compact' : 'arr-vertical';
+    const cornerCls = `${isLeft ? 'h-left' : 'h-right'} ${isTop ? 'v-top' : 'v-bottom'} ${arrCls}`;
+    const cls = hasImage ? `st-${styleMode} ${cornerCls}${isSplit ? ` dir-${splitDir} edge-${imageEdge}` : ''}` : `bare ${cornerCls}`;
+    const lpStyle = `--lp-bg:${rgb(bg)};--lp-fg:${rgb(fg)};--lp-tint:${rgb(tint)};--lp-tint2:${rgb(tint2)};--lp-acc:${rgb(acc)};--lp-veil:${rgb(mix(base, bg, dark ? 0.82 : 0.86))};--lp-iw:${iw}%;min-height:${minHeight}px`;
+
     const posterHtml = `<div class="poster"><div class="greet">${esc(v.greeting)}</div><div class="meta">${esc(time)} · ${esc(date)}</div></div>`;
     const pillHtml = `<div class="glass lp-pill"><div class="greet">${esc(v.greeting)}</div><div class="meta">${esc(time)} · ${esc(date)}</div></div>`;
     const splitHeadHtml = `<div class="lp-shead"><div class="greet">${esc(v.greeting)}</div><div class="meta">${esc(time)} · ${esc(date)}</div></div>`;
-    let imgHtml = '';
-    if (hasImage) {
-      const picStyle = `background-image:url(${wallpaper.url});background-position:${fx}% ${fy}%;transform:scale(${zoom.toFixed(3)});transform-origin:${fx}% ${fy}%`;
-      let imgOverlay = '';
-      if (isSplit && (headerStyle === 'poster' || headerStyle === 'poster-bottom')) {
-        const isTop = headerStyle === 'poster';
-        const grad = isTop
-          ? 'linear-gradient(180deg,rgba(14,12,24,.22) 0%,rgba(14,12,24,.04) 36%,transparent 62%)'
-          : 'linear-gradient(0deg,rgba(14,12,24,.24) 0%,rgba(14,12,24,.05) 36%,transparent 62%)';
-        imgOverlay = `<div class="img-scrim" style="background:${grad}"></div><div class="img-poster ${isTop ? 'is-top' : 'is-bottom'}">${posterHtml}</div>`;
-      }
-      imgHtml = `<div class="img"><div class="img-box"><div class="img-in" style="${picStyle}"></div>${imgOverlay}</div></div>`;
-    }
+
     let poolsHtml = '';
     if (v.pools.length) {
       poolsHtml += `<div class="pools">`;
@@ -535,26 +711,37 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     const cardW = host?.offsetWidth || v.width;
     const sideInfoWidth = Math.max(140, Math.round(cardW * (hasImage ? 1 - iw / 100 : 1)) - 40);
     if (v.heat?.length) {
-      const infoWidth = isBottom
-        ? Math.max(120, Math.round(cardW * 0.42) - 24)
+      const infoWidth = isRowBand
+        ? (isCompactH ? Math.min(240, Math.max(140, Math.round(cardW * 0.34))) : Math.max(120, Math.round(cardW * 0.42) - 24))
         : sideInfoWidth;
-      const weeks = clamp(fitWeeks || Math.round((infoWidth + 3) / (isBottom ? 12.5 : 13.5)), 8, v.heat.length);
+      const weeks = clamp(fitWeeks || Math.round((infoWidth + 3) / (isRowBand ? 12.5 : 13.5)), 8, v.heat.length);
       const columns = v.heat.slice(-weeks);
       const active = columns.flat().filter(cell => cell && cell[0] > 0).length;
       const caption = (usageRow && infoWidth < 420 ? v.labels.weeks : v.labels.weeks + ' · ' + v.labels.active).replace('{n}', String(weeks)).replace('{d}', String(active));
       const gridHtml = `<div class="grid" style="grid-template-columns:repeat(${weeks},minmax(0,1fr))">${columns.map(column => column.map(cell => cell ? `<i title="${esc(cell[1])}" style="background:${cell[0] ? ramp[cell[0] - 1] : empty}"></i>` : '<i style="visibility:hidden"></i>').join('')).join('')}</div>`;
-      if (isBottom) {
+      if (isRowBand) {
         heatHtml += `<div class="hm">${usageRow}${gridHtml}<span class="cap">${esc(caption)}</span></div>`;
       } else {
         heatHtml += `<div class="hm"><div class="hm-cap"><span class="cap">${esc(caption)}</span>${usageRow}</div>${gridHtml}</div>`;
       }
     } else if (usageRow) {
-      heatHtml += `<div class="hm-cap" style="justify-content:flex-end">${usageRow}</div>`;
+      // No heatmap: tuck usage into model share (preferred) or quota; if alone, render a single compact row.
+      if (modelsHtml) {
+        modelsHtml += `<div class="ufoot">${usageRow}</div>`;
+      } else if (poolsHtml) {
+        poolsHtml += `<div class="ufoot">${usageRow}</div>`;
+      } else {
+        heatHtml += `<div class="uonly">${usageRow}</div>`;
+      }
     }
     const boxCls = isGlass ? 'glass gbox' : 'sbox';
     let bodyHtml = '';
-    if (isBottom) {
-      const blocks = [
+    if (isRowBand) {
+      const blocks = isCompactH ? [
+        poolsHtml && ['minmax(160px,195px)', `<div class="${boxCls}">${poolsHtml}</div>`],
+        modelsHtml && ['minmax(145px,175px)', `<div class="${boxCls}">${modelsHtml}</div>`],
+        heatHtml && ['minmax(190px,240px)', `<div class="${boxCls}">${heatHtml}</div>`],
+      ].filter(Boolean) : [
         poolsHtml && ['minmax(0,1fr)', `<div class="${boxCls}">${poolsHtml}</div>`],
         modelsHtml && ['minmax(0,.78fr)', `<div class="${boxCls}">${modelsHtml}</div>`],
         heatHtml && ['minmax(0,1.37fr)', `<div class="${boxCls}">${heatHtml}</div>`],
@@ -569,49 +756,107 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
         modelsHtml && ['minmax(0,.92fr)', `<div class="${boxCls}">${modelsHtml}</div>`],
       ].filter(Boolean);
       if (topBlocks.length) {
-        const stackSide = topBlocks.length === 2 && sideInfoWidth < 330;
+        const stackSide = topBlocks.length === 2 && (isVertical || sideInfoWidth < 330);
         const cols = topBlocks.length === 2 && !stackSide ? topBlocks.map(([w]) => w).join(' ') : '1fr';
         bodyHtml += `<div class="row2${stackSide ? ' stacked' : ''}" style="grid-template-columns:${cols}">${topBlocks.map(([, b]) => b).join('')}</div>`;
       }
       if (heatHtml) bodyHtml += `<div class="${boxCls}${isDock && topBlocks.length ? ' dock-sep' : ''}">${heatHtml}</div>`;
     }
 
+    rootLp.className = `lp ${cls}${dark ? ' dark' : ''}`;
+    rootLp.style.cssText = lpStyle;
+
+    // Persistent media layer: keeps live HTML5 iframe running at 60fps across quota/clock updates.
+    if (hasImage) {
+      imgEl.hidden = false;
+      imgEl.style.order = isSplit && (splitDir === 'left' || splitDir === 'top') ? '2' : '0';
+      if (isHtml) {
+        imgInEl.style.backgroundImage = '';
+        imgInEl.style.backgroundPosition = '';
+        imgInEl.style.transform = zoom !== 1 ? `scale(${zoom.toFixed(3)})` : '';
+        imgInEl.style.transformOrigin = `${fx}% ${fy}%`;
+        if (htmlFrameKey !== wallpaper.key) {
+          htmlFrame?.remove();
+          htmlFrame = document.createElement('iframe');
+          htmlFrame.className = 'img-html';
+          htmlFrame.setAttribute('sandbox', 'allow-scripts');
+          htmlFrame.setAttribute('referrerpolicy', 'no-referrer');
+          const comma = wallpaper.url.indexOf(',');
+          htmlFrame.srcdoc = comma >= 0 ? decodeBase64Utf8(wallpaper.url.slice(comma + 1)) : '';
+          imgInEl.appendChild(htmlFrame);
+          htmlFrameKey = wallpaper.key;
+        }
+      } else {
+        if (htmlFrame) { htmlFrame.remove(); htmlFrame = null; htmlFrameKey = ''; }
+        imgInEl.style.backgroundImage = `url(${wallpaper.url})`;
+        imgInEl.style.backgroundPosition = `${fx}% ${fy}%`;
+        imgInEl.style.transform = `scale(${zoom.toFixed(3)})`;
+        imgInEl.style.transformOrigin = `${fx}% ${fy}%`;
+      }
+      if (isSplit && (headerStyle === 'poster' || headerStyle === 'poster-bottom')) {
+        const isTopPoster = headerStyle === 'poster';
+        const grad = isTopPoster
+          ? 'linear-gradient(180deg,rgba(14,12,24,.22) 0%,rgba(14,12,24,.04) 36%,transparent 62%)'
+          : 'linear-gradient(0deg,rgba(14,12,24,.24) 0%,rgba(14,12,24,.05) 36%,transparent 62%)';
+        imgOverlayEl.innerHTML = `<div class="img-scrim" style="background:${grad}"></div><div class="img-poster ${isTopPoster ? 'is-top' : 'is-bottom'}">${posterHtml}</div>`;
+      } else {
+        imgOverlayEl.innerHTML = '';
+      }
+    } else {
+      imgEl.hidden = true;
+      if (htmlFrame) { htmlFrame.remove(); htmlFrame = null; htmlFrameKey = ''; }
+      imgOverlayEl.innerHTML = '';
+    }
+
     if (isOverlayStyle) {
       const contentHtml = isDock && bodyHtml ? `<div class="dock">${bodyHtml}</div>` : bodyHtml;
       const isBottomPoster = headerStyle === 'poster-bottom';
       const scrimBg = headerStyle === 'poster'
-        ? (isBottom
+        ? (isRowBand
           ? 'linear-gradient(180deg,rgba(14,12,24,.22) 0%,rgba(14,12,24,.03) 34%,transparent 58%,rgba(14,12,24,.14) 100%)'
-          : layout === 'left'
+          : isLeft
             ? 'linear-gradient(225deg,rgba(14,12,24,.24) 0%,rgba(14,12,24,.04) 36%,transparent 64%)'
             : 'linear-gradient(135deg,rgba(14,12,24,.24) 0%,rgba(14,12,24,.04) 36%,transparent 64%)')
         : isBottomPoster
-          ? (isBottom
+          ? (isRowBand
             ? 'linear-gradient(0deg,rgba(14,12,24,.24) 0%,rgba(14,12,24,.08) 40%,transparent 66%)'
-            : layout === 'left'
+            : isLeft
               ? 'linear-gradient(315deg,rgba(14,12,24,.24) 0%,rgba(14,12,24,.04) 36%,transparent 64%)'
               : 'linear-gradient(45deg,rgba(14,12,24,.24) 0%,rgba(14,12,24,.04) 36%,transparent 64%)')
           : (dark
             ? 'linear-gradient(180deg,rgba(12,14,22,.06) 0%,rgba(12,14,22,.04) 45%,rgba(12,14,22,.24) 100%)'
             : 'linear-gradient(180deg,rgba(255,255,255,.04) 0%,rgba(255,255,255,.02) 45%,rgba(255,255,255,.18) 100%)');
-      html += imgHtml + `<div class="scrim" style="background:${scrimBg}"></div><div class="stage">`;
-      if (isBottom) {
-        html += `<div class="poster-slot">${headerStyle === 'poster' ? posterHtml : ''}</div>`;
-        html += `<div class="info">${isBottomPoster ? posterHtml : headerStyle === 'pill' ? pillHtml : ''}${contentHtml}</div>`;
+      scrimEl.hidden = false;
+      scrimEl.style.background = scrimBg;
+      uiWrapEl.className = 'stage';
+      uiWrapEl.style.order = '1';
+      if (isRowBand) {
+        if (isTop) {
+          const infoPart = `<div class="info">${headerStyle === 'pill' ? pillHtml : ''}${contentHtml}${headerStyle === 'poster' ? posterHtml : ''}</div>`;
+          const openPart = `<div class="poster-slot is-bottom">${isBottomPoster ? posterHtml : ''}</div>`;
+          uiWrapEl.innerHTML = infoPart + openPart;
+        } else {
+          const openPart = `<div class="poster-slot">${headerStyle === 'poster' ? posterHtml : ''}</div>`;
+          const infoPart = `<div class="info">${isBottomPoster ? posterHtml : headerStyle === 'pill' ? pillHtml : ''}${contentHtml}</div>`;
+          uiWrapEl.innerHTML = openPart + infoPart;
+        }
       } else {
         const posterSlot = `<div class="poster-slot${isBottomPoster ? ' is-bottom' : ''}">${headerStyle === 'poster' || isBottomPoster ? posterHtml : ''}</div>`;
         const infoCol = `<div class="info">${headerStyle === 'pill' ? pillHtml : ''}${contentHtml}</div>`;
-        html += layout === 'left' ? infoCol + posterSlot : posterSlot + infoCol;
+        uiWrapEl.innerHTML = isLeft ? infoCol + posterSlot : posterSlot + infoCol;
       }
-      html += `</div>`;
     } else if (isSplit) {
+      scrimEl.hidden = true;
+      uiWrapEl.className = 'info';
+      uiWrapEl.style.order = '1';
       const infoHead = headerStyle === 'pill' ? splitHeadHtml : '';
-      const infoCol = `<div class="info">${infoHead}${bodyHtml}</div>`;
-      html += layout === 'left' ? infoCol + imgHtml : imgHtml + infoCol;
+      uiWrapEl.innerHTML = `${infoHead}${bodyHtml}`;
     } else {
-      html += `<div class="info">${splitHeadHtml}${bodyHtml}</div>`;
+      scrimEl.hidden = true;
+      uiWrapEl.className = 'info';
+      uiWrapEl.style.order = '1';
+      uiWrapEl.innerHTML = `${splitHeadHtml}${bodyHtml}`;
     }
-    return html + `</div>`;
   };
   function render() {
     const place = view ? surface() : null;
@@ -627,6 +872,15 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       host = document.createElement('div');
       host.setAttribute('data-agy-launch-panel', '');
       host.attachShadow({ mode: 'open' });
+      host.shadowRoot.innerHTML = `<style>${cssText}</style><div class="lp"><div class="img" hidden><div class="img-box"><div class="img-in"></div><div class="img-overlay"></div></div></div><div class="scrim" hidden></div><div class="info"></div></div>`;
+      rootLp = host.shadowRoot.querySelector('.lp');
+      imgEl = rootLp.querySelector('.img');
+      imgInEl = imgEl.querySelector('.img-in');
+      imgOverlayEl = imgEl.querySelector('.img-overlay');
+      scrimEl = rootLp.querySelector('.scrim');
+      uiWrapEl = rootLp.lastElementChild;
+      htmlFrame = null;
+      htmlFrameKey = '';
       host.shadowRoot.addEventListener('click', event => {
         const button = event.target.closest?.('.seg button[data-period]');
         if (!button || button.dataset.period === modelPeriod) return;
@@ -646,23 +900,23 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     const area = scope.getBoundingClientRect(), input = place.box.getBoundingClientRect();
     const width = Math.round(Math.min(view.width, area.width - 48));
     const free = input.top - area.top;
-    // Too narrow for side-by-side layout: place info at the bottom instead.
-    const layout = view.layout === 'bottom' || width < 520 ? 'bottom' : (view.layout === 'left' ? 'left' : 'right');
+    const layout = ['top-left', 'bottom-left', 'top-right', 'bottom-right'].includes(view.layout) ? view.layout : 'bottom-right';
+    const arrangement = width < 520 ? 'horizontal-fill' : (['vertical', 'horizontal-compact', 'horizontal-fill'].includes(view.arrangement) ? view.arrangement : 'horizontal-fill');
     const styleMode = ['glass', 'dock', 'split'].includes(view.style) ? view.style : 'split';
     if (width < 320 || free < 200) { host.style.display = 'none'; showNative(); return; }
     host.style.display = 'block';
     host.style.width = width + 'px';
     const bg = backgroundOf(scope);
     const dark = (0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2]) / 255 < 0.5;
-    if (view.wallpaperKey && wallpaper.key === view.wallpaperKey) analyze(wallpaper.key, wallpaper.url);
+    if (view.wallpaperKey && wallpaper.key === view.wallpaperKey && wallpaper.kind === 'image') analyze(wallpaper.key, wallpaper.url);
     const minute = new Date().toDateString() + new Date().getHours() + ':' + new Date().getMinutes();
     // A chosen height is a minimum: content never gets cut, and the card stays inside the free space.
     const minHeight = view.height ? Math.max(0, Math.min(view.height, free - 32)) : 0;
-    const key = [modelPeriod, minHeight, sig, wallpaper.key, tints.get(wallpaper.key) ? 1 : 0, width, layout, styleMode, dark, bg.join(), minute].join('|');
+    const key = [modelPeriod, minHeight, sig, wallpaper.key, tints.get(wallpaper.key) ? 1 : 0, width, layout, arrangement, styleMode, dark, bg.join(), minute].join('|');
     if (key !== rendered) {
-      host.shadowRoot.innerHTML = markup(view, layout, styleMode, dark, bg, minHeight);
+      paint(view, layout, arrangement, styleMode, dark, bg, minHeight);
       // In side split/bare mode, give spare height to the heatmap so cells grow instead of floating.
-      const isExpandable = minHeight && layout !== 'bottom' && !host.shadowRoot.querySelector('.lp.st-glass, .lp.st-dock');
+      const isExpandable = minHeight && arrangement !== 'horizontal-fill' && !host.shadowRoot.querySelector('.lp.st-glass, .lp.st-dock');
       const info = isExpandable ? host.shadowRoot.querySelector('.info') : null;
       const grid = info?.querySelector('.grid');
       if (grid) {
@@ -673,7 +927,7 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
         if (spare > 24) {
           const gap = 2.5, cell = Math.min(20, (grid.clientHeight + spare - 6 * gap) / 7);
           const weeks = clamp(Math.ceil((grid.clientWidth + gap) / (cell + gap)), 8, view.heat.length);
-          if (weeks < grid.style.gridTemplateColumns.split(',')[0].replace(/\D/g, '')) host.shadowRoot.innerHTML = markup(view, layout, styleMode, dark, bg, minHeight, weeks);
+          if (weeks < grid.style.gridTemplateColumns.split(',')[0].replace(/\D/g, '')) paint(view, layout, arrangement, styleMode, dark, bg, minHeight, weeks);
         }
       }
       const column = isExpandable ? host.shadowRoot.querySelector('.info') : null;
@@ -730,7 +984,14 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
   return {
     sync(nextFooters) { footers = nextFooters || []; render(); },
     apply(next, nextSig) { view = next && typeof next === 'object' ? next : null; sig = view ? String(nextSig || '') : ''; rendered = ''; watchPage(); render(); return true; },
-    applyWallpaper(key, url) { wallpaper = { key: String(key || ''), url: typeof url === 'string' && url.startsWith('data:image/') ? url : '' }; rendered = ''; render(); return true; },
+    applyWallpaper(key, url) {
+      const nextUrl = typeof url === 'string' && (url.startsWith('data:image/') || url.startsWith('data:text/html;base64,')) ? url : '';
+      const kind = nextUrl.startsWith('data:text/html;base64,') ? 'html' : (nextUrl ? 'image' : '');
+      wallpaper = { key: String(key || ''), kind, url: nextUrl };
+      rendered = '';
+      render();
+      return true;
+    },
     state() { return { sig, wallpaperKey: wallpaper.key }; },
     dispose() { view = null; watchPage(); remove(); },
   };

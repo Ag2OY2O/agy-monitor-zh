@@ -73,15 +73,16 @@ test('launch settings are validated and off by default', () => {
     launchGreeting: ' hi\nthere ' + 'x'.repeat(300),
   });
   assert.equal(next.launchPanel, true);
-  assert.equal(next.launchLayout, 'right');
+  assert.equal(next.launchLayout, 'bottom-right');
+  assert.equal(next.launchArrangement, 'horizontal-fill');
   assert.equal(next.launchStyle, 'split');
   assert.equal(next.launchHeaderStyle, 'poster');
   const unknownOld = normalizeSettings({ launchLayout: 'overlay' });
-  assert.deepEqual([unknownOld.launchLayout, unknownOld.launchStyle], ['right', 'split']);
-  const dock = normalizeSettings({ launchLayout: 'bottom', launchStyle: 'dock', launchHeaderStyle: 'poster-bottom', launchImageEdge: 'frame', launchImageWidth: 72 });
-  assert.deepEqual([dock.launchLayout, dock.launchStyle, dock.launchHeaderStyle, dock.launchImageEdge, dock.launchImageWidth], ['bottom', 'dock', 'poster-bottom', 'frame', 72]);
-  const explicit = normalizeSettings({ launchLayout: 'left', launchStyle: 'glass', launchHeaderStyle: 'pill' });
-  assert.deepEqual([explicit.launchLayout, explicit.launchStyle, explicit.launchHeaderStyle], ['left', 'glass', 'pill']);
+  assert.deepEqual([unknownOld.launchLayout, unknownOld.launchStyle], ['bottom-right', 'split']);
+  const dock = normalizeSettings({ launchLayout: 'top-left', launchArrangement: 'horizontal-compact', launchStyle: 'dock', launchHeaderStyle: 'poster-bottom', launchImageEdge: 'frame', launchImageWidth: 72, launchPanelWidth: 1440, launchPanelHeight: 960 });
+  assert.deepEqual([dock.launchLayout, dock.launchArrangement, dock.launchStyle, dock.launchHeaderStyle, dock.launchImageEdge, dock.launchImageWidth, dock.launchPanelWidth, dock.launchPanelHeight], ['top-left', 'horizontal-compact', 'dock', 'poster-bottom', 'frame', 72, 1440, 960]);
+  const explicit = normalizeSettings({ launchLayout: 'bottom-left', launchArrangement: 'vertical', launchStyle: 'glass', launchHeaderStyle: 'pill' });
+  assert.deepEqual([explicit.launchLayout, explicit.launchArrangement, explicit.launchStyle, explicit.launchHeaderStyle], ['bottom-left', 'vertical', 'glass', 'pill']);
   assert.equal(next.launchPanelWidth, 780);
   assert.equal(next.launchFocusX, 64);
   assert.equal(next.launchFocusY, 35);
@@ -91,20 +92,31 @@ test('launch settings are validated and off by default', () => {
   assert.ok(!next.launchGreeting.includes('\n'));
 });
 
-test('wallpaper store keeps one checked image file', t => {
+test('wallpaper gallery stores multiple images and HTML5 live wallpapers with per-item framing', t => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-wallpaper-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const store = createWallpaperStore(dir);
   assert.equal(store.read(), null);
-  assert.deepEqual(store.save('data:image/png;base64,' + Buffer.from('not a png').toString('base64')), { error: 'type' });
-  assert.deepEqual(store.save('data:text/html;base64,PGI+'), { error: 'type' });
+  assert.deepEqual(store.list(), []);
+  assert.deepEqual(store.add({ dataUrl: 'data:image/png;base64,' + Buffer.from('not a png').toString('base64') }), { error: 'type' });
+  assert.deepEqual(store.add({ html: 'just plain text without tags' }), { error: 'type' });
   const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
-  assert.deepEqual(store.save('data:image/png;base64,' + png.toString('base64')), { ok: true });
-  const gif = Buffer.from('GIF89a' + '\0'.repeat(10), 'latin1');
-  assert.deepEqual(store.save('data:image/gif;base64,' + gif.toString('base64')), { ok: true });
-  assert.deepEqual(readdirSync(dir), ['launch-wallpaper.gif'], 'a new image replaces the old one');
-  assert.ok(store.read().dataUrl.startsWith('data:image/gif;base64,'));
+  const first = store.add({ dataUrl: 'data:image/png;base64,' + png.toString('base64'), name: 'poster.png' });
+  assert.equal(first.ok, true);
+  assert.equal(first.item.kind, 'image');
+  const html = store.add({ html: '<!doctype html><html><body><canvas id="c"></canvas></body></html>', name: 'argon.html' });
+  assert.equal(html.ok, true);
+  assert.equal(html.item.kind, 'html');
+  assert.equal(store.list().length, 2, 'keeps both items in the gallery');
+  assert.ok(store.read(first.item.id).dataUrl.startsWith('data:image/png;base64,'));
+  assert.ok(store.read(html.item.id).dataUrl.startsWith('data:text/html;base64,'));
+  store.updateMeta(first.item.id, { focusX: 62, focusY: 34, zoom: 150 });
+  const framed = store.read(first.item.id);
+  assert.deepEqual([framed.focusX, framed.focusY, framed.zoom], [62, 34, 150]);
+  store.remove(first.item.id);
+  assert.deepEqual(store.list().map(item => item.id), [html.item.id]);
   store.remove();
+  assert.deepEqual(store.list(), []);
   assert.equal(store.read(), null);
 });
 

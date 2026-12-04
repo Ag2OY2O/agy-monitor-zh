@@ -335,23 +335,66 @@ async function readLaunchPanel() {
   if (prefs.launchPanel !== true) return null;
   if (prefs.launchShowUsage !== false || prefs.launchShowHeatmap !== false || prefs.launchShowModels !== false) refreshLaunchUsage();
   const quota = prefs.launchShowQuota === false ? NO_QUOTA : await fetchQuota();
-  const wallpaper = prefs.launchWallpaper === 'custom' ? wallpaperStore.read() : null;
+  const wallpaper = prefs.launchWallpaper && prefs.launchWallpaper !== 'none' ? wallpaperStore.read(prefs.launchWallpaper) : null;
   const view = buildLaunchView({ prefs, quotaGroups: quota.quotaGroups, usage: launchUsage.data,
     wallpaperKey: wallpaper?.key || '', presentation });
   return { view, sig: launchSignature(view), wallpaper };
 }
-function saveLaunchWallpaper(data) {
-  if (data?.read === true) {
-    const file = wallpaperStore.read();
-    return { key: file?.key || '', dataUrl: file?.dataUrl || '' };
+function saveLaunchWallpaper(data = {}) {
+  const action = data?.action || (data?.read === true ? 'read' : data?.remove === true ? 'remove' : 'add');
+  if (action === 'list') {
+    const prefs = settingsStore.read();
+    const items = wallpaperStore.list();
+    const activeId = prefs.launchWallpaper === 'custom' ? (items[0]?.id || 'none') : (prefs.launchWallpaper || 'none');
+    return { items, activeId };
   }
-  if (data?.remove === true) {
-    wallpaperStore.remove();
-    return settingsStore.update({ launchWallpaper: 'none' });
+  if (action === 'read') {
+    const prefs = settingsStore.read();
+    const id = typeof data?.id === 'string' && data.id ? data.id : prefs.launchWallpaper;
+    const file = wallpaperStore.read(id);
+    return { id: file?.id || '', key: file?.key || '', kind: file?.kind || '', dataUrl: file?.dataUrl || '', focusX: file?.focusX ?? 50, focusY: file?.focusY ?? 20, zoom: file?.zoom ?? 100 };
   }
-  const result = wallpaperStore.save(data?.dataUrl);
+  if (action === 'select') {
+    const id = typeof data?.id === 'string' ? data.id : 'none';
+    if (id === 'none') {
+      const prefs = settingsStore.update({ launchWallpaper: 'none' });
+      return { ...prefs, items: wallpaperStore.list() };
+    }
+    const file = wallpaperStore.read(id);
+    if (!file) return { error: 'not_found' };
+    const prefs = settingsStore.update({ launchWallpaper: file.id, launchFocusX: file.focusX, launchFocusY: file.focusY, launchImageZoom: file.zoom });
+    return { ...prefs, items: wallpaperStore.list() };
+  }
+  if (action === 'crop') {
+    const prefs = settingsStore.read();
+    const id = typeof data?.id === 'string' && data.id ? data.id : prefs.launchWallpaper;
+    const focusX = Number.isFinite(Number(data?.focusX)) ? Math.round(Number(data.focusX)) : prefs.launchFocusX;
+    const focusY = Number.isFinite(Number(data?.focusY)) ? Math.round(Number(data.focusY)) : prefs.launchFocusY;
+    const zoom = Number.isFinite(Number(data?.zoom)) ? Math.round(Number(data.zoom)) : prefs.launchImageZoom;
+    if (id && id !== 'none') wallpaperStore.updateMeta(id, { focusX, focusY, zoom });
+    const next = id === prefs.launchWallpaper || (prefs.launchWallpaper === 'custom' && id)
+      ? settingsStore.update({ launchFocusX: focusX, launchFocusY: focusY, launchImageZoom: zoom })
+      : prefs;
+    return { ...next, items: wallpaperStore.list() };
+  }
+  if (action === 'remove') {
+    const prefs = settingsStore.read();
+    const id = typeof data?.id === 'string' && data.id ? data.id : undefined;
+    const res = wallpaperStore.remove(id);
+    let nextPrefs = prefs;
+    if (!id || prefs.launchWallpaper === id || prefs.launchWallpaper === 'custom') {
+      const fallback = res.items[0];
+      nextPrefs = fallback
+        ? settingsStore.update({ launchWallpaper: fallback.id, launchFocusX: fallback.focusX, launchFocusY: fallback.focusY, launchImageZoom: fallback.zoom })
+        : settingsStore.update({ launchWallpaper: 'none' });
+    }
+    return { ...nextPrefs, items: res.items };
+  }
+  const result = wallpaperStore.add({ dataUrl: data?.dataUrl, html: data?.html, name: data?.name, thumb: data?.thumb });
   if (result.error) return { error: result.error };
-  return settingsStore.update({ launchWallpaper: 'custom' });
+  const item = result.item;
+  const prefs = settingsStore.update({ launchWallpaper: item.id, launchFocusX: item.focusX, launchFocusY: item.focusY, launchImageZoom: item.zoom });
+  return { ...prefs, item, items: wallpaperStore.list() };
 }
 
 // Input pet: the view plus any custom pictures, sent again only when either changes.
