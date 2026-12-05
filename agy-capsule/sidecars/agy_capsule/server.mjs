@@ -25,10 +25,12 @@ import { PET_STATES, buildPetView, createPetImageStore, petSignature } from './i
 import { CURRENT_VERSION, RELEASES_URL, VERSION_ROUTE, createVersionChecker } from './version_check.mjs';
 import { createPluginUpdater, UPDATE_ROUTE } from './version_update.mjs';
 import { classifyQuotaFailure, createQuotaScheduler } from './quota_scheduler.mjs';
+import { createQuotaExporter } from './quota_export.mjs';
 
 const SIDECAR_STARTED_AT = Date.now();
 const LAUNCH_WARMUP_GRACE_MS = 1800;
 const settingsStore = createSettingsStore();
+const quotaExporter = createQuotaExporter();
 const bubbleColorStore = createBubbleColorStore();
 const checkVersion = createVersionChecker({ getPrefs: () => settingsStore.read() });
 const updatePlugin = createPluginUpdater({ sidecarDirectory: dirname(fileURLToPath(import.meta.url)), checkVersion });
@@ -229,6 +231,9 @@ async function loadQuotaOnce() {
     const firstQuota = cachedQuota === null;
     cachedQuota = { quotaGroups, cloudPaygo, hideQuota: quotaGroups.length === 0 };
     lastQuotaSuccessAt = Date.now();
+    // Export only the existing successful observation; disk failures must not
+    // affect quota scheduling, cache state or upstream retry decisions.
+    if (settingsStore.read().exportQuotaJson === true) quotaExporter.publish(groups, lastQuotaSuccessAt);
     if (firstQuota) void deckInjector?.tick?.();
     return { ok: true, quota: cachedQuota };
   } catch (error) {
@@ -741,7 +746,9 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
   }, 'POST');
   app.api('/api/usage', (data) => inspectUsage(settingsStore.read(), data?.conversationId ?? app.config?.conversationId ?? ''), 'POST');
   app.api('/api/settings', (data) => {
+    const wasExporting = settingsStore.read().exportQuotaJson === true;
     const prefs = settingsStore.update(data);
+    if (wasExporting && !prefs.exportQuotaJson) quotaExporter.clear();
     usageLifecycle.sync(prefs);
     desktopPet?.sync();
     return prefs;
@@ -795,6 +802,7 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
   // Pre-warm launch panel / usage / quota caches immediately on sidecar startup
   // so the first rendered frame is fast and complete instead of popping in piece-by-piece.
   const startupPrefs = settingsStore.read();
+  if (!startupPrefs.exportQuotaJson) quotaExporter.clear();
   usageLifecycle.sync(startupPrefs);
   if (hasDeckUsageConsumers(startupPrefs)) refreshLaunchUsage();
   if (startupPrefs.launchPanel === true) {
