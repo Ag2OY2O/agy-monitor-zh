@@ -749,6 +749,9 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
     const wasExporting = settingsStore.read().exportQuotaJson === true;
     const prefs = settingsStore.update(data);
     if (wasExporting && !prefs.exportQuotaJson) quotaExporter.clear();
+    if (!wasExporting && prefs.exportQuotaJson && cachedQuota !== null && lastQuotaSuccessAt > 0) {
+      quotaExporter.publish(cachedQuota.quotaGroups, lastQuotaSuccessAt);
+    }
     usageLifecycle.sync(prefs);
     desktopPet?.sync();
     return prefs;

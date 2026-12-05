@@ -37,7 +37,7 @@ export function buildQuotaExport(groups, observedAt) {
         ...(resets_at === null ? {} : { resets_at }),
       });
     }
-    if (windows.length) providers.push({ name: 'Antigravity (' + name + ')', pill_name: name, updated_at, windows });
+    if (windows.length) providers.push({ name: 'Antigravity (' + name + ')', pill_name: name.split(/\s+/)[0], updated_at, windows });
   }
   return groups.length && !measured ? null : { providers };
 }

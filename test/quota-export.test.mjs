@@ -11,7 +11,7 @@ import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
 const NOW = 1_800_000_000_000;
 const RESET = new Date(NOW + 3600_000).toISOString();
 const groups = [
-  { displayName: 'Gemini Models', description: 'secret fixture', accountId: 'secret fixture', buckets: [
+  { displayName: '  Gemini Models  ', description: 'secret fixture', accountId: 'secret fixture', buckets: [
     { window: '5h', remainingFraction: 0, resetTime: RESET },
     { window: 'weekly', remaining: { case: 'remainingFraction', value: 1 }, resetTime: { seconds: '1800007200' } },
     { window: '5h', remainingFraction: null },
@@ -37,7 +37,7 @@ test('export settings are boolean, default off, translated, and desktop-only in 
 
 test('exports actual measured percentages and timestamps without forwarding extra fields', () => {
   assert.deepEqual(buildQuotaExport(groups, NOW), { providers: [
-    { name: 'Antigravity (Gemini Models)', pill_name: 'Gemini Models', updated_at: 1800000000, windows: [
+    { name: 'Antigravity (Gemini Models)', pill_name: 'Gemini', updated_at: 1800000000, windows: [
       { label: '5h', used_percentage: 100, resets_at: 1800003600 },
       { label: 'Week', used_percentage: 0, resets_at: 1800007200 },
     ] },
@@ -104,12 +104,21 @@ test('sidecar settings and existing quota refresh drive export without a new req
   await startPanel(() => ({ SidecarApp }), { ANTIGRAVITY_SIDECAR_UI_TOKEN: 'fixture' });
   const file = join(home, '.gemini', 'config', 'agy-capsule', 'quota-export.json');
   const settings = routes.get('/api/settings');
+  // Cold enable neither creates a file nor requests a quota observation.
+  settings({ exportQuotaJson: true });
+  assert.equal(requests, 0);
+  assert.equal(existsSync(file), false);
+  settings({ exportQuotaJson: false });
   // Make a real quota observation while the option is disabled.
   await inspectConversation();
   assert.equal(requests, 1);
   assert.equal(existsSync(file), false);
+  const firstObservedAt = now;
+  now += 10_000;
   settings({ exportQuotaJson: true });
   assert.equal(requests, 1, 'enabling does not request quota');
+  assert.equal(existsSync(file), true, 'warm enable immediately creates the file');
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).providers[0].updated_at, firstObservedAt / 1000);
   now += 180_000;
   const before = requests;
   const result = await inspectConversation();
@@ -123,7 +132,11 @@ test('sidecar settings and existing quota refresh drive export without a new req
   assert.equal(readFileSync(file, 'utf8'), good);
   settings({ exportQuotaJson: false });
   assert.equal(existsSync(file), false);
+  const beforeReenable = requests;
   settings({ exportQuotaJson: true });
+  assert.equal(requests, beforeReenable, 're-enabling after an error does not request quota');
+  assert.equal(readFileSync(file, 'utf8'), good, 'last successful observation is preserved on re-enable');
+  rmSync(file);
   mkdirSync(file);
   now += 180_000;
   mode = 'success';
