@@ -663,6 +663,13 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       el.style.visibility = 'hidden';
     }
   };
+  let htmlFrameVisible = true;
+  const syncHtmlFrameVisibility = visible => {
+    htmlFrameVisible = Boolean(visible);
+    try {
+      htmlFrame?.contentWindow?.postMessage({ type: 'agy-wp-visibility', visible: htmlFrameVisible && !document.hidden }, '*');
+    } catch {}
+  };
   const remove = () => {
     showNative();
     resize?.disconnect();
@@ -670,6 +677,7 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     htmlFrame?.remove();
     htmlFrame = null;
     htmlFrameKey = '';
+    htmlFrameVisible = true;
     rootLp = imgEl = imgInEl = imgOverlayEl = scrimEl = uiWrapEl = tipEl = tipTarget = null;
     host?.remove();
     host = null;
@@ -922,6 +930,7 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
           htmlFrame.className = 'img-html';
           htmlFrame.setAttribute('sandbox', 'allow-scripts');
           htmlFrame.setAttribute('referrerpolicy', 'no-referrer');
+          htmlFrame.addEventListener('load', () => syncHtmlFrameVisibility(htmlFrameVisible));
           const comma = wallpaper.url.indexOf(',');
           htmlFrame.srcdoc = comma >= 0 ? decodeBase64Utf8(wallpaper.url.slice(comma + 1)) : '';
           imgInEl.appendChild(htmlFrame);
@@ -1065,7 +1074,7 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     const layout = ['top-left', 'bottom-left', 'top-right', 'bottom-right'].includes(view.layout) ? view.layout : 'bottom-right';
     const arrangement = width < 520 ? 'horizontal-fill' : (['vertical', 'horizontal-compact', 'horizontal-fill'].includes(view.arrangement) ? view.arrangement : 'horizontal-fill');
     const styleMode = ['glass', 'dock', 'split'].includes(view.style) ? view.style : 'split';
-    if (width < 320 || free < 200) { host.style.display = 'none'; showNative(); return; }
+    if (width < 320 || free < 200) { host.style.display = 'none'; syncHtmlFrameVisibility(false); showNative(); return; }
     host.style.display = 'block';
     host.style.width = width + 'px';
     const bg = backgroundOf(scope);
@@ -1108,7 +1117,8 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     }
     const height = host.offsetHeight;
     // Centred in the free space above the composer; hidden when it would not fit.
-    if (height + 32 > free) { host.style.display = 'none'; showNative(); return; }
+    if (height + 32 > free) { host.style.display = 'none'; syncHtmlFrameVisibility(false); showNative(); return; }
+    syncHtmlFrameVisibility(true);
     hideNative(place.box, scope);
     host.style.left = Math.round(input.left - area.left + (input.width - width) / 2) + 'px';
     host.style.left = Math.round(clamp(parseFloat(host.style.left), 24, area.width - width - 24)) + 'px';
