@@ -19,7 +19,7 @@ import { createDesktopPet, isConversationId, isProjectId } from './desktop_pet.m
 import { createCdpNoticeManager } from './cdp_notice.mjs';
 import { createCloudTelemetryStore } from './cloud_telemetry.mjs';
 import { createUsageHistory } from './usage_history.mjs';
-import { createUsageLifecycle } from './usage_lifecycle.mjs';
+import { createUsageLifecycle, hasSidebarUsageConsumer, hasLaunchUsageConsumer, hasDeckUsageConsumers } from './usage_lifecycle.mjs';
 import { buildLaunchView, createWallpaperStore, launchSignature } from './launch_panel.mjs';
 import { PET_STATES, buildPetView, createPetImageStore, petSignature } from './input_pet.mjs';
 import { CURRENT_VERSION, RELEASES_URL, VERSION_ROUTE, createVersionChecker } from './version_check.mjs';
@@ -448,7 +448,7 @@ const usageHistory = createUsageHistory({
 // Conversations are scanned only while a setting shows their history.
 async function inspectUsage(prefs = settingsStore.read(), activeConversationId = '') {
   usageLifecycle.sync(prefs);
-  if (prefs.showUsageActivity !== true && prefs.showModelUsage !== true) return { enabled: false };
+  if (!hasSidebarUsageConsumer(prefs)) return { enabled: false };
   return { enabled: true, ...await usageHistory.read({ activeId: activeConversationId }) };
 }
 
@@ -472,7 +472,7 @@ async function readLaunchPanel() {
   const prefs = settingsStore.read();
   usageLifecycle.sync(prefs);
   if (prefs.launchPanel !== true) return null;
-  const needUsage = prefs.launchShowUsage !== false || prefs.launchShowHeatmap !== false || prefs.launchShowModels !== false;
+  const needUsage = hasLaunchUsageConsumer(prefs);
   if (needUsage) refreshLaunchUsage();
   const needQuota = prefs.launchShowQuota !== false;
   if (quotaManaged && Date.now() - SIDECAR_STARTED_AT < LAUNCH_WARMUP_GRACE_MS) {
@@ -796,11 +796,7 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
   // so the first rendered frame is fast and complete instead of popping in piece-by-piece.
   const startupPrefs = settingsStore.read();
   usageLifecycle.sync(startupPrefs);
-  if (startupPrefs.launchPanel === true || startupPrefs.showUsageCapsule === true) {
-    if (startupPrefs.showUsageCapsule === true || startupPrefs.launchShowUsage !== false || startupPrefs.launchShowHeatmap !== false || startupPrefs.launchShowModels !== false) {
-      refreshLaunchUsage();
-    }
-  }
+  if (hasDeckUsageConsumers(startupPrefs)) refreshLaunchUsage();
   if (startupPrefs.launchPanel === true) {
     if (startupPrefs.launchWallpaper && startupPrefs.launchWallpaper !== 'none') {
       wallpaperStore.read(startupPrefs.launchWallpaper);

@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'n
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createUsageHistory, summarizeUsage } from '../agy-capsule/sidecars/agy_capsule/usage_history.mjs';
-import { createUsageLifecycle, hasUsageConsumers } from '../agy-capsule/sidecars/agy_capsule/usage_lifecycle.mjs';
+import { createUsageLifecycle, hasUsageConsumers, hasSidebarUsageConsumer, hasLaunchUsageConsumer, hasDeckUsageConsumers } from '../agy-capsule/sidecars/agy_capsule/usage_lifecycle.mjs';
 
 const date = Date.UTC(2026, 11, 4, 12);
 const row = (id, uncached, overrides = {}) => ({
@@ -120,6 +120,28 @@ test('all and only historical usage consumers keep the shared cache alive', () =
   assert.equal(hasUsageConsumers(launchOff), false);
   for (const key of ['launchShowUsage', 'launchShowHeatmap', 'launchShowModels']) {
     assert.equal(hasUsageConsumers({ ...launchOff, [key]: true }), true);
+  }
+});
+
+test('consumer predicates preserve sidebar demand loading and deck startup prewarm', () => {
+  const off = { launchPanel: false, launchShowUsage: true, launchShowHeatmap: true, launchShowModels: true };
+  const launchOff = { launchPanel: true, launchShowUsage: false, launchShowHeatmap: false, launchShowModels: false };
+  const cases = [
+    [off, false, false, false],
+    [launchOff, false, false, false],
+    [{ ...off, showUsageActivity: true }, true, false, false],
+    [{ ...off, showModelUsage: true }, true, false, false],
+    [{ ...launchOff, showUsageCapsule: true }, false, false, true],
+    [{ launchPanel: true }, false, true, true], // unspecified launch toggles default on
+    ...['launchShowUsage', 'launchShowHeatmap', 'launchShowModels'].map(key =>
+      [{ ...launchOff, [key]: true }, false, true, true]),
+    [{ ...launchOff, showModelUsage: true, launchShowModels: true }, true, true, true],
+  ];
+  for (const [prefs, sidebar, launch, deck] of cases) {
+    assert.equal(hasSidebarUsageConsumer(prefs), sidebar);
+    assert.equal(hasLaunchUsageConsumer(prefs), launch);
+    assert.equal(hasDeckUsageConsumers(prefs), deck);
+    assert.equal(hasUsageConsumers(prefs), sidebar || deck);
   }
 });
 
