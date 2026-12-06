@@ -73,7 +73,7 @@ Shared on the third footer capsule (request failures take priority when both are
 
 ## Models
 
-Turn off **Revert to native model capsule** at the top of the Models tab to replace the footer’s model button with a panel that matches the native look. Click a model to keep your current effort level. Reverting pauses the features on this tab without changing your saved choices.
+Turn off **Revert to native model capsule** at the top of the Models tab to replace the footer’s model button with a panel that matches the native look. Click a model to keep your current effort level. The enhanced model menu also supports choosing custom agents from the host's available options. Reverting pauses the features on this tab without changing your saved choices.
 
 ☑ **Hide model tags**: Hides tag badges such as `New` and `Notice` inside the dropdown.
 
@@ -84,8 +84,6 @@ Turn off **Revert to native model capsule** at the top of the Models tab to repl
 ☑ **Customize models**: Automatically expands the list of available models so you can toggle individual models on or off (at least one model always remains visible).
 
 ☑ **Effort slider and Orchestrator capsule**: Keeps the menu open when you switch models and replaces hover submenus with a slider. Click or use the arrow keys to switch tiers immediately. Drag to preview tiers, then release to apply the selection. Shows the Orchestrator capsule when the host supports it. Right-click the slider to change animation, tick marks, or style; Orchestrator effects can follow the theme, use the command dock, or use a custom style. Turn it off to restore hover submenus.
-
-The enhanced model menu also supports choosing custom agents from the host's available options.
 
 ## Usage history
 
@@ -270,6 +268,7 @@ Browser regression tests are optional. With Playwright and Chromium installed, r
 Directions we may explore later, with no committed timeline:
 
 - **WSL and SSH remote windows**: Show capsules in WSL and SSH remote windows.
+- **Pets**: Further refine the existing pet features.
 
 ## Contributing
 
