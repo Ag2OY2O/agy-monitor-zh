@@ -269,6 +269,7 @@ Directions we may explore later, with no committed timeline:
 
 - **WSL and SSH remote windows**: Show capsules in WSL and SSH remote windows.
 - **Pets**: Further refine the existing pet features.
+- **Introductory video**: Showcase the launch panel and pets.
 
 ## Contributing
 
