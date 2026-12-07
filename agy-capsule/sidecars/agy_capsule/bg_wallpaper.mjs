@@ -304,45 +304,99 @@ export function createBgWallpaperRuntime(css) {
     let ri = Math.min(vw, Math.round(r.right));
     let b = Math.min(vh, Math.round(r.bottom));
     let radius = 0;
-    try {
-      const st = getComputedStyle(pane);
-      radius = Math.max(0, Math.min(20, Math.round(parseFloat(st.borderRadius) || 0)));
-      if (!radius) {
-        // Subtract outer wrapper padding when pane is a non-rounded layout wrapper.
-        const pl = Math.round(parseFloat(st.paddingLeft) || 0);
-        const pt = Math.round(parseFloat(st.paddingTop) || 0);
-        const pr = Math.round(parseFloat(st.paddingRight) || 0);
-        const pb = Math.round(parseFloat(st.paddingBottom) || 0);
-        if (pl > 0 && pl <= 24) l += pl;
-        if (pt > 0 && pt <= 24) t += pt;
-        if (pr > 0 && pr <= 24) ri -= pr;
-        if (pb > 0 && pb <= 24) b -= pb;
-        if (pane.firstElementChild) {
-          radius = Math.max(0, Math.min(20, Math.round(parseFloat(getComputedStyle(pane.firstElementChild).borderRadius) || 0)));
-        }
-      }
-    } catch {}
 
-    // Detect any right-side auxiliary/plugin panel (e.g. agy-capsule iframe) sitting beside the chat pane.
+    const insetByPadding = (el, rect) => {
+      let left = rect.left, top = rect.top, right = rect.right, bottom = rect.bottom, rad = 0;
+      try {
+        const st = getComputedStyle(el);
+        rad = Math.max(0, Math.min(20, Math.round(parseFloat(st.borderRadius) || 0)));
+        if (!rad) {
+          const pl = Math.round(parseFloat(st.paddingLeft) || 0);
+          const pt = Math.round(parseFloat(st.paddingTop) || 0);
+          const pr = Math.round(parseFloat(st.paddingRight) || 0);
+          const pb = Math.round(parseFloat(st.paddingBottom) || 0);
+          if (pl > 0 && pl <= 24) left += pl;
+          if (pt > 0 && pt <= 24) top += pt;
+          if (pr > 0 && pr <= 24) right -= pr;
+          if (pb > 0 && pb <= 24) bottom -= pb;
+        }
+      } catch {}
+      return { left, top, right, bottom, rad };
+    };
+
+    const paneBox = insetByPadding(pane, r);
+    l = Math.max(0, Math.round(paneBox.left));
+    t = Math.round(paneBox.top);
+    ri = Math.min(vw, Math.round(paneBox.right));
+    b = Math.min(vh, Math.round(paneBox.bottom));
+    radius = paneBox.rad;
+    if (!radius && pane.firstElementChild) {
+      try {
+        radius = Math.max(0, Math.min(20, Math.round(parseFloat(getComputedStyle(pane.firstElementChild).borderRadius) || 0)));
+      } catch {}
+    }
+
+    // Tag-agnostic discovery of ANY right-side panel (Browser webview + URL bar, Side Question,
+    // Review/Diff, Terminal, Subagent, Artifact, Plugin iframe, Split pane) sitting beside the chat pane.
+    const SKIP_PANEL = '#agy-bg-wallpaper, [role="dialog"], [role="menu"], [role="listbox"], [role="tooltip"], [popover]';
     let rightPanelTop = 0;
     let rightPanelRight = 0;
     let rightPanelBottom = 0;
-    for (const frame of document.querySelectorAll('iframe, aside, [data-side-panel], [role="complementary"]')) {
-      const fr = frame.getBoundingClientRect();
-      if (fr.width < 120 || fr.height < Math.max(200, (b - Math.max(0, t)) * 0.5)) continue;
-      if (fr.left >= ri - 36 && fr.right >= vw - 48) {
-        if (fr.top >= 32 && (!rightPanelTop || fr.top < rightPanelTop)) rightPanelTop = Math.round(fr.top);
-        rightPanelRight = Math.max(rightPanelRight, Math.min(vw, Math.round(fr.right)));
-        rightPanelBottom = Math.max(rightPanelBottom, Math.min(vh, Math.round(fr.bottom)));
+    const minPanelHeight = Math.max(180, (b - Math.max(0, t)) * 0.55);
+
+    const inspectRightCandidate = (el, depth) => {
+      if (!el || el.nodeType !== 1 || el === pane || el.contains(pane) || pane.contains(el)) return;
+      if (el.matches?.(SKIP_PANEL)) return;
+      const sr = el.getBoundingClientRect();
+      if (sr.width < 120 || sr.height < minPanelHeight) return;
+      if (sr.left < ri - 24) {
+        if (depth < 3) {
+          for (const ch of el.children) inspectRightCandidate(ch, depth + 1);
+        }
+        return;
       }
+      // Found a panel strictly to the right of the chat pane.
+      const box = insetByPadding(el, sr);
+      let top = box.top, right = box.right, bottom = box.bottom;
+      // If this wrapper is non-rounded, check if it directly wraps a single rounded inner card.
+      if (!box.rad && depth < 3) {
+        for (const ch of el.children) {
+          if (ch.matches?.(SKIP_PANEL)) continue;
+          const cr = ch.getBoundingClientRect();
+          if (cr.width >= sr.width - 32 && cr.height >= sr.height - 64) {
+            try {
+              const crad = parseFloat(getComputedStyle(ch).borderRadius) || 0;
+              if (crad >= 4) {
+                top = cr.top;
+                right = cr.right;
+                bottom = cr.bottom;
+                if (!radius) radius = Math.max(0, Math.min(20, Math.round(crad)));
+                break;
+              }
+            } catch {}
+          }
+        }
+      }
+      if (top >= 28 && (!rightPanelTop || top < rightPanelTop)) rightPanelTop = Math.round(top);
+      rightPanelRight = Math.max(rightPanelRight, Math.min(vw, Math.round(right)));
+      rightPanelBottom = Math.max(rightPanelBottom, Math.min(vh, Math.round(bottom)));
+    };
+
+    // Walk up from pane.parentElement (even into a 3-column [leftSidebar, chat, rightPanel] row);
+    // inspectRightCandidate strictly requires sr.left >= ri - 24 so the left sidebar is never included.
+    let anc = pane.parentElement;
+    for (let up = 0; up < 8 && anc && anc !== document.documentElement; up++) {
+      for (const sib of anc.children) inspectRightCandidate(sib, 0);
+      if (anc === document.body) break;
+      anc = anc.parentElement;
     }
 
-    if (rightPanelRight > 0) {
-      ri = Math.max(ri, rightPanelRight);
+    if (rightPanelRight > ri) {
+      ri = rightPanelRight;
       if (rightPanelBottom > 0) b = Math.min(b, rightPanelBottom);
     }
 
-    // Exclude the conversation titlebar & right-panel header row from the inner frame.
+    // Exclude the top titlebar & tab strip from the inner frame.
     if (rightPanelTop > t + 8 && rightPanelTop <= 104) {
       t = rightPanelTop;
     } else if (t < 48) {
@@ -385,6 +439,7 @@ export function createBgWallpaperRuntime(css) {
       if (pane && typeof ResizeObserver === 'function') {
         resizeObserver = new ResizeObserver(scheduleClipUpdate);
         resizeObserver.observe(pane);
+        if (pane.parentElement && pane.parentElement !== document.body) resizeObserver.observe(pane.parentElement);
       }
     }
 
