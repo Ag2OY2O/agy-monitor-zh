@@ -6,7 +6,7 @@ import { createMotionThemes } from './motion_themes.mjs';
 import { createVersionPanel } from './version_ui.mjs';
 import { BUBBLE_COLOR_PRESETS } from './bubble_colors.mjs';
 
-export const PANEL_VERSION = 176;
+export const PANEL_VERSION = 177;
 const presentation = createPresentation();
 
 const PV_SVG = {
@@ -539,7 +539,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .nowrap { white-space: nowrap; }
     .settings-scope { display: flex; align-items: center; gap: 7px; margin-top: 12px; padding: 6px 0 4px; font-size: 13px; font-weight: 600; color: var(--foreground, #ebebeb); letter-spacing: .01em; }
     .settings-scope::before { content: ''; width: 3px; height: 13px; border-radius: 2px; background: var(--agy-theme-accent, #3b82f6); flex: none; }
-    #sidebar-settings > .settings-scope[data-settings-scope] { cursor: pointer; user-select: none; margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13.5px; font-weight: 600; background: color-mix(in srgb, var(--foreground, #ebebeb) 5.5%, var(--background, #141414)); border: 1px solid color-mix(in srgb, var(--border, rgba(142,142,147,.28)) 65%, transparent); transition: background .12s ease, border-color .12s ease; }
+    #sidebar-settings > .settings-scope[data-settings-scope] { cursor: pointer; user-select: none; margin-top: 7px; padding: 5px 8px; border-radius: 6px; font-size: 13px; font-weight: 600; line-height: 1.3; background: color-mix(in srgb, var(--foreground, #ebebeb) 5.5%, var(--background, #141414)); border: 1px solid color-mix(in srgb, var(--border, rgba(142,142,147,.26)) 60%, transparent); transition: background .12s ease, border-color .12s ease; }
     #sidebar-settings > .settings-scope[data-settings-scope]::before { display: none; }
     #sidebar-settings > .settings-scope[data-settings-scope]:hover { background: color-mix(in srgb, var(--foreground, #ebebeb) 8.5%, var(--background, #141414)); border-color: color-mix(in srgb, var(--border, rgba(142,142,147,.42)) 85%, transparent); }
     #sidebar-settings > .settings-scope[data-settings-scope]:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
@@ -547,17 +547,15 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     #sidebar-settings > .settings-scope[data-settings-scope]:hover::after { opacity: .9; }
     #sidebar-settings > .settings-scope[data-settings-scope][data-collapsed="true"]::after { transform: translateY(0) rotate(-45deg); }
     #sidebar-settings > [data-scope-hidden="true"] { display: none !important; }
-    .settings-scope-has-toggles { gap: 8px; }
+    .settings-scope-has-toggles { gap: 10px; }
     .settings-scope-has-toggles > .settings-scope-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .settings-scope-has-toggles > .scope-toggles { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--background, #141414) 72%, transparent); border: 1px solid color-mix(in srgb, var(--border, rgba(142,142,147,.28)) 65%, transparent); flex: none; }
-    .scope-toggle { display: inline-flex; align-items: center; justify-content: center; min-width: 0; height: 20px; padding: 0 7px; gap: 4px; border-radius: 999px; border: 0; background: transparent; color: var(--muted-foreground, #a2a2a9); font-family: inherit; font-size: 11.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; transition: background .12s ease, color .12s ease, opacity .12s ease, transform .08s ease; }
-    .scope-toggle:hover { background: color-mix(in srgb, var(--foreground, #ebebeb) 7%, transparent); color: var(--foreground, #ebebeb); }
-    .scope-toggle:active { transform: scale(.97); }
+    .settings-scope-has-toggles > .scope-toggles { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+    .scope-toggle { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 5px; border: 0; border-radius: 4px; background: transparent; color: var(--muted-foreground, #a2a2a9); font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; transition: background .12s ease, color .12s ease, opacity .12s ease; }
+    .scope-toggle:hover { background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); color: var(--foreground, #ebebeb); opacity: 1; }
     .scope-toggle:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
-    .scope-toggle[data-active="true"] { background: color-mix(in srgb, var(--foreground, #ebebeb) 11%, var(--background, #141414)); color: var(--foreground, #ebebeb); }
-    .scope-toggle[data-active="false"] { opacity: .6; }
-    .scope-toggle::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--agy-theme-accent, #3b82f6); flex: none; }
-    .scope-toggle[data-active="false"]::before { background: currentColor; opacity: .45; }
+    .scope-toggle[data-active="true"] { color: color-mix(in srgb, var(--foreground, #ebebeb) 88%, transparent); }
+    .scope-toggle[data-active="true"]::after { content: "✓"; font-size: 11px; font-weight: 600; color: var(--agy-theme-accent, #3b82f6); }
+    .scope-toggle[data-active="false"] { opacity: .42; }
     [data-surface-dim="true"] { opacity: .45; }
     @media(prefers-reduced-motion:reduce) { #sidebar-settings > .settings-scope[data-settings-scope]::after { transition: none; } }
     .settings-scope.metric-setting { position: relative; }
