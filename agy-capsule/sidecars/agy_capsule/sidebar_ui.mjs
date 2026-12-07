@@ -1056,6 +1056,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .pv-launch-card { display: flex; flex-direction: column; gap: 9px; }
     .pv-launch-card[hidden] { display: none; }
     .pv-launch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .pv-launch-row.metric-setting { position: relative; }
     .pv-launch-col { display: flex; flex-direction: column; gap: 5px; }
     .pv-launch-row[hidden] { display: none; }
     .pv-launch-subrow { padding-left: 12px; margin-left: 4px; border-left: 2px solid var(--border, #444); }
@@ -1643,13 +1644,14 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     <div class="settings-scope" data-settings-scope="wallpaper" data-i18n="bgWallpaperSection"></div>
     ${renderCheckCard({ id: 'setting-bg-wallpaper', key: 'bgWallpaperEnabled', checked: DEFAULT_SETTINGS.bgWallpaperEnabled })}
     <div class="setting-card pv-launch-card" id="setting-bg-wallpaper-options"${DEFAULT_SETTINGS.bgWallpaperEnabled ? '' : ' hidden'} data-input-setting="bgFocusX">
-      <div class="pv-launch-row" data-setting-card="bgWallpaper" data-input-setting="bgFocusY">
-        <span class="setting-label" data-i18n="bgWallpaper"></span>
+      <div class="pv-launch-row metric-setting" data-setting-card="bgWallpaper" data-input-setting="bgFocusY">
+        <span class="setting-head pv-bubble-left"><span class="setting-label" data-i18n="bgWallpaper"></span><span class="setting-help-dot" aria-hidden="true">?</span></span>
         <span class="pv-launch-note" id="setting-bg-wallpaper-note" role="status" hidden></span>
         <span class="pv-launch-actions" data-input-setting="bgImageZoom">
-          <label class="pv-launch-btn"><input id="setting-bg-wallpaper-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" /><span data-i18n="bgWallpaperPick"></span></label>
+          <label class="pv-launch-btn"><input id="setting-bg-wallpaper-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="help-bg-wallpaper" /><span data-i18n="bgWallpaperPick"></span></label>
           <button type="button" class="pv-launch-btn" id="setting-bg-wallpaper-crop" hidden><span data-i18n="bgWallpaperCrop"></span></button>
         </span>
+        <div class="metric-help" id="help-bg-wallpaper" role="tooltip" data-i18n="bgWallpaperHint"></div>
       </div>
       <div class="pv-wp-grid" id="bg-wallpaper-grid" hidden></div>
       <div class="pv-launch-row">
@@ -1671,7 +1673,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
           <span class="pv-launch-end pv-launch-lo">0px</span><input name="bgBlur" type="range" min="0" max="24" step="1" /><span class="pv-bg-val" id="bg-blur-val">0px</span>
         </label>
       </div>
-      <div class="pv-launch-note" data-i18n="bgWallpaperHint"></div>
     </div>
 
     <div class="settings-scope" data-settings-scope="pet" data-i18n="inputPetSection"></div>

@@ -240,6 +240,7 @@ export function createBgWallpaperRuntime(css) {
   let themeObserver = null;
   let resizeObserver = null;
   let observedInner = null;
+  let observedLaunch = null;
   let resizeBound = false;
   let rafId = 0;
 
@@ -418,28 +419,67 @@ export function createBgWallpaperRuntime(css) {
     return { l, t, ri, b, vw, vh, radius };
   };
 
+  const roundedRectPath = (l, t, ri, b, rad) => {
+    const w = ri - l;
+    const h = b - t;
+    if (w <= 0 || h <= 0) return '';
+    const r = Math.max(0, Math.min(rad, Math.floor(w / 2), Math.floor(h / 2)));
+    return r > 0
+      ? `M ${l + r} ${t} H ${ri - r} A ${r} ${r} 0 0 1 ${ri} ${t + r} V ${b - r} A ${r} ${r} 0 0 1 ${ri - r} ${b} H ${l + r} A ${r} ${r} 0 0 1 ${l} ${b - r} V ${t + r} A ${r} ${r} 0 0 1 ${l + r} ${t} Z`
+      : `M ${l} ${t} H ${ri} V ${b} H ${l} Z`;
+  };
+
+  const measureLaunchPanelCutout = () => {
+    const host = document.querySelector('[data-agy-launch-panel]');
+    if (!host || host.style.display === 'none') return null;
+    const card = host.shadowRoot?.querySelector('.lp') || host;
+    const cr = card.getBoundingClientRect();
+    if (cr.width < 80 || cr.height < 60) return null;
+    let rad = 14;
+    try { rad = Math.max(0, Math.min(28, Math.round(parseFloat(getComputedStyle(card).borderRadius) || 0))); } catch {}
+    const path = roundedRectPath(Math.round(cr.left), Math.round(cr.top), Math.round(cr.right), Math.round(cr.bottom), rad);
+    return path ? { card, path } : null;
+  };
+
   const updateClipPaths = () => {
     if (!outerLayer || !innerLayer || !currentView) return;
+    const vw = window.innerWidth || 1200;
+    const vh = window.innerHeight || 800;
     const innerOp = Math.max(0, Math.min(100, currentView.innerOpacity)) / 100;
     const outerOp = Math.max(0, Math.min(100, currentView.outerOpacity)) / 100;
+    const lpCutout = measureLaunchPanelCutout();
+    const lpCard = lpCutout?.card || null;
 
-    // If inner & outer share the same opacity, a single full-window layer needs zero clip math.
+    // If inner & outer share the same opacity, a single full-window layer needs only a launch-panel cutout (if visible).
     if (innerOp === outerOp) {
+      if (lpCard !== observedLaunch || observedInner !== null) {
+        resizeObserver?.disconnect();
+        observedInner = null;
+        observedLaunch = lpCard;
+        if (lpCard && typeof ResizeObserver === 'function') {
+          resizeObserver = new ResizeObserver(scheduleClipUpdate);
+          resizeObserver.observe(lpCard);
+        }
+      }
       outerLayer.style.display = outerOp > 0 ? 'block' : 'none';
       outerLayer.style.opacity = String(outerOp);
-      outerLayer.style.clipPath = 'none';
+      outerLayer.style.clipPath = lpCutout ? `path(evenodd, "M 0 0 H ${vw} V ${vh} H 0 Z ${lpCutout.path}")` : 'none';
       innerLayer.style.display = 'none';
       return;
     }
 
     const pane = findInnerPane();
-    if (pane !== observedInner) {
+    if (pane !== observedInner || lpCard !== observedLaunch) {
       resizeObserver?.disconnect();
       observedInner = pane;
-      if (pane && typeof ResizeObserver === 'function') {
+      observedLaunch = lpCard;
+      if ((pane || lpCard) && typeof ResizeObserver === 'function') {
         resizeObserver = new ResizeObserver(scheduleClipUpdate);
-        resizeObserver.observe(pane);
-        if (pane.parentElement && pane.parentElement !== document.body) resizeObserver.observe(pane.parentElement);
+        if (pane) {
+          resizeObserver.observe(pane);
+          if (pane.parentElement && pane.parentElement !== document.body) resizeObserver.observe(pane.parentElement);
+        }
+        if (lpCard) resizeObserver.observe(lpCard);
       }
     }
 
@@ -447,23 +487,20 @@ export function createBgWallpaperRuntime(css) {
       const op = Math.max(innerOp, outerOp);
       outerLayer.style.display = op > 0 ? 'block' : 'none';
       outerLayer.style.opacity = String(op);
-      outerLayer.style.clipPath = 'none';
+      outerLayer.style.clipPath = lpCutout ? `path(evenodd, "M 0 0 H ${vw} V ${vh} H 0 Z ${lpCutout.path}")` : 'none';
       innerLayer.style.display = 'none';
       return;
     }
 
-    const { l, t, ri, b, vw, vh, radius } = measureInnerBox(pane);
+    const { l, t, ri, b, radius } = measureInnerBox(pane);
+    const innerHole = roundedRectPath(l, t, ri, b, radius);
 
     if (outerOp > 0) {
       outerLayer.style.display = 'block';
       outerLayer.style.opacity = String(outerOp);
       // Full viewport minus the exact rounded-corner inner rectangle (path evenodd cutout)
       // so the 4 corner crescents seamlessly belong to the outer frame with zero gap.
-      const rad = Math.max(0, Math.min(radius, Math.floor((ri - l) / 2), Math.floor((b - t) / 2)));
-      const hole = rad > 0
-        ? `M ${l + rad} ${t} H ${ri - rad} A ${rad} ${rad} 0 0 1 ${ri} ${t + rad} V ${b - rad} A ${rad} ${rad} 0 0 1 ${ri - rad} ${b} H ${l + rad} A ${rad} ${rad} 0 0 1 ${l} ${b - rad} V ${t + rad} A ${rad} ${rad} 0 0 1 ${l + rad} ${t} Z`
-        : `M ${l} ${t} H ${ri} V ${b} H ${l} Z`;
-      outerLayer.style.clipPath = `path(evenodd, "M 0 0 H ${vw} V ${vh} H 0 Z ${hole}")`;
+      outerLayer.style.clipPath = `path(evenodd, "M 0 0 H ${vw} V ${vh} H 0 Z ${innerHole}")`;
     } else {
       outerLayer.style.display = 'none';
     }
@@ -471,7 +508,9 @@ export function createBgWallpaperRuntime(css) {
     if (innerOp > 0) {
       innerLayer.style.display = 'block';
       innerLayer.style.opacity = String(innerOp);
-      innerLayer.style.clipPath = `inset(${t}px ${Math.max(0, vw - ri)}px ${Math.max(0, vh - b)}px ${l}px round ${radius}px)`;
+      innerLayer.style.clipPath = lpCutout
+        ? `path(evenodd, "${innerHole} ${lpCutout.path}")`
+        : `inset(${t}px ${Math.max(0, vw - ri)}px ${Math.max(0, vh - b)}px ${l}px round ${radius}px)`;
     } else {
       innerLayer.style.display = 'none';
     }
@@ -520,6 +559,7 @@ export function createBgWallpaperRuntime(css) {
     resizeObserver?.disconnect();
     resizeObserver = null;
     observedInner = null;
+    observedLaunch = null;
     if (resizeBound) {
       resizeBound = false;
       window.removeEventListener('resize', scheduleClipUpdate);
