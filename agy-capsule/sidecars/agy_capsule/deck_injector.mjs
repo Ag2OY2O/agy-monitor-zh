@@ -256,6 +256,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         }
         #deck-metrics-strip button.dk-pill[data-el="modelPicker"] .dk-mp-name { color: inherit; }
         #deck-metrics-strip button.dk-pill[data-el="modelPicker"] .dk-mp-effort { color: inherit; opacity: 0.7; font-weight: 350; }
+        #deck-metrics-strip button.dk-pill[data-el="modelPicker"] .dk-mp-orch-ico { width: 13px; height: 13px; flex-shrink: 0; display: block; opacity: 0.68; }
         #deck-metrics-strip button.dk-pill[data-el="modelPicker"] .dk-mp-down { width: 14px; height: 14px; flex-shrink: 0; display: block; }
         #deck-metrics-strip button.dk-pill[data-el="modelPicker"]:hover,
         #deck-metrics-strip button.dk-pill[data-el="modelPicker"]:focus-visible,
