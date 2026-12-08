@@ -1751,6 +1751,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     const u = !childAnchor ? d.updateState : null;
     const uUi = root._updateUi;
     if (uUi) { uUi.latestData = u; uUi.latestLabels = labels; }
+    const showUpdateCapsule = d.prefs?.showUpdateCapsule !== false;
     const showUpdate = Boolean(u?.update);
     const install = u?.install || null;
     const checkResult = u?.checkResult || null;
@@ -1758,9 +1759,9 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
       : u?.checking ? 'checking'
       : checkResult?.status === 'error' ? 'check-error'
       : checkResult?.status === 'current' ? 'current' : '';
-    updateCapsuleVisible = Boolean(!childAnchor && uState);
+    updateCapsuleVisible = Boolean(!childAnchor && showUpdateCapsule && uState);
     grpUpdate.hidden = !updateCapsuleVisible;
-    grpUpdate.dataset.updateState = uState || 'none';
+    grpUpdate.dataset.updateState = updateCapsuleVisible ? (uState || 'none') : 'none';
     if (updateCapsuleVisible) {
       const updGet = name => grpUpdate.querySelector(`[data-upd="${name}"]`);
       const setTxt = (el, val) => { if (el && el.textContent !== val) el.textContent = val; };

@@ -468,15 +468,15 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .version-panel { max-width: 1120px; margin: 0 auto 10px; font-size: 12.5px; color: var(--foreground, #ebebeb); container: version / inline-size; --version-link: color-mix(in srgb, #2b7fff 48%, var(--foreground, #ebebeb)); }
     .sidebar-nav:has(.sidebar-tabs:is([data-view="stats"], [data-view="fx"])) + .version-panel .version-line { display: none; }
     .sidebar-nav:has(.sidebar-tabs:is([data-view="stats"], [data-view="fx"])) + .version-panel:not(:has(#version-notice:not([hidden]))) { display: none; }
-    .version-line { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+    .version-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; }
     #version-number { color: var(--muted-foreground, #a2a2a9); font-variant-numeric: tabular-nums; }
-    .version-controls { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+    .version-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; }
     .version-controls > .pv-swatch { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground, #a2a2a9); white-space: nowrap; font-size: 12px; font-weight: 400; line-height: 1; transition: background .12s ease, color .12s ease, opacity .12s ease, transform .08s ease; }
     .version-controls > .pv-swatch:hover:not(:disabled) { background: var(--secondary, #303034); color: var(--foreground, #ebebeb); }
     .version-controls > .pv-swatch:active:not(:disabled) { transform: scale(.97); }
-    #version-notify[data-active="false"] { opacity: .65; }
-    #version-notify::after { content: "✓"; font-size: 12px; font-weight: 600; line-height: 1; }
-    #version-notify[data-active="false"]::after { content: "×"; font-size: 14px; font-weight: 500; }
+    #version-notify[data-active="false"], #version-capsule[data-active="false"] { opacity: .65; }
+    #version-notify::after, #version-capsule::after { content: "✓"; font-size: 12px; font-weight: 600; line-height: 1; }
+    #version-notify[data-active="false"]::after, #version-capsule[data-active="false"]::after { content: "×"; font-size: 14px; font-weight: 500; }
     .version-panel button:disabled { opacity: .55; cursor: default; }
     .version-panel :is(button, a):focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
     .version-feedback { margin: 0; line-height: 1.5; }
@@ -1220,6 +1220,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       <strong id="version-number">${CURRENT_VERSION ? 'v' + CURRENT_VERSION : '—'}</strong>
       <div class="version-controls">
         <button type="button" class="pv-swatch" id="version-notify" aria-pressed="${DEFAULT_SETTINGS.notifyUpdates}" data-active="${DEFAULT_SETTINGS.notifyUpdates}" data-toggle-setting="notifyUpdates"></button>
+        ${!ide ? `<button type="button" class="pv-swatch" id="version-capsule" aria-pressed="${DEFAULT_SETTINGS.showUpdateCapsule}" data-active="${DEFAULT_SETTINGS.showUpdateCapsule}" data-toggle-setting="showUpdateCapsule"></button>` : ''}
         <button type="button" class="pv-swatch" id="version-check" aria-describedby="version-status"></button>
       </div>
     </div>
