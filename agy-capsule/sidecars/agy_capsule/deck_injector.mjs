@@ -1751,7 +1751,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     const u = !childAnchor ? d.updateState : null;
     const uUi = root._updateUi;
     if (uUi) { uUi.latestData = u; uUi.latestLabels = labels; }
-    const showUpdateCapsule = d.prefs?.showUpdateCapsule !== false;
+    const showUpdateCapsule = d.prefs?.notifyUpdates === true && d.prefs?.showUpdateCapsule !== false;
     const showUpdate = Boolean(u?.update);
     const install = u?.install || null;
     const checkResult = u?.checkResult || null;

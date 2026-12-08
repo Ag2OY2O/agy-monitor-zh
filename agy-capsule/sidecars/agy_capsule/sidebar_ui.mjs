@@ -6,7 +6,7 @@ import { createMotionThemes } from './motion_themes.mjs';
 import { createVersionPanel } from './version_ui.mjs';
 import { BUBBLE_COLOR_PRESETS } from './bubble_colors.mjs';
 
-export const PANEL_VERSION = 177;
+export const PANEL_VERSION = 178;
 const presentation = createPresentation();
 
 const PV_SVG = {

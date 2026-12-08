@@ -213,6 +213,46 @@ test('the version notification and footer capsule settings default on for old se
   assert.equal(reopened.update({ showUpdateCapsule: true }).showUpdateCapsule, true);
 });
 
+test('turning off update alerts hides every footer update state without changing the capsule choice', () => {
+  const source = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/server.mjs', import.meta.url), 'utf8');
+  const readStateSource = source.match(/function readUpdateState\(\) \{[\s\S]*?\n\}/)[0];
+  const prefs = { notifyUpdates: true, showUpdateCapsule: true };
+  const flow = {
+    update: { manual: true, latestVersion: '2.0.0' },
+    manualBusy: true,
+    manualResult: { status: 'update' },
+    installResult: { status: 'updating' },
+    dismissedVersion: null,
+  };
+  let checks = 0;
+  const readState = new Function('settingsStore', 'updateFlow', 'triggerAutoVersionCheck', 'isUpdateInstalling',
+    'CURRENT_VERSION', 'RELEASES_URL', 'diagnosticSystem', `return (${readStateSource});`)(
+    { read: () => prefs }, flow, () => { checks++; },
+    () => ['updating', 'updated'].includes(flow.installResult?.status), '1.0.0', '', 'win32');
+  assert.equal(readState().state.update, flow.update);
+  assert.equal(checks, 1);
+  prefs.notifyUpdates = false;
+  for (const result of [{ status: 'updating' }, { status: 'updated' }, { status: 'error' }, null]) {
+    flow.installResult = result;
+    const { state } = readState();
+    assert.equal(state.showUpdateCapsule, false);
+    assert.equal(state.checking, false);
+    assert.equal(state.checkResult, null);
+    assert.equal(state.update, null);
+    assert.equal(state.install, null);
+    assert.equal(prefs.showUpdateCapsule, true);
+  }
+  assert.equal(checks, 1, 'turning alerts off must not start automatic checks');
+  prefs.notifyUpdates = true;
+  assert.equal(readState().state.update, flow.update, 're-enabling alerts restores the opted-in capsule');
+  prefs.showUpdateCapsule = false;
+  prefs.notifyUpdates = false;
+  readState();
+  prefs.notifyUpdates = true;
+  assert.equal(readState().state.update, null, 're-enabling alerts keeps an opted-out capsule hidden');
+  assert.equal(prefs.showUpdateCapsule, false);
+});
+
 test('sidebar renders all three languages, dismisses automatic prompts and reports manual results even after opt-out', async () => {
   const ids = ['check', 'notify', 'capsule', 'status', 'notice', 'available', 'release', 'dismiss', 'update',
     'copy-diagnostics', 'copy-prompt', 'copy-status', 'diagnostics'];
@@ -270,9 +310,25 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
   assert.equal(nodes.notify.textContent, 'Update alerts');
   assert.equal(nodes.notify.dataset.active, 'true');
   assert.equal(nodes.notify.attributes['aria-pressed'], 'true');
-  assert.equal(nodes.capsule.textContent, 'Capsule');
+  assert.equal(nodes.capsule.textContent, 'Update capsule');
   assert.equal(nodes.capsule.dataset.active, 'true');
   assert.equal(nodes.capsule.attributes['aria-pressed'], 'true');
+  for (const preference of [true, false]) {
+    setLanguage('en', true, preference);
+    assert.equal(nodes.capsule.disabled, false);
+    setLanguage('en', false);
+    assert.equal(nodes.capsule.disabled, true);
+    assert.equal(nodes.capsule.dataset.active, 'false');
+    assert.equal(nodes.capsule.attributes['aria-pressed'], 'false');
+    assert.equal(capsuleState, preference, 'disabling alerts preserves the saved capsule choice');
+    nodes.capsule.click();
+    assert.deepEqual(saved, [], 'the disabled capsule control cannot change the saved choice');
+    setLanguage('en', true);
+    assert.equal(nodes.capsule.disabled, false);
+    assert.equal(nodes.capsule.dataset.active, String(preference));
+    assert.equal(nodes.capsule.attributes['aria-pressed'], String(preference));
+  }
+  setLanguage('en', true, true);
   await panel.checkAutomatically();
   assert.equal(nodes.available.textContent, '1.0.0 → 2.0.0');
   assert.equal(nodes.release.href, update.releaseUrl);
