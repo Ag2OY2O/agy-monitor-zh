@@ -696,9 +696,12 @@ test('panelTransparency and Day/Night panelBgLight/panelBgDark validate, persist
     querySelector: () => null,
     querySelectorAll: () => [],
   };
-  const lightSurface = ui.panelSurface({ ...DEFAULT_SETTINGS, panelTransparency: 30, panelBgLight: '#ffffff', panelBgDark: '#1e1b4b' }, false);
+  const lightSurface = ui.panelSurface({ ...DEFAULT_SETTINGS, panelTransparency: '30', panelBgLight: '#ffffff', panelBgDark: '#1e1b4b' }, false);
   assert.equal(lightSurface.bg, 'rgba(255, 255, 255, 0.70)');
   assert.equal(lightSurface.contrast, 'light');
+  const translucentDarkOnLight = ui.panelSurface({ ...DEFAULT_SETTINGS, panelTransparency: 60, panelBgLight: '#1e1b4b' }, false);
+  assert.equal(translucentDarkOnLight.bg, 'rgba(30, 27, 75, 0.40)');
+  assert.equal(translucentDarkOnLight.contrast, '', 'does not force white text when translucent tint composites light over light IDE');
   const darkSurface = ui.panelSurface({ ...DEFAULT_SETTINGS, panelTransparency: 30, panelBgLight: '#ffffff', panelBgDark: '#1e1b4b' }, true);
   assert.equal(darkSurface.bg, 'rgba(30, 27, 75, 0.70)');
   assert.equal(darkSurface.contrast, 'dark');
@@ -725,4 +728,9 @@ test('panelTransparency and Day/Night panelBgLight/panelBgDark validate, persist
   assert.ok(UI_HTML.includes('data-setting-card="launchInfoTransparency"'));
   assert.ok(UI_HTML.includes('class="pv-launch-mod-inline"'));
   assert.ok(!UI_HTML.includes('data-pick-setting="panelBgColor"'));
+  assert.ok(UI_HTML.includes("control.name === 'launchModelsStyle' && prefs.launchShowModels === false"), 'keeps model style dropdown disabled when models toggle is off');
+  assert.ok(UI_HTML.includes('body[data-panel-contrast="dark"] :is(.usage-calendar, .usage-tooltip, .metric-help) { --background: #141414; --card: #222225;'));
+
+  const deckSrc = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/deck_injector.mjs', import.meta.url), 'utf8');
+  assert.ok(deckSrc.includes('#deck-metrics-strip[data-panel-contrast="dark"] :is(.dk-pop, .dk-model-options, .dk-model-sub, .dk-model-tiers, .dk-model-tip, .ces-set, .usage-calendar, .usage-tooltip) {\n          --background: #141414;\n          --card: #222225;') || deckSrc.includes('#deck-metrics-strip[data-panel-contrast="dark"] :is(.dk-pop, .dk-model-options, .dk-model-sub, .dk-model-tiers, .dk-model-tip, .ces-set, .usage-calendar, .usage-tooltip) {\r\n          --background: #141414;\r\n          --card: #222225;'));
 });

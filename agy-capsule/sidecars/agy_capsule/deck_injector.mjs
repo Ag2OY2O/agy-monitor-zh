@@ -207,11 +207,11 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   if (host.getAttribute('translate') !== 'no') host.setAttribute('translate', 'no');
 
   // Upgrade or initialize DOM structure in-place
-  if (root.getAttribute('data-deck-ver') !== '154') {
+  if (root.getAttribute('data-deck-ver') !== '155') {
     release(root);
     root._pinnedGroup = null;
     root.removeAttribute('data-pinned');
-    root.setAttribute('data-deck-ver', '154');
+    root.setAttribute('data-deck-ver', '155');
     root._speedActivity = null;
     root._motionPrev = null;
     root.style.cssText = [
@@ -275,6 +275,8 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         :host([data-panel-animation="slow"]) { --dk-pop-anim: dk-pop-in 0.30s cubic-bezier(0.16, 1, 0.3, 1); }
         :host([data-panel-animation="none"]) { --dk-pop-anim: none; }
         #deck-metrics-strip[data-panel-contrast="dark"] :is(.dk-pop, .dk-model-options, .dk-model-sub, .dk-model-tiers, .dk-model-tip, .ces-set, .usage-calendar, .usage-tooltip) {
+          --background: #141414;
+          --card: #222225;
           --foreground: #ebebeb;
           --secondary-foreground: #e4e4e7;
           --muted-foreground: #a1a1aa;
@@ -282,6 +284,8 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
           --secondary: rgba(255, 255, 255, 0.10);
         }
         #deck-metrics-strip[data-panel-contrast="light"] :is(.dk-pop, .dk-model-options, .dk-model-sub, .dk-model-tiers, .dk-model-tip, .ces-set, .usage-calendar, .usage-tooltip) {
+          --background: #ffffff;
+          --card: #f4f4f5;
           --foreground: #18181b;
           --secondary-foreground: #27272a;
           --muted-foreground: #71717a;
@@ -1697,15 +1701,19 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   }
   const labels = presentation.apply(root, d.prefs);
   if (!childAnchor && typeof presentation.panelSurface === 'function') {
-    const surface = presentation.panelSurface(d.prefs);
+    const surface = presentation.panelSurface(d.prefs, undefined, root);
     const docStyle = document.documentElement?.style;
     if (docStyle) {
-      if (surface.bg) docStyle.setProperty('--agy-panel-bg', surface.bg);
-      else docStyle.removeProperty('--agy-panel-bg');
-      if (surface.blur) docStyle.setProperty('--agy-panel-blur', surface.blur);
-      else docStyle.removeProperty('--agy-panel-blur');
-      if (surface.fg) docStyle.setProperty('--agy-panel-fg', surface.fg);
-      else docStyle.removeProperty('--agy-panel-fg');
+      for (const [prop, val] of [
+        ['--agy-panel-bg', surface.bg],
+        ['--agy-panel-bg-solid', surface.bgSolid],
+        ['--agy-panel-bg-menu', surface.bgMenu],
+        ['--agy-panel-blur', surface.blur],
+        ['--agy-panel-fg', surface.fg],
+      ]) {
+        if (val) docStyle.setProperty(prop, val);
+        else docStyle.removeProperty(prop);
+      }
     }
   }
   const showSessionCapsule = d.prefs?.showSessionCapsule !== false;
@@ -2985,7 +2993,7 @@ function installRuntime(owner, hash) {
       launchPanel.dispose();
       bgWallpaper.dispose();
       inputPet.dispose();
-      for (const prop of ['--agy-panel-bg', '--agy-panel-blur', '--agy-panel-fg']) document.documentElement?.style?.removeProperty(prop);
+      for (const prop of ['--agy-panel-bg', '--agy-panel-bg-solid', '--agy-panel-bg-menu', '--agy-panel-blur', '--agy-panel-fg']) document.documentElement?.style?.removeProperty(prop);
       for (const [footer, entry] of [...mainHosts]) removeMain(footer, entry);
       for (const [anchor, entry] of [...childHosts]) removeChild(anchor, entry);
       if (globalThis.__agyCapsuleDeck === api) {

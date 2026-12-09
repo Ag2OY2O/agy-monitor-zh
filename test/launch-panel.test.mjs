@@ -182,4 +182,7 @@ test('launchInfoTransparency validates 0-100, propagates into view signature, an
   const { code } = buildRuntimeBundle(1);
   assert.ok(code.includes("if (card.classList?.contains('bare')) return null;"), 'bg wallpaper does not punch cutout behind bare info card');
   assert.ok(code.includes('const minHeight = hasWallpaper && view.height'), 'bare mode does not stretch empty minHeight');
+  assert.ok(LAUNCH_PANEL_CSS.includes('.lp.bare.arr-fill:not(.has-heat) .row3>.sbox{min-width:170px}'), 'only applies wide row3 min-width when fill heat chart is absent');
+  assert.ok(LAUNCH_PANEL_CSS.includes('.lp.bare .hm{width:var(--lp-hm-w,auto);max-width:100%}'), 'respects explicit heatmap column width in compact bare mode');
+  assert.ok(code.includes('const isRowBand = isFill || (hasImage && isCompactH'), 'keeps bare layout independent of wallpaper style when no image');
 });

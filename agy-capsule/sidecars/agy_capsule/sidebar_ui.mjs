@@ -6,7 +6,7 @@ import { createMotionThemes } from './motion_themes.mjs';
 import { createVersionPanel } from './version_ui.mjs';
 import { BUBBLE_COLOR_PRESETS } from './bubble_colors.mjs';
 
-export const PANEL_VERSION = 183;
+export const PANEL_VERSION = 184;
 const presentation = createPresentation();
 
 const PV_SVG = {
@@ -897,8 +897,8 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .usage-bar[data-usage-tip]:hover, .usage-bar[data-usage-tip][data-tip-active] { background: color-mix(in srgb, var(--foreground, #ebebeb) 7%, transparent); }
     .usage-bar[data-usage-tip]:hover .usage-bar-stack, .usage-bar[data-usage-tip][data-tip-active] .usage-bar-stack { filter: brightness(1.12); }
     .usage-tooltip { position: fixed; top: 0; left: 0; z-index: 60; pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(296px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.32)) 90%, transparent); background: var(--agy-panel-bg, color-mix(in srgb, var(--card, #222225) 96%, var(--background, #141414))); color: var(--foreground, #ebebeb); box-shadow: 0 6px 20px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .22); font-size: 11.5px; line-height: 1.45; font-variant-numeric: tabular-nums; backdrop-filter: var(--agy-panel-blur, blur(8px)); -webkit-backdrop-filter: var(--agy-panel-blur, blur(8px)); }
-    body[data-panel-contrast="dark"] :is(.usage-calendar, .usage-tooltip, .metric-help) { --foreground: #ebebeb; --muted-foreground: #a1a1aa; --border: rgba(255, 255, 255, 0.14); }
-    body[data-panel-contrast="light"] :is(.usage-calendar, .usage-tooltip, .metric-help) { --foreground: #18181b; --muted-foreground: #71717a; --border: rgba(20, 24, 32, 0.12); }
+    body[data-panel-contrast="dark"] :is(.usage-calendar, .usage-tooltip, .metric-help) { --background: #141414; --card: #222225; --foreground: #ebebeb; --muted-foreground: #a1a1aa; --border: rgba(255, 255, 255, 0.14); }
+    body[data-panel-contrast="light"] :is(.usage-calendar, .usage-tooltip, .metric-help) { --background: #ffffff; --card: #f4f4f5; --foreground: #18181b; --muted-foreground: #71717a; --border: rgba(20, 24, 32, 0.12); }
     .usage-tooltip.is-plain { padding: 6px 8px; border-radius: 7px; font-size: 11px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0, 0, 0, .28), 0 1px 2px rgba(0, 0, 0, .18); }
     .usage-tooltip[hidden] { display: none; }
     .usage-tip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -3060,6 +3060,10 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
           resetBtn.setAttribute('aria-label', settingsLabels.panelBgReset || 'Reset to default');
         }
       }
+      const bgHexEl = document.getElementById('pv-bg-hex');
+      if (bgHexEl && settingsLabels.panelBgColor) bgHexEl.setAttribute('aria-label', settingsLabels.panelBgColor);
+      const bgApplyEl = document.getElementById('setting-panel-bg-apply');
+      if (bgApplyEl) bgApplyEl.setAttribute('aria-label', settingsLabels.panelBgColor ? settingsLabels.panelBgColor + ': ✓' : 'Apply');
       const launchInfoTrPct = Number.isFinite(Number(prefs.launchInfoTransparency)) ? Number(prefs.launchInfoTransparency) : 40;
       const launchInfoTrVal = document.getElementById('launch-info-transparency-val');
       if (launchInfoTrVal) launchInfoTrVal.textContent = launchInfoTrPct + '%';
@@ -3268,7 +3272,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
           fontPop.hidden = true;
           fontTrigger?.setAttribute('aria-expanded', 'false');
         }
-        setBgPopOpen('');
+        if (typeof setBgPopOpen === 'function') setBgPopOpen('');
       }
       void saveSettings({ collapsedSettingsSections: next });
     }
@@ -3768,29 +3772,40 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       if (updateHex && bgHexInp) bgHexInp.value = hex;
       return hex;
     };
-    const setBgPopOpen = key => {
+    const setBgPopOpen = (key, restoreFocus = false) => {
+      const prevKey = activeBgKey;
       activeBgKey = key || '';
       if (!bgPop) return;
       bgPop.hidden = !activeBgKey;
-      document.getElementById('setting-panel-bg-light')?.setAttribute('aria-expanded', String(activeBgKey === 'panelBgLight'));
-      document.getElementById('setting-panel-bg-dark')?.setAttribute('aria-expanded', String(activeBgKey === 'panelBgDark'));
-      if (!activeBgKey) return;
+      const lightBtn = document.getElementById('setting-panel-bg-light');
+      const darkBtn = document.getElementById('setting-panel-bg-dark');
+      lightBtn?.setAttribute('aria-expanded', String(activeBgKey === 'panelBgLight'));
+      darkBtn?.setAttribute('aria-expanded', String(activeBgKey === 'panelBgDark'));
+      if (!activeBgKey) {
+        if (restoreFocus && prevKey) (prevKey === 'panelBgDark' ? darkBtn : lightBtn)?.focus?.();
+        return;
+      }
       const fallback = activeBgKey === 'panelBgDark' ? '#18181c' : '#ffffff';
       const cur = typeof prefs[activeBgKey] === 'string' && /^#[0-9a-f]{6}$/i.test(prefs[activeBgKey]) ? prefs[activeBgKey].toLowerCase() : fallback;
       if (bgPopTitle) bgPopTitle.textContent = (activeBgKey === 'panelBgDark' ? settingsLabels.panelBgDark : settingsLabels.panelBgLight) || '';
       const [r, g, b] = hexToRgb(cur);
       const [h, s, v] = rgbToHsv(r, g, b);
-      syncBgPopFromHsv(h, s, v, true);
+      syncBgPopFromHsv(s === 0 || v === 0 ? bgColorState.h : h, s, v, true);
     };
-    const commitBgPop = (closeAfter = false) => {
+    const commitBgPop = (closeAfter = false, restoreFocus = false) => {
       if (!activeBgKey) return;
+      const curFromState = rgbToHex(...hsvToRgb(bgColorState.h, bgColorState.s, bgColorState.v));
       const raw = String(bgHexInp?.value || '').trim().toLowerCase();
-      let hex = /^#[0-9a-f]{6}$/.test(raw) ? raw : rgbToHex(...hsvToRgb(bgColorState.h, bgColorState.s, bgColorState.v));
-      const [r, g, b] = hexToRgb(hex);
-      const [h, s, v] = rgbToHsv(r, g, b);
-      syncBgPopFromHsv(h, s, v, true);
+      const hex = /^#[0-9a-f]{6}$/.test(raw) ? raw : curFromState;
+      if (hex !== curFromState) {
+        const [r, g, b] = hexToRgb(hex);
+        const [h, s, v] = rgbToHsv(r, g, b);
+        syncBgPopFromHsv(s === 0 || v === 0 ? bgColorState.h : h, s, v, true);
+      } else if (bgHexInp && bgHexInp.value !== hex) {
+        bgHexInp.value = hex;
+      }
       const key = activeBgKey;
-      if (closeAfter) setBgPopOpen('');
+      if (closeAfter) setBgPopOpen('', restoreFocus);
       if (prefs[key] !== hex) void saveSettings({ [key]: hex });
     };
     for (const [key, btnId, resetId] of [
@@ -3801,17 +3816,17 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       const resetBtn = document.getElementById(resetId);
       btn?.addEventListener('click', () => setBgPopOpen(activeBgKey === key ? '' : key));
       resetBtn?.addEventListener('click', () => {
-        if (activeBgKey === key) setBgPopOpen('');
+        if (activeBgKey === key) setBgPopOpen('', true);
         if (prefs[key]) void saveSettings({ [key]: '' });
       });
     }
-    bgApplyBtn?.addEventListener('click', () => commitBgPop(true));
+    bgApplyBtn?.addEventListener('click', () => commitBgPop(true, true));
     bgHueInp?.addEventListener('input', () => syncBgPopFromHsv(Number(bgHueInp.value), bgColorState.s, bgColorState.v, true));
     bgHueInp?.addEventListener('change', () => commitBgPop(false));
     for (const slider of [bgRInp, bgGInp, bgBInp]) {
       slider?.addEventListener('input', () => {
         const [h, s, v] = rgbToHsv(Number(bgRInp.value), Number(bgGInp.value), Number(bgBInp.value));
-        syncBgPopFromHsv(h, s, v, true);
+        syncBgPopFromHsv(s === 0 || v === 0 ? bgColorState.h : h, s, v, true);
       });
       slider?.addEventListener('change', () => commitBgPop(false));
     }
@@ -3844,12 +3859,14 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       if (/^#[0-9a-f]{6}$/.test(raw)) {
         const [r, g, b] = hexToRgb(raw);
         const [h, s, v] = rgbToHsv(r, g, b);
-        syncBgPopFromHsv(h, s, v, false);
+        syncBgPopFromHsv(s === 0 || v === 0 ? bgColorState.h : h, s, v, false);
       }
     });
+    bgPop?.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setBgPopOpen('', true); }
+    });
     bgHexInp?.addEventListener('keydown', event => {
-      if (event.key === 'Enter') { event.preventDefault(); commitBgPop(true); }
-      else if (event.key === 'Escape') { event.preventDefault(); setBgPopOpen(''); }
+      if (event.key === 'Enter') { event.preventDefault(); commitBgPop(true, true); }
     });
 
     // Interactive pan & zoom framing modal for image wallpapers.
@@ -4606,6 +4623,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         const detailPop = control.closest('.pv-detail-pop');
         const parentDisabled = (control.name === 'speedAnimation' && prefs.showSpeed === false)
           || (control.name === 'showAvgTps' && prefs.showRequestMetrics === false)
+          || (control.name === 'launchModelsStyle' && prefs.launchShowModels === false)
           || (prefs.modelEffortPicker !== true && control.name !== 'modelEffortPicker' && fxSection.contains(control))
           || (!!optionCard && !control.closest('.setting-head > .setting-check, .setting-pair-item') && optionCard.dataset.checked === 'false')
           || (!!thresholdCard && !control.closest('.setting-head > .setting-check, .setting-pair-item') && thresholdCard.dataset.checked === 'false')
@@ -4629,6 +4647,12 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     }
     window.addEventListener('resize', updateSidebarPolling);
     document.addEventListener('visibilitychange', updateSidebarPolling);
+    if (typeof MutationObserver === 'function' && document.documentElement) {
+      new MutationObserver(() => { presentation.apply(document.body, prefs); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
+    }
+    if (typeof matchMedia === 'function') {
+      matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { presentation.apply(document.body, prefs); });
+    }
     updateSidebarPolling();
   </script>
 </body>

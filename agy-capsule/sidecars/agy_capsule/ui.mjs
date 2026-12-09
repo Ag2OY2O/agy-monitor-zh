@@ -1000,14 +1000,16 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     } catch {}
     return false;
   }
-  function panelSurface(prefs = {}, isDark) {
+  function panelSurface(prefs = {}, isDark, root) {
     const rawTr = prefs.panelTransparency;
-    const transparency = typeof rawTr === 'number' && Number.isFinite(rawTr) ? Math.max(0, Math.min(100, Math.round(rawTr))) : 0;
+    const transparency = rawTr !== '' && rawTr !== null && rawTr !== undefined && Number.isFinite(Number(rawTr))
+      ? Math.max(0, Math.min(100, Math.round(Number(rawTr)))) : 0;
     const opacity = 100 - transparency;
-    const dark = typeof isDark === 'boolean' ? isDark : detectDarkTheme();
+    const dark = typeof isDark === 'boolean' ? isDark : detectDarkTheme(root);
     const rawHex = dark ? prefs.panelBgDark : prefs.panelBgLight;
     const hex = typeof rawHex === 'string' && /^#[0-9a-f]{6}$/i.test(rawHex.trim()) ? rawHex.trim().toLowerCase() : '';
-    const alpha = (opacity / 100).toFixed(2);
+    const alphaNum = opacity / 100;
+    const alpha = alphaNum.toFixed(2);
     const menuAlpha = (Math.max(85, opacity) / 100).toFixed(2);
     let bg = '', bgSolid = '', bgMenu = '', contrast = '', fg = '';
     if (!hex) {
@@ -1019,10 +1021,20 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       bgSolid = hex;
       bg = opacity === 100 ? hex : (opacity === 0 ? 'transparent' : 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')');
       bgMenu = opacity === 100 ? hex : 'rgba(' + r + ', ' + g + ', ' + b + ', ' + menuAlpha + ')';
-      const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-      if (opacity >= 35) {
-        contrast = lum < 0.5 ? 'dark' : 'light';
-        fg = lum < 0.5 ? '#ebebeb' : '#18181b';
+      const baseRgb = dark ? [26, 27, 30] : [255, 255, 255];
+      const compR = r * alphaNum + baseRgb[0] * (1 - alphaNum);
+      const compG = g * alphaNum + baseRgb[1] * (1 - alphaNum);
+      const compB = b * alphaNum + baseRgb[2] * (1 - alphaNum);
+      const compLum = (0.2126 * compR + 0.7152 * compG + 0.0722 * compB) / 255;
+      if (opacity > 0) {
+        const compDark = compLum < 0.5;
+        if (opacity >= 35 && compDark !== dark) {
+          contrast = compDark ? 'dark' : 'light';
+          fg = compDark ? '#ebebeb' : '#18181b';
+        } else if (opacity >= 65) {
+          contrast = compDark ? 'dark' : 'light';
+          fg = compDark ? '#ebebeb' : '#18181b';
+        }
       }
     }
     const blur = opacity === 0 ? 'none' : (opacity < 100 ? 'blur(14px) saturate(135%)' : '');
@@ -1058,7 +1070,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     }
     const visual = appearance(prefs);
     for (const [key, value] of Object.entries(visual)) root.dataset[key] = value;
-    const surface = panelSurface(prefs);
+    const surface = panelSurface(prefs, undefined, root);
     for (const [prop, val] of [['--agy-panel-bg', surface.bg], ['--agy-panel-bg-solid', surface.bgSolid], ['--agy-panel-bg-menu', surface.bgMenu], ['--agy-panel-blur', surface.blur], ['--agy-panel-fg', surface.fg]]) {
       if (val) root.style.setProperty(prop, val);
       else root.style.removeProperty(prop);
@@ -1090,7 +1102,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     return t;
   }
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  return { version: 110, dictionaries, locale, systemLocale, apply, appearance, panelSurface, resolveFontStack, formatReset, escapeHtml, formatTokens, cacheThresholds, contextThresholds, compactionPrefix, makeCacheRingSvg, cacheTooltip, cacheView, contextBreakdown, contextTooltips, renderContextTooltips, quotaTooltip, applyQuotaTooltips, quotaColor, makeRingSvg, formatGroupTitle, formatBucketLabel, activeGroupColor, quotaView, quotaStaleNote, alertView, renderAlerts, generationText, generationMarkup, renderGeneration, conversationUsageMarkup, renderConversationUsage, ...turnMethods };
+  return { version: 111, dictionaries, locale, systemLocale, apply, appearance, panelSurface, resolveFontStack, formatReset, escapeHtml, formatTokens, cacheThresholds, contextThresholds, compactionPrefix, makeCacheRingSvg, cacheTooltip, cacheView, contextBreakdown, contextTooltips, renderContextTooltips, quotaTooltip, applyQuotaTooltips, quotaColor, makeRingSvg, formatGroupTitle, formatBucketLabel, activeGroupColor, quotaView, quotaStaleNote, alertView, renderAlerts, generationText, generationMarkup, renderGeneration, conversationUsageMarkup, renderConversationUsage, ...turnMethods };
 }
 
-export const getPresentationScript = () => `if (globalThis.__agyCapsulePresentation?.version !== 110) globalThis.__agyCapsulePresentation = (${createPresentation.toString()})(${createTurnPresentation.toString()});`;
+export const getPresentationScript = () => `if (globalThis.__agyCapsulePresentation?.version !== 111) globalThis.__agyCapsulePresentation = (${createPresentation.toString()})(${createTurnPresentation.toString()});`;

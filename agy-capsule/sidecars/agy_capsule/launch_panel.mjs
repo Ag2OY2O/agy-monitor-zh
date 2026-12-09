@@ -427,8 +427,8 @@ export const LAUNCH_PANEL_CSS = `
 .lp.st-split.dir-top{grid-template-columns:1fr;grid-template-rows:auto minmax(148px,1fr)}
 .lp.bare{grid-template-columns:1fr;width:fit-content;max-width:100%;margin:0 auto;background:var(--lp-bare-bg,transparent);backdrop-filter:var(--lp-info-blur,none);-webkit-backdrop-filter:var(--lp-info-blur,none)}
 .lp.bare.arr-fill.has-heat{width:100%}
-.lp.bare.arr-fill .row3>.sbox{min-width:170px}
-.lp.bare .hm{min-width:220px}
+.lp.bare.arr-fill:not(.has-heat) .row3>.sbox{min-width:170px}
+.lp.bare .hm{width:var(--lp-hm-w,auto);max-width:100%}
 .img{position:relative;overflow:hidden}
 .img-box{position:absolute;inset:0;overflow:hidden}
 .img-in{position:absolute;inset:0;background-repeat:no-repeat;background-size:cover;will-change:transform}
@@ -635,21 +635,30 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       const tipDark = Boolean(rootLp?.classList.contains('dark'));
       tipEl.classList.toggle('dark', tipDark);
       if (view) {
-        const popOp = 100 - clamp(Number.isFinite(view.panelTransparency) ? view.panelTransparency : 0, 0, 100);
-        const popAlpha = (popOp / 100).toFixed(2);
+        const popOp = 100 - clamp(Number.isFinite(Number(view.panelTransparency)) ? Number(view.panelTransparency) : 0, 0, 100);
+        const popAlphaNum = popOp / 100;
+        const popAlpha = popAlphaNum.toFixed(2);
         const rawBg = tipDark ? view.panelBgDark : view.panelBgLight;
         let tipBase = tipDark ? [26, 28, 36] : [255, 255, 255];
         let effTipDark = tipDark;
-        if (typeof rawBg === 'string' && /^#[0-9a-f]{6}$/i.test(rawBg)) {
-          tipBase = hexRgb(rawBg);
-          if (popOp >= 35) effTipDark = (0.2126 * tipBase[0] + 0.7152 * tipBase[1] + 0.0722 * tipBase[2]) / 255 < 0.5;
-        }
         const hasCustomBg = typeof rawBg === 'string' && /^#[0-9a-f]{6}$/i.test(rawBg);
+        if (hasCustomBg) {
+          tipBase = hexRgb(rawBg);
+          const bgBase = tipDark ? [26, 27, 30] : [255, 255, 255];
+          const compR = tipBase[0] * popAlphaNum + bgBase[0] * (1 - popAlphaNum);
+          const compG = tipBase[1] * popAlphaNum + bgBase[1] * (1 - popAlphaNum);
+          const compB = tipBase[2] * popAlphaNum + bgBase[2] * (1 - popAlphaNum);
+          const compDark = (0.2126 * compR + 0.7152 * compG + 0.0722 * compB) / 255 < 0.5;
+          if (popOp >= 35 && compDark !== tipDark) effTipDark = compDark;
+          else if (popOp >= 65) effTipDark = compDark;
+        }
         const tipBg = popOp === 0 ? 'transparent' : (popOp === 100 && !hasCustomBg ? '' : `rgba(${tipBase.join(',')},${popAlpha})`);
         tipEl.style.setProperty('--lp-tip-bg', tipBg || '');
         tipEl.style.setProperty('--lp-tip-fg', effTipDark ? '#ebebeb' : '#1f2229');
         tipEl.style.setProperty('--lp-tip-border', effTipDark ? 'rgba(255,255,255,.16)' : 'rgba(20,24,32,.14)');
         tipEl.style.setProperty('--lp-tip-blur', popOp === 0 ? 'none' : 'blur(10px)');
+      } else {
+        for (const prop of ['--lp-tip-bg', '--lp-tip-fg', '--lp-tip-border', '--lp-tip-blur']) tipEl.style.removeProperty(prop);
       }
     }
     tipEl.hidden = false;
@@ -827,7 +836,7 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     const isFill = arrangement === 'horizontal-fill';
     const isCompactH = arrangement === 'horizontal-compact';
     const isVertical = arrangement === 'vertical';
-    const isRowBand = isFill || (isCompactH && (styleMode === 'glass' || styleMode === 'dock'));
+    const isRowBand = isFill || (hasImage && isCompactH && (styleMode === 'glass' || styleMode === 'dock'));
     const splitDir = isFill ? (isTop ? 'top' : 'bottom') : (isLeft ? 'left' : 'right');
     const palette = hasImage && !isHtml ? tints.get(wallpaper.key) : null;
     const mainColor = palette?.main || (Array.isArray(palette) ? palette : null);
@@ -964,7 +973,8 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       if (isRowBand) {
         heatHtml += `<div class="hm">${usageRow}${gridHtml}<span class="cap">${esc(caption)}</span></div>`;
       } else {
-        heatHtml += `<div class="hm"><div class="hm-cap"><span class="cap">${esc(caption)}</span>${usageRow}</div>${gridHtml}</div>`;
+        const hmW = !hasImage ? ` style="--lp-hm-w:${Math.min(Math.max(220, weeks * 13), 420)}px"` : '';
+        heatHtml += `<div class="hm"${hmW}><div class="hm-cap"><span class="cap">${esc(caption)}</span>${usageRow}</div>${gridHtml}</div>`;
       }
     } else if (kpiHtml) {
       // No heatmap: place 3-column KPI strip at top of model share (preferred), bottom of quota, or alone.
