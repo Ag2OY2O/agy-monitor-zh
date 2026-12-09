@@ -261,6 +261,7 @@ Browser regression tests are optional. With Playwright and Chromium installed, r
 - **Split view**: Every visible main conversation shows its own footer capsules at the same time; the sidebar follows the focused conversation.
 - **Subagent conversations**: Subagent conversations include all footer capsule features except quota (with a read-only model badge, and turn metrics counted per latest execution). Each capsule stays hidden when its own data is unavailable; it never substitutes data from the parent conversation.
 - **Cloud projects**: Cloud project conversations already show the footer capsules (context, speed, latest request, etc.), though the Antigravity host does not yet expose the plugin sidebar in cloud windows. Settings are shared with local windows and can be adjusted from any local project's sidebar.
+- **SSH remote Linux**: When connecting Antigravity Desktop to a remote Linux server over SSH, install the plugin on the remote host and run the included local SSH debugging-port bridge script so local and remote windows each display their own footer capsules; see the [SSH remote guide](./docs/ssh-remote.md#english).
 - **Antigravity CLI (`agy`)**: If you also use `agy` in the terminal, check out the companion project **[agy-capsule-cli](https://github.com/Lumidarin/agy-capsule-cli)** — a customizable statusline for Antigravity CLI with per-item toggles, custom colors, and an [online configurator](https://lumidarin.github.io/agy-capsule-cli/).
 
 ## Next stops

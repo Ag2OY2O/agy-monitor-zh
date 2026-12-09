@@ -1,7 +1,7 @@
 // Deck injector: mounts a compact metrics strip into the Antigravity composer
 // footer (next to the model selector) via the local DevTools (CDP) endpoint.
 import { isConversationId } from './desktop_pet.mjs';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { loopbackFetch } from './loopback_fetch.mjs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
@@ -3024,17 +3024,41 @@ export { pageMount, toView };
 
 // The host publishes its HTTP (language server) and HTTPS (composer) ports
 // together. Match the current session, not the newest record on disk.
+// Local desktop hosts write daemon/hub_<httpPort>.json; SSH remote hubs write
+// daemon/ls_<hash>.json with the same httpPort/httpsPort fields.
+function readDaemonHub(root, httpPort) {
+  const daemonDir = join(root, 'daemon');
+  const parseValid = file => {
+    try {
+      const hub = JSON.parse(readFileSync(join(daemonDir, file), 'utf8'));
+      if (hub?.httpPort === httpPort && Number.isInteger(hub.httpsPort) && hub.httpsPort >= 1 && hub.httpsPort <= 65535) {
+        return hub;
+      }
+    } catch {}
+    return null;
+  };
+  const direct = parseValid('hub_' + httpPort + '.json');
+  if (direct) return direct;
+  let files;
+  try { files = readdirSync(daemonDir).filter(name => /^ls_[0-9a-f]+\.json$/i.test(name)).sort(); }
+  catch { return null; }
+  for (const name of files) {
+    const hub = parseValid(name);
+    if (hub) return hub;
+  }
+  return null;
+}
+
 export function createComposerOriginResolver(productRoots = [], env = process.env, now = Date.now) {
   let session;
   return async function composerOrigin() {
     const address = env.ANTIGRAVITY_LS_ADDRESS, token = env.ANTIGRAVITY_CSRF_TOKEN;
     const match = /^(127\.0\.0\.1|localhost):([1-9]\d{0,4})$/.exec(address || '');
     if (!match || +match[2] > 65535 || !token) { session = null; return null; }
+    const httpPort = +match[2];
     for (const root of productRoots) {
-      let hub;
-      try { hub = JSON.parse(readFileSync(join(root, 'daemon', 'hub_' + match[2] + '.json'), 'utf8')); }
-      catch { continue; }
-      if (hub?.httpPort !== +match[2] || !Number.isInteger(hub.httpsPort) || hub.httpsPort < 1 || hub.httpsPort > 65535) continue;
+      const hub = readDaemonHub(root, httpPort);
+      if (!hub) continue;
       const origin = new URL('https://127.0.0.1:' + hub.httpsPort).origin;
       if (!session || session.address !== address || session.token !== token || session.origin !== origin || session.pid !== hub.pid) {
         session = { address, token, origin, pid: hub.pid, verified: false, retryAt: 0, delay: 4000 };

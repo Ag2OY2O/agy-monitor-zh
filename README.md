@@ -270,6 +270,7 @@ node --test "test/*.test.mjs"
 - **Split 分屏**：各个可见主对话窗口同时显示属于自己的底栏胶囊，侧栏跟随当前聚焦的对话。
 - **子 Agent 对话**：打开子 Agent 对话时，底部除额度胶囊外具备完整的底栏功能（模型为只读，本轮统计按最近一次执行计算）。缺少对应记录时隐藏该胶囊；父对话的模型和数据不会被拿来补位。
 - **云端项目**：云端项目对话目前已能显示底栏胶囊（上下文、生成速度、最近请求等），但 Antigravity 宿主暂未在云端项目窗口中提供插件侧栏。插件设置仍与本地窗口共用，可在本地项目侧栏里修改。
+- **SSH 远程 Linux**：使用 Antigravity Desktop 通过 SSH 连接远程 Linux 服务器时，可在远程安装插件并在本地运行随附的 SSH 调试端口桥接脚本，让本地与远程窗口各自显示独立的底栏胶囊；详见 [SSH 远程连接指南](./docs/ssh-remote.md#中文)。
 - **Antigravity CLI（`agy`）**：如果你也在终端里使用 `agy`，可以搭配姐妹项目 **[agy-capsule-cli](https://github.com/Lumidarin/agy-capsule-cli)** —— 面向 Antigravity CLI 的可定制 statusline，支持自由开关与配色，并提供[在线配置器](https://lumidarin.github.io/agy-capsule-cli/)。
 
 ## 下一站
