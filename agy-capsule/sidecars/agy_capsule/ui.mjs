@@ -1011,7 +1011,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     const alphaNum = opacity / 100;
     const alpha = alphaNum.toFixed(2);
     const menuAlpha = (Math.max(85, opacity) / 100).toFixed(2);
-    let bg = '', bgSolid = '', bgMenu = '', contrast = '', fg = '';
+    let bg = '', bgSolid = '', bgMenu = '', contrast = '', menuContrast = '', fg = '';
     if (!hex) {
       bg = opacity === 100 ? '' : (opacity === 0 ? 'transparent' : 'color-mix(in srgb, var(--card, rgb(19, 19, 23)) ' + opacity + '%, transparent)');
       bgMenu = opacity === 100 ? '' : 'color-mix(in srgb, var(--card, rgb(19, 19, 23)) ' + Math.max(85, opacity) + '%, transparent)';
@@ -1036,9 +1036,15 @@ export function createPresentation(turnFactory = createTurnPresentation) {
           fg = compDark ? '#ebebeb' : '#18181b';
         }
       }
+      const menuAlphaNum = Math.max(85, opacity) / 100;
+      const menuLum = (0.2126 * (r * menuAlphaNum + baseRgb[0] * (1 - menuAlphaNum))
+        + 0.7152 * (g * menuAlphaNum + baseRgb[1] * (1 - menuAlphaNum))
+        + 0.0722 * (b * menuAlphaNum + baseRgb[2] * (1 - menuAlphaNum))) / 255;
+      const menuDark = menuLum < 0.5;
+      if (menuDark !== dark) menuContrast = menuDark ? 'dark' : 'light';
     }
     const blur = opacity === 0 ? 'none' : (opacity < 100 ? 'blur(14px) saturate(135%)' : '');
-    return { transparency, opacity, dark, hex, bg, bgSolid, bgMenu, blur, contrast, fg };
+    return { transparency, opacity, dark, hex, bg, bgSolid, bgMenu, blur, contrast, menuContrast, fg };
   }
   function appearance(prefs = {}) {
     return { fontFamily: ['sourceHan', 'googleSans', 'system', 'custom'].includes(prefs.fontFamily) ? prefs.fontFamily : 'sourceHan', panelLayout: prefs.panelLayout || 'natural', density: prefs.density || 'compact', panelAnimation: ['none', 'slow', 'fast'].includes(prefs.panelAnimation) ? prefs.panelAnimation : 'fast', panelShadow: ['none', 'subtle', 'rich'].includes(prefs.panelShadow) ? prefs.panelShadow : 'rich', quotaIndicator: prefs.quotaIndicator || 'ring', cacheIndicator: ['ring', 'bar'].includes(prefs.cacheIndicator) ? prefs.cacheIndicator : 'icon', labelCase: prefs.labelCase || 'lowercase', resetFormat: prefs.resetFormat === 'localized' ? 'localized' : 'compact', contextLayout: prefs.contextLayout === 'rows' ? 'rows' : 'columns', turnLayout: prefs.turnLayout === 'rows' ? 'rows' : 'columns', contextMarker: prefs.contextMarker === 'dot' ? 'dot' : 'square', turnMarker: prefs.turnMarker === 'dot' ? 'dot' : 'square', showContextBreakdown: String(prefs.showContextBreakdown !== false), columnLabel: String(prefs.columnLabel !== false), columnValue: String(prefs.columnValue !== false), columnPercent: String(prefs.columnPercent === true) };
@@ -1077,6 +1083,8 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     }
     if (surface.contrast) root.dataset.panelContrast = surface.contrast;
     else delete root.dataset.panelContrast;
+    if (surface.menuContrast) root.dataset.menuContrast = surface.menuContrast;
+    else delete root.dataset.menuContrast;
     root.style.setProperty('--agy-font-family', resolveFontStack(prefs));
     const fieldOrder = String(prefs.columnOrder || 'label,value,percent').split(',');
     for (const field of ['label', 'value', 'percent']) root.style.setProperty('--agy-order-' + field, String(Math.max(0, fieldOrder.indexOf(field))));
@@ -1102,7 +1110,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     return t;
   }
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  return { version: 111, dictionaries, locale, systemLocale, apply, appearance, panelSurface, resolveFontStack, formatReset, escapeHtml, formatTokens, cacheThresholds, contextThresholds, compactionPrefix, makeCacheRingSvg, cacheTooltip, cacheView, contextBreakdown, contextTooltips, renderContextTooltips, quotaTooltip, applyQuotaTooltips, quotaColor, makeRingSvg, formatGroupTitle, formatBucketLabel, activeGroupColor, quotaView, quotaStaleNote, alertView, renderAlerts, generationText, generationMarkup, renderGeneration, conversationUsageMarkup, renderConversationUsage, ...turnMethods };
+  return { version: 112, dictionaries, locale, systemLocale, apply, appearance, panelSurface, resolveFontStack, formatReset, escapeHtml, formatTokens, cacheThresholds, contextThresholds, compactionPrefix, makeCacheRingSvg, cacheTooltip, cacheView, contextBreakdown, contextTooltips, renderContextTooltips, quotaTooltip, applyQuotaTooltips, quotaColor, makeRingSvg, formatGroupTitle, formatBucketLabel, activeGroupColor, quotaView, quotaStaleNote, alertView, renderAlerts, generationText, generationMarkup, renderGeneration, conversationUsageMarkup, renderConversationUsage, ...turnMethods };
 }
 
-export const getPresentationScript = () => `if (globalThis.__agyCapsulePresentation?.version !== 111) globalThis.__agyCapsulePresentation = (${createPresentation.toString()})(${createTurnPresentation.toString()});`;
+export const getPresentationScript = () => `if (globalThis.__agyCapsulePresentation?.version !== 112) globalThis.__agyCapsulePresentation = (${createPresentation.toString()})(${createTurnPresentation.toString()});`;

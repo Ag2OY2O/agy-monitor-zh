@@ -6,7 +6,7 @@ import { createMotionThemes } from './motion_themes.mjs';
 import { createVersionPanel } from './version_ui.mjs';
 import { BUBBLE_COLOR_PRESETS } from './bubble_colors.mjs';
 
-export const PANEL_VERSION = 184;
+export const PANEL_VERSION = 185;
 const presentation = createPresentation();
 
 const PV_SVG = {
@@ -897,8 +897,8 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .usage-bar[data-usage-tip]:hover, .usage-bar[data-usage-tip][data-tip-active] { background: color-mix(in srgb, var(--foreground, #ebebeb) 7%, transparent); }
     .usage-bar[data-usage-tip]:hover .usage-bar-stack, .usage-bar[data-usage-tip][data-tip-active] .usage-bar-stack { filter: brightness(1.12); }
     .usage-tooltip { position: fixed; top: 0; left: 0; z-index: 60; pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(296px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.32)) 90%, transparent); background: var(--agy-panel-bg, color-mix(in srgb, var(--card, #222225) 96%, var(--background, #141414))); color: var(--foreground, #ebebeb); box-shadow: 0 6px 20px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .22); font-size: 11.5px; line-height: 1.45; font-variant-numeric: tabular-nums; backdrop-filter: var(--agy-panel-blur, blur(8px)); -webkit-backdrop-filter: var(--agy-panel-blur, blur(8px)); }
-    body[data-panel-contrast="dark"] :is(.usage-calendar, .usage-tooltip, .metric-help) { --background: #141414; --card: #222225; --foreground: #ebebeb; --muted-foreground: #a1a1aa; --border: rgba(255, 255, 255, 0.14); }
-    body[data-panel-contrast="light"] :is(.usage-calendar, .usage-tooltip, .metric-help) { --background: #ffffff; --card: #f4f4f5; --foreground: #18181b; --muted-foreground: #71717a; --border: rgba(20, 24, 32, 0.12); }
+    body[data-panel-contrast="dark"] :is(.usage-calendar, .usage-tooltip, .metric-help) { --background: #141414; --card: #222225; --popover: #141414; --foreground: #ebebeb; --muted-foreground: #a1a1aa; --border: rgba(255, 255, 255, 0.14); }
+    body[data-panel-contrast="light"] :is(.usage-calendar, .usage-tooltip, .metric-help) { --background: #ffffff; --card: #f4f4f5; --popover: #ffffff; --foreground: #18181b; --muted-foreground: #71717a; --border: rgba(20, 24, 32, 0.12); }
     .usage-tooltip.is-plain { padding: 6px 8px; border-radius: 7px; font-size: 11px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0, 0, 0, .28), 0 1px 2px rgba(0, 0, 0, .18); }
     .usage-tooltip[hidden] { display: none; }
     .usage-tip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -3862,9 +3862,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         syncBgPopFromHsv(s === 0 || v === 0 ? bgColorState.h : h, s, v, false);
       }
     });
-    bgPop?.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setBgPopOpen('', true); }
-    });
     bgHexInp?.addEventListener('keydown', event => {
       if (event.key === 'Enter') { event.preventDefault(); commitBgPop(true, true); }
     });
@@ -4279,8 +4276,16 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       });
     }
     document.addEventListener('pointerdown', event => {
-      if (fontPop && !fontPop.hidden && !event.target.closest('[data-setting-card="fontFamily"]')) setFontPopOpen(false);
-      if (bgPop && !bgPop.hidden && !event.target.closest('[data-setting-card="panelBgColor"]')) setBgPopOpen('');
+      if (fontPop && !fontPop.hidden && !event.target?.closest?.('[data-setting-card="fontFamily"]')) setFontPopOpen(false);
+      if (activeBgKey && bgPop && !bgPop.hidden && !event.target?.closest?.('[data-setting-card="panelBgColor"]')) setBgPopOpen('');
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      if (activeBgKey && bgPop && !bgPop.hidden && !cropModal?.classList?.contains('is-open')) {
+        event.preventDefault?.();
+        event.stopPropagation?.();
+        setBgPopOpen('', true);
+      }
     });
     for (const chip of document.querySelectorAll('[data-custom-font-preset]')) {
       chip.addEventListener('click', () => {

@@ -207,11 +207,11 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   if (host.getAttribute('translate') !== 'no') host.setAttribute('translate', 'no');
 
   // Upgrade or initialize DOM structure in-place
-  if (root.getAttribute('data-deck-ver') !== '155') {
+  if (root.getAttribute('data-deck-ver') !== '156') {
     release(root);
     root._pinnedGroup = null;
     root.removeAttribute('data-pinned');
-    root.setAttribute('data-deck-ver', '155');
+    root.setAttribute('data-deck-ver', '156');
     root._speedActivity = null;
     root._motionPrev = null;
     root.style.cssText = [
@@ -274,18 +274,22 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         :host([data-panel-shadow="subtle"]) { --dk-pop-shadow: 0 4px 12px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.06); }
         :host([data-panel-animation="slow"]) { --dk-pop-anim: dk-pop-in 0.30s cubic-bezier(0.16, 1, 0.3, 1); }
         :host([data-panel-animation="none"]) { --dk-pop-anim: none; }
-        #deck-metrics-strip[data-panel-contrast="dark"] :is(.dk-pop, .dk-model-options, .dk-model-sub, .dk-model-tiers, .dk-model-tip, .ces-set, .usage-calendar, .usage-tooltip) {
+        #deck-metrics-strip[data-panel-contrast="dark"] :is(.dk-pop, .dk-model-options, .dk-model-sub, .dk-model-tiers, .dk-model-tip, .ces-set, .usage-calendar, .usage-tooltip),
+        #deck-metrics-strip[data-menu-contrast="dark"] .dk-ae-list {
           --background: #141414;
           --card: #222225;
+          --popover: #141414;
           --foreground: #ebebeb;
           --secondary-foreground: #e4e4e7;
           --muted-foreground: #a1a1aa;
           --border: rgba(255, 255, 255, 0.14);
           --secondary: rgba(255, 255, 255, 0.10);
         }
-        #deck-metrics-strip[data-panel-contrast="light"] :is(.dk-pop, .dk-model-options, .dk-model-sub, .dk-model-tiers, .dk-model-tip, .ces-set, .usage-calendar, .usage-tooltip) {
+        #deck-metrics-strip[data-panel-contrast="light"] :is(.dk-pop, .dk-model-options, .dk-model-sub, .dk-model-tiers, .dk-model-tip, .ces-set, .usage-calendar, .usage-tooltip),
+        #deck-metrics-strip[data-menu-contrast="light"] .dk-ae-list {
           --background: #ffffff;
           --card: #f4f4f5;
+          --popover: #ffffff;
           --foreground: #18181b;
           --secondary-foreground: #27272a;
           --muted-foreground: #71717a;
