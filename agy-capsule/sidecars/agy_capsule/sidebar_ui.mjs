@@ -6,7 +6,7 @@ import { createMotionThemes } from './motion_themes.mjs';
 import { createVersionPanel } from './version_ui.mjs';
 import { BUBBLE_COLOR_PRESETS } from './bubble_colors.mjs';
 
-export const PANEL_VERSION = 185;
+export const PANEL_VERSION = 186;
 const presentation = createPresentation();
 
 const PV_SVG = {
@@ -3995,7 +3995,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     });
     document.getElementById('launch-crop-cancel')?.addEventListener('click', closeCropModal);
     cropModal?.addEventListener('click', event => { if (event.target === cropModal) closeCropModal(); });
-    document.addEventListener('keydown', event => { if (event.key === 'Escape' && cropModal && !cropModal.hidden) closeCropModal(); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && cropModal && cropModal.hidden === false) { event.preventDefault?.(); event.stopImmediatePropagation?.(); closeCropModal(); } });
     document.getElementById('launch-crop-save')?.addEventListener('click', () => {
       closeCropModal();
       const post = cropState.target === 'bg' ? postBgWallpaper : postLaunchWallpaper;
@@ -4281,7 +4281,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     });
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;
-      if (activeBgKey && bgPop && !bgPop.hidden && !cropModal?.classList?.contains('is-open')) {
+      if (activeBgKey && bgPop && !bgPop.hidden && cropModal?.hidden !== false) {
         event.preventDefault?.();
         event.stopPropagation?.();
         setBgPopOpen('', true);
