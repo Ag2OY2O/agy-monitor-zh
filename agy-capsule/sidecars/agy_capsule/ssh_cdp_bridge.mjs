@@ -158,7 +158,7 @@ export function buildRemoteBridgeCommand(port, remotePortFile = '') {
   }
   const rfileExpr = remotePortFile
     ? shQuote(remotePortFile)
-    : '"${XDG_CONFIG_HOME:-$HOME/.config}/Antigravity/DevToolsActivePort"';
+    : '"${XDG_CONFIG_HOME:-$HOME/.config}/Antigravity/DevToolsActivePort.d/$p.$$"';
   return `set -eu; p=${safePort}; f=${rfileExpr}; mkdir -p -- "$(dirname -- "$f")"; tmp="\${f}.agy-bridge.$$.tmp"; printf '%s\\n' "$p" > "$tmp" && mv -f -- "$tmp" "$f"; cleanup() { if [ -f "$f" ] && [ "$(head -n 1 -- "$f" 2>/dev/null | tr -d '\\r\\n \\t')" = "$p" ]; then rm -f -- "$f"; fi; }; trap cleanup EXIT HUP INT TERM; cat >/dev/null`;
 }
 
@@ -287,6 +287,7 @@ export function createSshCdpBridge(options = {}) {
     const remoteCmd = buildRemoteBridgeCommand(port, remotePortFile);
     const args = [
       '-T',
+      '-o', 'RemoteCommand=none',
       '-o', 'ExitOnForwardFailure=yes',
       '-o', 'ServerAliveInterval=30',
       '-o', 'ServerAliveCountMax=3',

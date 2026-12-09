@@ -7,7 +7,7 @@
 当你在本地电脑（macOS / Windows / Linux）使用 **Antigravity Desktop** 通过 SSH 连接到远程 Linux 服务器时：
 
 - `agy-capsule` 插件的 sidecar 进程运行在**远程 Linux 服务器**上，侧栏统计在安装并启用插件后即可直接使用。
-- **底栏胶囊**需要由远程 sidecar 通过本地 Antigravity Desktop 的调试端口（CDP）注入到本地渲染窗口中。由于两者的文件系统与本地回环网络隔离，需要运行一条轻量的 SSH 反向转发桥接脚本，将本地随机调试端口映射到远程，并同步远程的 `DevToolsActivePort` 文件。
+- **底栏胶囊**需要由远程 sidecar 通过本地 Antigravity Desktop 的调试端口（CDP）注入到本地渲染窗口中。由于两者的文件系统与本地回环网络隔离，需要运行一条轻量的 SSH 反向转发桥接脚本，将本地随机调试端口映射到远程，并为每条隧道保存独立的端口记录。
 - 远程 `agy-capsule` 会按远程语言服务器发布的 `httpsPort`（位于远程 `~/.gemini/antigravity/daemon/ls_<hash>.json`）精确匹配对应的 SSH 远程窗口，因此**本地窗口与远程窗口可以同时显示各自的底栏胶囊，互不干扰**。
 
 ### 前提条件
@@ -57,9 +57,12 @@ powershell -ExecutionPolicy Bypass -File scripts\ssh-cdp-bridge.ps1 <remote-host
 ### 工作原理
 
 1. 桥接脚本自动读取本地 `DevToolsActivePort` 文件的第一行端口号 `P`（无需改用固定端口）。
-2. 通过单条 SSH 连接建立反向端口转发 `-R 127.0.0.1:<P>:127.0.0.1:<P>`，并在远程原子写入 `~/.config/Antigravity/DevToolsActivePort`。
-3. 远程 `agy-capsule` 读取该端口文件后，通过远程本地回环 `127.0.0.1:<P>` 连接本地 Antigravity Desktop 的 CDP 接口，校验当前会话并仅向该远程窗口注入底栏胶囊。
-4. 当本地 Antigravity 重启并分配新端口时，桥接脚本会在数秒内自动重建隧道并更新远程端口文件；按 `Ctrl+C` 停止脚本或网络断开时，远程会自动清理本次写入的端口文件。
+2. 通过单条 SSH 连接建立反向端口转发 `-R 127.0.0.1:<P>:127.0.0.1:<P>`，并在远程原子写入独立记录 `~/.config/Antigravity/DevToolsActivePort.d/<P>.<远程进程号>`（设置了 `XDG_CONFIG_HOME` 时跟随该目录）。不会覆盖原生 `DevToolsActivePort` 文件或其他隧道的记录。
+3. 远程 `agy-capsule` 从这些记录中探测 CDP 接口，校验当前语言服务器凭据，再按窗口来源地址精确选择对应端口。因此两台电脑连接同一远程账号时也不会互相覆盖；若远程端口号恰好相同，后连接的一方需重启本地 Antigravity 换一个端口。
+4. 当本地 Antigravity 重启并分配新端口时，桥接脚本会在数秒内自动重建隧道并更新自己的记录；按 `Ctrl+C` 停止脚本或网络断开时，只清理本条隧道写入的记录。
+5. Bridge 会显式传递 `-o RemoteCommand=none`，避免与 SSH config 中配置的登录后自动命令冲突。
+
+`--remote-port-file` / `-RemotePortFile` 仍可指定固定记录文件用于手动调试，不参与默认独立记录机制；多条连接不要共用同一个自定义文件。默认配置无需此参数。本地与远程插件均需更新到支持独立记录的版本。
 
 ### 排查
 
@@ -76,7 +79,7 @@ powershell -ExecutionPolicy Bypass -File scripts\ssh-cdp-bridge.ps1 <remote-host
 When you use **Antigravity Desktop** on your local machine (macOS / Windows / Linux) to connect to a remote Linux server over SSH:
 
 - The `agy-capsule` sidecar runs on the **remote Linux server**, so the sidebar works immediately after installing and enabling the plugin on the remote host.
-- The **footer capsule** requires the remote sidecar to reach your local Antigravity Desktop debugging port (CDP). Because the two hosts have separate filesystems and loopback networks, run the lightweight SSH bridge script on your local machine to reverse-forward the local random debugging port and sync the remote `DevToolsActivePort` file.
+- The **footer capsule** requires the remote sidecar to reach your local Antigravity Desktop debugging port (CDP). Because the two hosts have separate filesystems and loopback networks, run the lightweight SSH bridge script on your local machine to reverse-forward the local random debugging port and publish a separate port record for each tunnel.
 - The remote `agy-capsule` matches the remote SSH window strictly by the `httpsPort` published in the remote host's `~/.gemini/antigravity/daemon/ls_<hash>.json`, so **local and remote windows can each show their own footer capsules without interfering with each other**.
 
 ### Prerequisites
@@ -126,9 +129,12 @@ powershell -ExecutionPolicy Bypass -File scripts\ssh-cdp-bridge.ps1 <remote-host
 ### How it works
 
 1. The bridge script reads port `P` from the first line of your local `DevToolsActivePort` file (no fixed port needed).
-2. It opens a single SSH connection with `-R 127.0.0.1:<P>:127.0.0.1:<P>` and atomically writes `P` to `~/.config/Antigravity/DevToolsActivePort` on the remote host.
-3. The remote `agy-capsule` reads that file, connects to `127.0.0.1:<P>` over the tunnel, verifies the session, and injects the footer capsule only into the matching remote window.
-4. If local Antigravity restarts on a new port, the script automatically recreates the tunnel and updates the remote port file. When you stop the script (`Ctrl+C`) or the SSH connection drops, the remote port file written by that session is automatically removed.
+2. It opens a single SSH connection with `-R 127.0.0.1:<P>:127.0.0.1:<P>` and atomically writes a unique record at `~/.config/Antigravity/DevToolsActivePort.d/<P>.<remote-pid>` (respecting `XDG_CONFIG_HOME` when set). It never overwrites the native `DevToolsActivePort` file or another tunnel's record.
+3. The remote `agy-capsule` probes these CDP endpoints, verifies its language-server credential, and selects the endpoint matching its window origin. Two desktops connected to the same remote account therefore keep separate records. If their remote forwarding ports happen to collide, restart the second local Antigravity to obtain a different port.
+4. If local Antigravity restarts on a new port, the script automatically recreates the tunnel and updates its own record. Stopping the script (`Ctrl+C`) or losing the SSH connection removes only that tunnel's record.
+5. Each bridge explicitly passes `-o RemoteCommand=none`, preventing conflicts with a login command configured in SSH config.
+
+`--remote-port-file` / `-RemotePortFile` still accepts a fixed record path for manual debugging, outside the default separate-record mechanism; concurrent connections must not share it. The default needs no override. Update both local and remote plugins to a version supporting separate records.
 
 ### Troubleshooting
 

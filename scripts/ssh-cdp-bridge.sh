@@ -19,8 +19,8 @@ capsule into the remote SSH window.
 Options / 选项:
   --port-file <path>         Local DevToolsActivePort path (auto-detected by default)
                              本地 DevToolsActivePort 路径（默认自动检测）
-  --remote-port-file <path>  Remote DevToolsActivePort path (default: $HOME/.config/Antigravity/DevToolsActivePort)
-                             远程 DevToolsActivePort 路径（默认：$HOME/.config/Antigravity/DevToolsActivePort）
+  --remote-port-file <path>  Override remote record path (default: a unique record in DevToolsActivePort.d)
+                             自定义远程记录路径（默认：DevToolsActivePort.d 中的独立记录）
   --interval <seconds>       Poll interval in seconds (default: 2)
                              端口变更检查间隔，单位秒（默认：2）
   --once                     Run a single bridge session and exit when it ends
@@ -128,7 +128,6 @@ if [ -z "$PORT_FILE" ]; then
 fi
 
 if [ -z "$REMOTE_PORT_FILE" ]; then
-    REMOTE_PORT_FILE='${XDG_CONFIG_HOME:-$HOME/.config}/Antigravity/DevToolsActivePort'
     REMOTE_PATH_LITERAL=0
 else
     REMOTE_PATH_LITERAL=1
@@ -169,7 +168,7 @@ build_remote_cmd() {
     if [ "$REMOTE_PATH_LITERAL" -eq 1 ]; then
         rfile_expr="$(sh_quote "$REMOTE_PORT_FILE")"
     else
-        rfile_expr='"${XDG_CONFIG_HOME:-$HOME/.config}/Antigravity/DevToolsActivePort"'
+        rfile_expr='"${XDG_CONFIG_HOME:-$HOME/.config}/Antigravity/DevToolsActivePort.d/$p.$$"'
     fi
     printf '%s' "set -eu; p=${port}; f=${rfile_expr}; mkdir -p -- \"\$(dirname -- \"\$f\")\"; tmp=\"\${f}.agy-bridge.\$\$.tmp\"; printf '%s\\n' \"\$p\" > \"\$tmp\" && mv -f -- \"\$tmp\" \"\$f\"; cleanup() { if [ -f \"\$f\" ] && [ \"\$(head -n 1 -- \"\$f\" 2>/dev/null | tr -d '\\r\\n \\t')\" = \"\$p\" ]; then rm -f -- \"\$f\"; fi; }; trap cleanup EXIT HUP INT TERM; cat >/dev/null"
 }
@@ -180,6 +179,7 @@ start_tunnel() {
     remote_cmd="$(build_remote_cmd "$port")"
     exec 3<>"$FIFO"
     "$SSH_BIN" -T \
+        -o RemoteCommand=none \
         -o ExitOnForwardFailure=yes \
         -o ServerAliveInterval=30 \
         -o ServerAliveCountMax=3 \

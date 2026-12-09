@@ -46,7 +46,7 @@ function ConvertTo-ShSingleQuoted {
 function Build-RemoteCommand {
     param([string]$Port)
     $rfileExpr = if ([string]::IsNullOrWhiteSpace($RemotePortFile)) {
-        '"${XDG_CONFIG_HOME:-$HOME/.config}/Antigravity/DevToolsActivePort"'
+        '"${XDG_CONFIG_HOME:-$HOME/.config}/Antigravity/DevToolsActivePort.d/$p.$$"'
     } else {
         ConvertTo-ShSingleQuoted $RemotePortFile
     }
@@ -83,6 +83,7 @@ function Start-Tunnel {
 
     $argsList = New-Object System.Collections.Generic.List[string]
     $argsList.Add('-T')
+    $argsList.Add('-o'); $argsList.Add('RemoteCommand=none')
     $argsList.Add('-o'); $argsList.Add('ExitOnForwardFailure=yes')
     $argsList.Add('-o'); $argsList.Add('ServerAliveInterval=30')
     $argsList.Add('-o'); $argsList.Add('ServerAliveCountMax=3')
