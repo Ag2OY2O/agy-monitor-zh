@@ -1,4 +1,4 @@
-# 桌宠美术需求
+﻿# 桌宠美术需求
 
 给负责重画桌宠角色的人（或 Agent）看的说明。桌宠是 **Gemini 娘变成的一只猫**。现在内置的 32×24 像素侧身猫只是占位示例，需要一套正式的角色图。画风不限，不必是像素风，但要在很小的尺寸下依然认得出来。
 
@@ -14,7 +14,7 @@
 - **姿态**：**侧身**（头可以转向观众 3/4，让两只眼睛都看得到），身体纤细，不要圆滚滚的大头造型。
 - **配色要少**：蓝紫色毛、粉色耳朵和鼻子、红金异色瞳，加一种深色描边，基本就够了。焊接面罩、星星发夹这些配件可以不画，或者只用很小的一处点缀。
 
-现有占位图在 `agy-capsule/sidecars/agy_capsule/input_pet.mjs` 的 `SPRITE_ROWS`，导出的帧在 `pet-assets/`，可以看现在的构图和表情。
+现有占位图在 `agy-monitor-zh/sidecars/agy_monitor_zh/input_pet.mjs` 的 `SPRITE_ROWS`，导出的帧在 `pet-assets/`，可以看现在的构图和表情。
 
 参考图由需求方另外提供（Gemini 主题的 AI 娘立绘），下面是从人形转成猫时要保留的要点：
 
@@ -39,7 +39,7 @@
 
 ## 一、桌面桌宠
 
-文件放在 `agy-capsule/sidecars/agy_capsule/pet-assets/`。读取规则在 `desktop_pet.ps1` 里，下面已经写全。
+文件放在 `agy-monitor-zh/sidecars/agy_monitor_zh/pet-assets/`。读取规则在 `desktop_pet.ps1` 里，下面已经写全。
 
 - **画布**：160 × 160 像素的透明 PNG，窗口里按 80 × 80 显示（缩到一半）。
 - **落脚线**：角色底部统一在 y = 150 左右，水平居中；上方留出约 20 像素，给头顶的特效（爱心、火花）用。
@@ -79,7 +79,7 @@
 
 ## 交付
 
-1. **桌面桌宠**：按上面的命名，把 PNG 放进 `agy-capsule/sidecars/agy_capsule/pet-assets/`，替换现有文件，并删掉不再使用的旧帧。
+1. **桌面桌宠**：按上面的命名，把 PNG 放进 `agy-monitor-zh/sidecars/agy_monitor_zh/pet-assets/`，替换现有文件，并删掉不再使用的旧帧。
 2. **输入框桌宠**：五张图放进 `assets/pet/input/`，文件名 `idle`、`running`、`done`、`failed`、`sleeping`，扩展名按实际格式。需求方会在侧栏里上传。
 3. **每个状态一张单独的预览图**，分别放在浅色和深色背景上。
 4. **说明**：用到的主色色值，以及哪些状态是动图、各几帧。

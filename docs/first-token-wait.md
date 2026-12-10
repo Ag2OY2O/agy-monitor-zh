@@ -1,4 +1,4 @@
-# 首字等待提醒维护说明
+﻿# 首字等待提醒维护说明
 
 首字等待提醒回答的是「这一轮有几段等待达到了阈值」，不是「服务端排了多久」。请求记录中的 TTFT 是模型首字耗时；本地步骤的时间差只是估算。两者都无法单独区分服务端排队、模型预填充和网络延迟。
 
@@ -13,7 +13,7 @@
 
 ## 实现与回归
 
-[server.mjs](../agy-capsule/sidecars/agy_capsule/server.mjs) 从会话 SQLite 快照读取请求与步骤，[metrics.mjs](../agy-capsule/sidecars/agy_capsule/metrics.mjs) 归属等待并选取实时起点，[ui.mjs](../agy-capsule/sidecars/agy_capsule/ui.mjs) 应用阈值并生成胶囊。
+[server.mjs](../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs) 从会话 SQLite 快照读取请求与步骤，[metrics.mjs](../agy-monitor-zh/sidecars/agy_monitor_zh/metrics.mjs) 归属等待并选取实时起点，[ui.mjs](../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs) 应用阈值并生成胶囊。
 
 修改计时或归属时，运行 [request-alerts.test.mjs](../test/request-alerts.test.mjs)。它覆盖工具和流式输出停表、跨轮状态交错、排队消息开始处理，以及 TTFT 先于步骤状态更新或缺少请求输入索引的情况。
 

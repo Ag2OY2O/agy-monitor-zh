@@ -1,6 +1,6 @@
-# Antigravity IDE：预览版与桌面 App 有什么不同？
+﻿# Antigravity IDE：预览版与桌面 App 有什么不同？
 
-适用版本：Standalone IDE 2.8.0。在 IDE 的扩展面板搜索 `agy-capsule-ide` 安装，或从 [Open VSX](https://open-vsx.org/extension/lumidarin/agy-capsule-ide/) 获取。桌面 App 不用安装这个扩展。
+适用版本：Standalone IDE 2.8.0。在 IDE 的扩展面板搜索 `agy-capsule-ide` 安装，或从 [Open VSX](https://open-vsx.org/extension/Ag2OY2O/agy-monitor-zh-ide/) 获取。桌面 App 不用安装这个扩展。
 
 ## 五处实现差异
 

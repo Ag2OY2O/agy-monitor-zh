@@ -1,4 +1,4 @@
-# Contributing to agy-capsule
+﻿# Contributing to agy-monitor-zh
 
 [中文](#中文) | [English](#english)
 
