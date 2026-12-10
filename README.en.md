@@ -15,7 +15,7 @@ A lean, zero-invasive telemetry monitor and Simplified Chinese localization plug
 - **Error Classification & Retry Estimates**: Categorized request failure alerts and retry wait notices.
 - **Thought Chain Translation (Optional, Off by Default)**: Opt-in translation for thinking blocks.
 - **Token Audit & Cost Control**: Built-in sidebar panel for read-only 4-color token breakdown (Fresh / Cache / Thinking / Output), 7-point waste audit, MCP/Rules/Plugins switches, and credits protection lock.
-- **Lean Footprint**: Decorative modules (desktop pet, input pet, launch panel, background wallpapers) have been removed; right-edge timeline defaults to off(overlapping with the native scale points feature on the left side of the client).
+- **Lean Footprint**: Decorative modules (desktop pet, input pet, launch panel, background wallpapers) have been removed; right-edge timeline defaults to off (overlapping with the native scale points feature on the left side of the client).
 
 ## Installation
 
