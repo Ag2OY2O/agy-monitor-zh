@@ -23,8 +23,8 @@ test('surface toggle defaults, validation, and legacy migrations work cleanly', 
   assert.equal(DEFAULT_SETTINGS.showSessionSidebar, true);
   assert.equal(DEFAULT_SETTINGS.showQuotaCapsule, true);
   assert.equal(DEFAULT_SETTINGS.showQuotaSidebar, true);
-  assert.equal(DEFAULT_SETTINGS.showUsageCapsule, false);
-  assert.equal(DEFAULT_SETTINGS.showUsageSidebar, false);
+  assert.equal(DEFAULT_SETTINGS.showUsageCapsule, true);
+  assert.equal(DEFAULT_SETTINGS.showUsageSidebar, true);
   assert.equal(DEFAULT_SETTINGS.showAlertCapsule, true);
   assert.equal(DEFAULT_SETTINGS.showAlertSidebar, true);
 
@@ -54,6 +54,7 @@ test('surface toggle defaults, validation, and legacy migrations work cleanly', 
 test('consumer predicates gate quota, usage, alert, and conversation polling accurately', () => {
   const allOff = {
     ...DEFAULT_SETTINGS,
+    showTimeline: false,
     showSessionCapsule: false,
     showSessionSidebar: false,
     showQuotaCapsule: false,

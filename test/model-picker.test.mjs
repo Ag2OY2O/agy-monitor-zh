@@ -19,7 +19,7 @@ function host(id) {
 }
 
 test('optional picker sends one exact option to the conversation and reads host state independently', () => {
-  assert.equal(DEFAULT_SETTINGS.modelEffortPicker, false);
+  assert.equal(DEFAULT_SETTINGS.modelEffortPicker, true);
   const fixture = host('example-a');
   const trigger = { __reactFiber$test: fixture.leaf };
   const state = readPickerState(trigger);

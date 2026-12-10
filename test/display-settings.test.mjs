@@ -11,7 +11,7 @@ import { UI_HTML } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
 test('sidebar is registered as an Extensions auxiliary-pane view', () => {
   const manifest = JSON.parse(readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/sidecar.json', import.meta.url), 'utf8'));
   assert.equal(manifest.has_web_ui, true);
-  assert.deepEqual(manifest.ui_config.views, [{ entrypoint: 'SIDECAR_UI_ENTRYPOINT_AUX_PANE', path: '/', title: 'agy-capsule' }]);
+  assert.deepEqual(manifest.ui_config.views, [{ entrypoint: 'SIDECAR_UI_ENTRYPOINT_AUX_PANE', path: '/', title: 'agy-monitor-zh' }]);
 });
 
 test('individual settings validate values, persist and propagate between sidecars', () => {
@@ -260,7 +260,7 @@ test('sidebar settings use flat dividers, same-row appearance blocks, refined ca
   assert.ok(UI_HTML.includes('id="help-language-scope"') && UI_HTML.includes('id="help-notify-cdp-restart"') && UI_HTML.includes('id="help-speed-pair"') && UI_HTML.includes('id="help-request-metrics"') && UI_HTML.includes('id="help-turn-metrics"') && UI_HTML.includes('id="help-usage-scope"'));
   assert.ok(!UI_HTML.includes('class="settings-note"'));
   assert.match(settingsHtml, /data-setting-card="language"[\s\S]*?class="setting-help-dot"[\s\S]*?id="help-language-scope"[^>]*data-i18n="languageScopeNote"/);
-  assert.equal((settingsHtml.match(/class="setting-help-dot"/g) || []).length, petCard ? 19 : 18, 'includes the quota export, usage tooltip delay, native model capsule, bubble color, timeline, thoughtTranslate, launch panel, bg wallpaper, input pet and ssh bridge help dots');
+  assert.equal((settingsHtml.match(/class="setting-help-dot"/g) || []).length, petCard ? 20 : 19, 'includes the quota export, usage tooltip delay, native model capsule, bubble color, timeline, localizeHostUi, thoughtTranslate, launch panel, bg wallpaper, input pet and ssh bridge help dots');
   assert.ok(UI_HTML.includes('data-preview-group="turn"') && !UI_HTML.includes('data-preview-group="request"'));
   assert.equal(ui.dictionaries.en.showRequestMetrics, 'Last request');
   assert.equal(ui.dictionaries.en.turnMetrics, 'Last turn');
@@ -461,7 +461,7 @@ test('failure panel shares matched height and quota-style placement; countdown s
 test('help dots, disabled option controls, turn preview short labels, and convId validation stay consistent', async () => {
   const settingsHtml = UI_HTML.slice(UI_HTML.indexOf('<section class="settings'));
   const petCard = UI_HTML.includes('data-setting-card="showDesktopPet"');
-  assert.equal((settingsHtml.match(/<span class="setting-help-dot" aria-hidden="true">\?<\/span>/g) || []).length, petCard ? 19 : 18);
+  assert.equal((settingsHtml.match(/<span class="setting-help-dot" aria-hidden="true">\?<\/span>/g) || []).length, petCard ? 20 : 19);
   assert.doesNotMatch(settingsHtml, /<button[^>]*setting-help-dot/);
   assert.doesNotMatch(UI_HTML, /\.setting-help-dot\s*\{[^}]*margin-left:\s*auto/);
   assert.match(UI_HTML, /\.metric-setting > \.setting-head \{ justify-content: flex-start; \}/);

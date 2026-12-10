@@ -64,10 +64,10 @@ test('readConversationTimeline extracts user step timestamps and summaries in or
   }
 });
 
-test('showTimeline setting defaults to true and validates booleans', () => {
-  assert.equal(DEFAULT_SETTINGS.showTimeline, true);
-  assert.equal(normalizeSettings({ showTimeline: false }).showTimeline, false);
-  assert.equal(normalizeSettings({ showTimeline: 'yes' }).showTimeline, true);
+test('showTimeline setting defaults to false and validates booleans', () => {
+  assert.equal(DEFAULT_SETTINGS.showTimeline, false);
+  assert.equal(normalizeSettings({ showTimeline: true }).showTimeline, true);
+  assert.equal(normalizeSettings({ showTimeline: 'yes' }).showTimeline, false);
 });
 
 test('runtime bundle includes conversation timeline runtime and valid syntax', () => {

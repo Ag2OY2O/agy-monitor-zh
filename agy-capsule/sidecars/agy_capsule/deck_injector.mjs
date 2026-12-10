@@ -3364,6 +3364,7 @@ export function startDeckInjector(inspect, options = {}) {
             entry.lastPayload = '';
             entry.lastPanePayloads = new Map();
             entry.lastChildPayloads = new Map();
+            entry.lastHostI18nSig = '';
             state = await run(`globalThis.__agyCapsuleDeck?.readState(${owner},${readOpts})??null`);
           }
           if (state === 'superseded') return await supersede();
@@ -3378,6 +3379,23 @@ export function startDeckInjector(inspect, options = {}) {
           entry.lastPath = state.path;
           if (options.onMounted && state.hasFooter && state.loadedMain && !mounted) {
             mounted = await run(`!!document.getElementById('agy-capsule-host')?.shadowRoot?.querySelector('[data-el="grpCtx"] button')?.getClientRects().length`) === true;
+          }
+          if (options.readHostI18n) {
+            const i18n = await Promise.resolve().then(() => options.readHostI18n()).catch(() => null);
+            if (stopped) break;
+            if (i18n && (entry.lastHostI18nSig || '') !== i18n.sig) {
+              if (i18n.enabled && i18n.payload) {
+                const hasBoot = await run('typeof window.__AGI18N_BOOT__ === "function"');
+                if (!hasBoot) {
+                  const runtimeScript = options.getHostI18nRuntime?.() || '';
+                  if (runtimeScript) await run(runtimeScript);
+                }
+                await run(`window.__AGI18N_BOOT__?.(${JSON.stringify(i18n.payload)})`);
+              } else {
+                await run('window.__AGI18N_RUNTIME__?.teardown?.(true)');
+              }
+              entry.lastHostI18nSig = i18n.sig;
+            }
           }
           if (state.quotaSnapshot && state.hasFooter) windowQuota = state.quotaSnapshot;
           if (state.effortSync?.patch && typeof state.effortSync.patch === 'object') {

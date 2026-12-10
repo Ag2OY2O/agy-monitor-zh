@@ -1695,6 +1695,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     <div class="settings-scope" data-settings-scope="chat" data-i18n="chatWindowSection"></div>
     ${renderCheckCard({ id: 'setting-side-chat-capsules', helpId: 'side-chat-capsules', key: 'showSideChatCapsules', tip: 'sideChatCapsulesTip', checked: DEFAULT_SETTINGS.showSideChatCapsules })}
     ${renderCheckCard({ id: 'setting-timeline', helpId: 'timeline', key: 'showTimeline', tip: 'showTimelineTip', checked: DEFAULT_SETTINGS.showTimeline })}
+    ${renderCheckCard({ id: 'setting-localize-host-ui', helpId: 'localize-host-ui', key: 'localizeHostUi', tip: 'localizeHostUiTip', checked: DEFAULT_SETTINGS.localizeHostUi })}
     ${renderCheckCard({ id: 'setting-thought-translate', helpId: 'thought-translate', key: 'thoughtTranslate', tip: 'thoughtTranslateTip', checked: DEFAULT_SETTINGS.thoughtTranslate })}
     <div class="setting-card pv-bubble-card metric-setting" data-setting-card="customBubbleColorEnabled" data-checked="${DEFAULT_SETTINGS.customBubbleColorEnabled}">
       <div class="setting-head">

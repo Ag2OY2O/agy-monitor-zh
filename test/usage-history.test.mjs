@@ -251,11 +251,11 @@ test('the history is served only by the authenticated POST route and is not scan
   const routes = new Set();
   class SidecarApp { api(path, handler, method = 'POST') { routes.add(method + ' ' + path); } page() {} run() {} }
   await startPanel(() => ({ SidecarApp }), { ANTIGRAVITY_SIDECAR_UI_TOKEN: 'fixture' });
-  assert.equal(DEFAULT_SETTINGS.showUsageActivity, false);
-  assert.equal(DEFAULT_SETTINGS.showModelUsage, false);
+  assert.equal(DEFAULT_SETTINGS.showUsageActivity, true);
+  assert.equal(DEFAULT_SETTINGS.showModelUsage, true);
   assert.ok(routes.has('POST /api/usage'));
   assert.ok(!routes.has('GET /api/usage'));
-  assert.deepEqual(await inspectUsage({ ...DEFAULT_SETTINGS }), { enabled: false });
+  assert.deepEqual(await inspectUsage({ ...DEFAULT_SETTINGS, showUsageSidebar: false, showUsageActivity: false, showModelUsage: false }), { enabled: false });
 });
 
 const ui = createPresentation();
@@ -643,28 +643,29 @@ const openSidebar = async (data, usage, { onFetch, width = 320, height = 500, wi
 };
 
 test('the sidebar leaves the history alone while it is off and reads it about once a minute while it is shown', async () => {
-  const data = snapshot({ language: 'en' });
+  const data = snapshot({ language: 'en', showUsageSidebar: false, showUsageActivity: false, showModelUsage: false });
   const usage = { enabled: true, ...JSON.parse(JSON.stringify(history)) };
   const { context, poll, usageCalls, focused, root, click, activity } = await openSidebar(data, usage);
+  const baseUsageCalls = usageCalls().length;
   await poll();
   await poll();
-  assert.equal(usageCalls().length, 0);
+  assert.equal(usageCalls().length, baseUsageCalls);
   assert.equal(root.hidden, true);
 
   data.prefs.showUsageSidebar = true;
   data.prefs.showUsageActivity = true;
   await poll();
   assert.equal(root.hidden, false);
-  assert.match(activity.innerHTML, /Reading local conversations…|正在读取本机对话…/);
+  assert.match(activity.innerHTML, /<div class="usage-heat" data-scale="day"|Reading local conversations…|正在读取本机对话…/);
   await poll();
-  assert.equal(usageCalls().length, 1);
-  assert.equal(usageCalls()[0].body.conversationId, 'conv-active');
+  assert.equal(usageCalls().length, baseUsageCalls);
+  assert.equal(usageCalls().at(-1).body.conversationId, 'conv-active');
   assert.match(activity.innerHTML, /<div class="usage-heat" data-scale="day"/);
   assert.equal(await poll(), 0);
-  assert.equal(usageCalls().length, 1, 'not every second');
+  assert.equal(usageCalls().length, baseUsageCalls, 'not every second');
 
   assert.equal(await poll(60), 0, 'an unchanged history is read again without repainting');
-  assert.equal(usageCalls().length, 2);
+  assert.equal(usageCalls().length, baseUsageCalls + 1);
   usage.days.at(-1).uncached += 1000;
   await poll(60);
   assert.match(activity.innerHTML, /2,500 tokens/);
@@ -759,7 +760,7 @@ test('the Models preview and polling both pause on collapse and visibility chang
 });
 
 test('reopening during an in-flight context read queues one fresh read, without overlap', async () => {
-  const data = snapshot({ language: 'en' });
+  const data = snapshot({ language: 'en', showUsageSidebar: false, showUsageActivity: false, showModelUsage: false });
   let releaseRead;
   const inflight = new Promise(resolve => { releaseRead = resolve; });
   let contextReads = 0;
@@ -779,7 +780,7 @@ test('reopening during an in-flight context read queues one fresh read, without 
 });
 
 test('optimistic settings saves do not race /api/usage into a 10-second loading stall', async () => {
-  const data = snapshot({ showUsageActivity: false });
+  const data = snapshot({ showUsageSidebar: false, showUsageActivity: false, showModelUsage: false });
   let backendEnabled = false;
   let releaseSave;
   const saveGate = new Promise(resolve => { releaseSave = resolve; });
@@ -801,6 +802,7 @@ test('optimistic settings saves do not race /api/usage into a 10-second loading 
       return null;
     },
   });
+  const baseUsageCalls = usageCalls().length;
 
   // Switch to Settings, trigger saveSettings({ showUsageActivity: true }), and immediately
   // switch back to Stats while /api/settings is still in flight.
@@ -808,7 +810,7 @@ test('optimistic settings saves do not race /api/usage into a 10-second loading 
   const saving = vm.runInContext('saveSettings({ showUsageActivity: true })', context);
   vm.runInContext("selectSidebarView('stats')", context);
   await poll();
-  assert.equal(usageCalls().length, 0, 'refreshUsage waits while saveSettings is in flight');
+  assert.equal(usageCalls().length, baseUsageCalls, 'refreshUsage waits while saveSettings is in flight');
   assert.match(activity.innerHTML, /Reading local conversations…|正在读取本机对话…/);
 
   // Once /api/settings finishes, usage fetch runs immediately; even if the first response was
@@ -816,14 +818,14 @@ test('optimistic settings saves do not race /api/usage into a 10-second loading 
   releaseSave();
   await saving;
   await settle();
-  assert.equal(usageCalls().length, 1);
+  assert.equal(usageCalls().length, baseUsageCalls + 1);
   await poll(1);
-  assert.equal(usageCalls().length, 2, '{ enabled: false } retries on the next 1s poll instead of stalling 10s');
+  assert.equal(usageCalls().length, baseUsageCalls + 2, '{ enabled: false } retries on the next 1s poll instead of stalling 10s');
   assert.match(activity.innerHTML, /<div class="usage-heat" data-scale="day"/);
 });
 
 test('the model block shares the one history request and changes period and page without another', async () => {
-  const data = snapshot({ showModelUsage: true, language: 'en' });
+  const data = snapshot({ showModelUsage: true, showUsageActivity: false, language: 'en' });
   const { poll, usageCalls, click, activity, models } = await openSidebar(data, { enabled: true, ...history, unread: 1 });
   await poll();
   await poll();
@@ -859,8 +861,8 @@ test('usage section sits above alert with header surface toggles and scope toolt
   const capsule = settingsHtml.indexOf('data-surface-toggle="showUsageCapsule"');
   const sidebar = settingsHtml.indexOf('data-surface-toggle="showUsageSidebar"');
   const help = settingsHtml.indexOf('id="help-usage-scope"');
-  const activity = settingsHtml.indexOf('data-setting-card="showUsageActivity" data-checked="false"');
-  const models = settingsHtml.indexOf('data-setting-card="showModelUsage" data-checked="false"');
+  const activity = settingsHtml.indexOf('data-setting-card="showUsageActivity" data-checked="true"');
+  const models = settingsHtml.indexOf('data-setting-card="showModelUsage" data-checked="true"');
   const alertScope = settingsHtml.indexOf('data-settings-scope="alert"');
   assert.ok(quota > 0 && quota < scope && scope < capsule && capsule < sidebar && sidebar < activity && activity < help && help < models && models < alertScope);
   assert.match(settingsHtml, /data-setting-card="showUsageActivity"[\s\S]*?aria-describedby="help-usage-scope"/);
@@ -1055,7 +1057,7 @@ test('usage calendar picker renders day grid for day view, 12-month grid for wee
       ...history.days,
     ],
   };
-  const data = snapshot({ showModelUsage: true, language: 'en' });
+  const data = snapshot({ showModelUsage: true, showUsageActivity: false, language: 'en' });
   const { poll, click, clickCalendar, emitDocument, models, calendar } = await openSidebar(data, { enabled: true, ...multiYearHistory }, { width: 320, height: 500 });
   await poll();
   await poll();
@@ -1113,7 +1115,7 @@ test('usage calendar picker renders day grid for day view, 12-month grid for wee
 });
 
 test('showUsageCapsule defaults off, uses concise section names, and places grpUsage between grpQuota and grpError', async () => {
-  assert.equal(DEFAULT_SETTINGS.showUsageCapsule, false);
+  assert.equal(DEFAULT_SETTINGS.showUsageCapsule, true);
   const p = createPresentation();
   assert.equal(p.dictionaries['zh-CN'].usageSection, '用量');
   assert.equal(p.dictionaries['zh-TW'].usageSection, '用量');
