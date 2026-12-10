@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "1.0.0",
+  "locale": "zh-CN",
+  "sourceLocale": "en",
+  "targetProduct": "Google Antigravity",
+  "targetVersion": "2.39.0",
+  "license": "MIT",
+  "repository": "antigravity-cn-community/Antigravity-Chinese-Localization",
+  "counts": {
+    "dictionaryEntries": 6226,
+    "icuTemplates": 58,
+    "totalEntries": 6284
+  },
+  "checksums": {
+    "zh-CN.json": "5358dbe711acaacb49d2d7692979d14bfe340c319e76e7cb31f10d3e5dd54550",
+    "zh-CN.icu.json": "38d80c1bca9522479dbb442370a2038d97371959c763c73d4abf318eeeac2bc5"
+  },
+  "files": {
+    "GLOSSARY.md": {
+      "bytes": 4116,
+      "sha256": "bc74e88e7c9b770d4d4fe39bee3236a3bd53cfb50c02ae9b558e8744a86f32ad"
+    },
+    "LICENSE": {
+      "bytes": 1121,
+      "sha256": "2f667ef94b55589c70d814289ce24327200f3d56cbb31ef35b4dac64ba0addb1"
+    },
+    "README.md": {
+      "bytes": 1961,
+      "sha256": "1c7b15bd5d592da456545713d6a0f183876229a8f617272b66b5aa855b97b3ea"
+    },
+    "zh-CN.icu.json": {
+      "bytes": 20167,
+      "entries": 58,
+      "sha256": "38d80c1bca9522479dbb442370a2038d97371959c763c73d4abf318eeeac2bc5"
+    },
+    "zh-CN.json": {
+      "bytes": 483525,
+      "entries": 6226,
+      "sha256": "5358dbe711acaacb49d2d7692979d14bfe340c319e76e7cb31f10d3e5dd54550"
+    }
+  }
+}

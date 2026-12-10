@@ -643,7 +643,7 @@ const openSidebar = async (data, usage, { onFetch, width = 320, height = 500, wi
 };
 
 test('the sidebar leaves the history alone while it is off and reads it about once a minute while it is shown', async () => {
-  const data = snapshot();
+  const data = snapshot({ language: 'en' });
   const usage = { enabled: true, ...JSON.parse(JSON.stringify(history)) };
   const { context, poll, usageCalls, focused, root, click, activity } = await openSidebar(data, usage);
   await poll();
@@ -655,7 +655,7 @@ test('the sidebar leaves the history alone while it is off and reads it about on
   data.prefs.showUsageActivity = true;
   await poll();
   assert.equal(root.hidden, false);
-  assert.match(activity.innerHTML, /Reading local conversations…/);
+  assert.match(activity.innerHTML, /Reading local conversations…|正在读取本机对话…/);
   await poll();
   assert.equal(usageCalls().length, 1);
   assert.equal(usageCalls()[0].body.conversationId, 'conv-active');
@@ -759,7 +759,7 @@ test('the Models preview and polling both pause on collapse and visibility chang
 });
 
 test('reopening during an in-flight context read queues one fresh read, without overlap', async () => {
-  const data = snapshot();
+  const data = snapshot({ language: 'en' });
   let releaseRead;
   const inflight = new Promise(resolve => { releaseRead = resolve; });
   let contextReads = 0;
@@ -809,7 +809,7 @@ test('optimistic settings saves do not race /api/usage into a 10-second loading 
   vm.runInContext("selectSidebarView('stats')", context);
   await poll();
   assert.equal(usageCalls().length, 0, 'refreshUsage waits while saveSettings is in flight');
-  assert.match(activity.innerHTML, /Reading local conversations…/);
+  assert.match(activity.innerHTML, /Reading local conversations…|正在读取本机对话…/);
 
   // Once /api/settings finishes, usage fetch runs immediately; even if the first response was
   // { enabled: false }, it must not trigger a 10-second backoff.
@@ -823,7 +823,7 @@ test('optimistic settings saves do not race /api/usage into a 10-second loading 
 });
 
 test('the model block shares the one history request and changes period and page without another', async () => {
-  const data = snapshot({ showModelUsage: true });
+  const data = snapshot({ showModelUsage: true, language: 'en' });
   const { poll, usageCalls, click, activity, models } = await openSidebar(data, { enabled: true, ...history, unread: 1 });
   await poll();
   await poll();
@@ -1055,7 +1055,7 @@ test('usage calendar picker renders day grid for day view, 12-month grid for wee
       ...history.days,
     ],
   };
-  const data = snapshot({ showModelUsage: true });
+  const data = snapshot({ showModelUsage: true, language: 'en' });
   const { poll, click, clickCalendar, emitDocument, models, calendar } = await openSidebar(data, { enabled: true, ...multiYearHistory }, { width: 320, height: 500 });
   await poll();
   await poll();

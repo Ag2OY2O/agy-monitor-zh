@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,7 +83,7 @@ test('Windows installer bypasses the wrapper only for non-ASCII executable paths
   writeFileSync(wrapper, '@echo off\nunknown format\n');
   assert.match(install(), /Could not identify Antigravity\.exe/);
   assert.equal(readFileSync(installed, 'utf8'), original);
-  rmSync(wrapper);
+  unlinkSync(wrapper);
   assert.match(install(), /Could not read agy-node\.cmd/);
   assert.equal(readFileSync(installed, 'utf8'), original);
   assert.equal(readFileSync(shippedManifest, 'utf8'), original);

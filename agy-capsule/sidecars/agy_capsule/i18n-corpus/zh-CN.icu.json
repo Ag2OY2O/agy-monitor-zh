@@ -1,0 +1,589 @@
+{
+  "schemaVersion": "1.0.0",
+  "locale": "zh-CN",
+  "sourceLocale": "en",
+  "format": "ICU MessageFormat",
+  "count": 58,
+  "templates": [
+    {
+      "id": "automation.every_interval",
+      "category": "automation",
+      "en": "Every {count} {unit, select, second {second} seconds {seconds} minute {minute} minutes {minutes} hour {hour} hours {hours} day {day} days {days} week {week} other {weeks}}",
+      "zhCN": "每 {count} {unit, select, second {秒} seconds {秒} minute {分钟} minutes {分钟} hour {小时} hours {小时} day {天} days {天} week {周} other {周}}",
+      "example": {
+        "en": "Every 30 minutes",
+        "zhCN": "每 30 分钟"
+      }
+    },
+    {
+      "id": "automation.next_run.relative",
+      "category": "automation",
+      "en": "Next run {day, select, today {today} tomorrow {tomorrow} other {on {day}}} around {time}",
+      "zhCN": "下次运行：{day, select, today {今天} tomorrow {明天} other {{day}}} {time} 左右",
+      "example": {
+        "en": "Next run tomorrow around 9:00 AM",
+        "zhCN": "下次运行：明天 9:00 AM 左右"
+      }
+    },
+    {
+      "id": "browser.cookies.imported_reloaded",
+      "category": "browser",
+      "en": "Imported {count, plural, one {# cookie} other {# cookies}} from {source} and reloaded {site}.",
+      "zhCN": "已从 {source} 导入 {count} 个 Cookie 并重新加载 {site}。",
+      "example": {
+        "en": "Imported 12 cookies from Chrome Default and reloaded github.com.",
+        "zhCN": "已从 Chrome Default 导入 12 个 Cookie 并重新加载 github.com。"
+      }
+    },
+    {
+      "id": "computer.app.always_allow",
+      "category": "computer",
+      "en": "Always allow {app} (still asks before deleting or sending)",
+      "zhCN": "始终允许 {app}（删除或发送前仍会询问）",
+      "example": {
+        "en": "Always allow Notion (still asks before deleting or sending)",
+        "zhCN": "始终允许 Notion（删除或发送前仍会询问）"
+      }
+    },
+    {
+      "id": "context.window.full_percent",
+      "category": "execution",
+      "en": "Context window {percent}% full",
+      "zhCN": "上下文窗口已使用 {percent}%",
+      "example": {
+        "en": "Context window 72% full",
+        "zhCN": "上下文窗口已使用 72%"
+      }
+    },
+    {
+      "id": "execution.browser_steps",
+      "category": "execution",
+      "en": "{count, plural, one {# browser step} other {# browser steps}}",
+      "zhCN": "{count} 个浏览器步骤",
+      "example": {
+        "en": "3 browser steps",
+        "zhCN": "3 个浏览器步骤"
+      }
+    },
+    {
+      "id": "execution.explored_files",
+      "category": "execution",
+      "en": "Explored {count, plural, one {# file} other {# files}}",
+      "zhCN": "已探索 {count} 个文件",
+      "example": {
+        "en": "Explored 5 files",
+        "zhCN": "已探索 5 个文件"
+      }
+    },
+    {
+      "id": "execution.models_selected",
+      "category": "execution",
+      "en": "{count} models selected",
+      "zhCN": "已选择 {count} 个模型",
+      "example": {
+        "en": "3 models selected",
+        "zhCN": "已选择 3 个模型"
+      }
+    },
+    {
+      "id": "execution.more_attachments",
+      "category": "execution",
+      "en": "+{count, plural, one {# attachment} other {# attachments}}",
+      "zhCN": "+{count} 个附件",
+      "example": {
+        "en": "+2 attachments",
+        "zhCN": "+2 个附件"
+      }
+    },
+    {
+      "id": "execution.permissions_preset",
+      "category": "execution",
+      "en": "Agent permissions preset selector, current: {preset}",
+      "zhCN": "智能体权限预设选择器，当前：{preset}",
+      "example": {
+        "en": "Agent permissions preset selector, current: Turbo mode",
+        "zhCN": "智能体权限预设选择器，当前：无限制模式"
+      }
+    },
+    {
+      "id": "execution.ran_commands",
+      "category": "execution",
+      "en": "Ran {count, plural, one {# command} other {# commands}}",
+      "zhCN": "已运行 {count} 条命令",
+      "example": {
+        "en": "Ran 3 commands",
+        "zhCN": "已运行 3 条命令"
+      }
+    },
+    {
+      "id": "execution.send_all_count",
+      "category": "execution",
+      "en": "Send all ({count})",
+      "zhCN": "全部发送 ({count})",
+      "example": {
+        "en": "Send all (3)",
+        "zhCN": "全部发送 (3)"
+      }
+    },
+    {
+      "id": "execution.step_progress",
+      "category": "execution",
+      "en": "Step {current} of {total}",
+      "zhCN": "第 {current} 步，共 {total} 步",
+      "example": {
+        "en": "Step 2 of 5",
+        "zhCN": "第 2 步，共 5 步"
+      }
+    },
+    {
+      "id": "execution.thought_for",
+      "category": "execution",
+      "en": "Thought for {duration}",
+      "zhCN": "思考了 {duration}",
+      "example": {
+        "en": "Thought for 4s",
+        "zhCN": "思考了 4s"
+      }
+    },
+    {
+      "id": "execution.working_duration",
+      "category": "execution",
+      "en": "Working · {duration}",
+      "zhCN": "正在处理 · {duration}",
+      "example": {
+        "en": "Working · 12s",
+        "zhCN": "正在处理 · 12s"
+      }
+    },
+    {
+      "id": "home.greeting.good_to_see_you.named",
+      "category": "greetings",
+      "en": "Good to see you, {name}. What's next?",
+      "zhCN": "很高兴见到你，{name}。接下来做什么？",
+      "example": {
+        "en": "Good to see you, Alex. What's next?",
+        "zhCN": "很高兴见到你，Alex。接下来做什么？"
+      }
+    },
+    {
+      "id": "home.greeting.hey.anonymous",
+      "category": "greetings",
+      "en": "Hey there, what should we build today?",
+      "zhCN": "嘿，今天想构建点什么？",
+      "example": {
+        "en": "Hey there, what should we build today?",
+        "zhCN": "嘿，今天想构建点什么？"
+      }
+    },
+    {
+      "id": "home.greeting.hey.named",
+      "category": "greetings",
+      "en": "Hey {name}, what should we build today?",
+      "zhCN": "嘿，{name}，今天想构建点什么？",
+      "example": {
+        "en": "Hey Alex, what should we build today?",
+        "zhCN": "嘿，Alex，今天想构建点什么？"
+      }
+    },
+    {
+      "id": "home.greeting.welcome_back.named",
+      "category": "greetings",
+      "en": "Welcome back, {name}. Where should we pick up?",
+      "zhCN": "欢迎回来，{name}。我们从哪里继续？",
+      "example": {
+        "en": "Welcome back, Alex. Where should we pick up?",
+        "zhCN": "欢迎回来，Alex。我们从哪里继续？"
+      }
+    },
+    {
+      "id": "quota.ai_credits.available",
+      "category": "quota",
+      "en": "Available AI Credits: {credits}",
+      "zhCN": "可用 AI 点数：{credits}",
+      "example": {
+        "en": "Available AI Credits: 1,250",
+        "zhCN": "可用 AI 点数：1,250"
+      }
+    },
+    {
+      "id": "quota.ai_credits.need_at_least",
+      "category": "quota",
+      "en": "You need at least {credits} AI Credits to send messages. To continue using {model} now, purchase more AI Credits.",
+      "zhCN": "发送消息至少需要 {credits} 个 AI 点数。若要立即继续使用 {model}，请购买更多 AI 点数。",
+      "example": {
+        "en": "You need at least 10 AI Credits to send messages. To continue using Gemini 2.5 Pro now, purchase more AI Credits.",
+        "zhCN": "发送消息至少需要 10 个 AI 点数。若要立即继续使用 Gemini 2.5 Pro，请购买更多 AI 点数。"
+      }
+    },
+    {
+      "id": "quota.banked_reset.redeemed",
+      "category": "quota",
+      "en": "Redeemed {label}! {limits} {isPlural, select, true {are} other {is}} back to 100%.",
+      "zhCN": "已兑换 {label}！{limits} 已恢复至 100%。",
+      "example": {
+        "en": "Redeemed Gemini quota reset! Gemini limits are back to 100%.",
+        "zhCN": "已兑换 Gemini 配额重置！Gemini 限额已恢复至 100%。"
+      }
+    },
+    {
+      "id": "quota.banked_reset.use_left",
+      "category": "quota",
+      "en": "Use banked reset ({count} left)",
+      "zhCN": "使用备用重置（剩余 {count} 次）",
+      "example": {
+        "en": "Use banked reset (2 left)",
+        "zhCN": "使用备用重置（剩余 2 次）"
+      }
+    },
+    {
+      "id": "quota.baseline.refresh_on",
+      "category": "quota",
+      "en": "Your plan's baseline quota will refresh on {date}.",
+      "zhCN": "您当前方案的基础配额将于 {date} 刷新。",
+      "example": {
+        "en": "Your plan's baseline quota will refresh on Jan 1, 2027.",
+        "zhCN": "您当前方案的基础配额将于 Jan 1, 2027 刷新。"
+      }
+    },
+    {
+      "id": "quota.limit.resets_in",
+      "category": "quota",
+      "en": "{limitLabel}, resets in {duration}",
+      "zhCN": "{limitLabel}，{duration}后重置",
+      "example": {
+        "en": "5-hour limit, resets in 2h 30m",
+        "zhCN": "5 小时限额，2 小时 30 分钟后重置"
+      }
+    },
+    {
+      "id": "quota.limit_hit.refreshes_in",
+      "category": "quota",
+      "en": "You have hit your {limitLabel}, it refreshes in {duration}.",
+      "zhCN": "您已达到 {limitLabel}，将在 {duration} 后刷新。",
+      "example": {
+        "en": "You have hit your 5-hour limit, it refreshes in < 1 minute.",
+        "zhCN": "您已达到 5 小时限额，将在不到 1 分钟后刷新。"
+      }
+    },
+    {
+      "id": "quota.model.leaving_on",
+      "category": "quota",
+      "en": "{model} is leaving on {date}.",
+      "zhCN": "{model} 将于 {date}下线。",
+      "example": {
+        "en": "Gemini 2.0 Flash is leaving on June 1, 2026.",
+        "zhCN": "Gemini 2.0 Flash 将于 2026 年 6 月 1 日下线。"
+      }
+    },
+    {
+      "id": "quota.model_reached.reset_on",
+      "category": "quota",
+      "en": "Your quota for {model} will reset on {resetAt}. Switch to another available model to continue.",
+      "zhCN": "{model} 的配额将于 {resetAt} 重置。请切换至其他可用模型以继续。",
+      "example": {
+        "en": "Your quota for Gemini 2.5 Pro will reset on Dec 1. Switch to another available model to continue.",
+        "zhCN": "Gemini 2.5 Pro 的配额将于 Dec 1 重置。请切换至其他可用模型以继续。"
+      }
+    },
+    {
+      "id": "quota.model_standalone.reached",
+      "category": "quota",
+      "en": "Your quota for {model} has been reached.",
+      "zhCN": "{model} 的配额已用尽。",
+      "example": {
+        "en": "Your quota for Gemini 3.1 Pro has been reached.",
+        "zhCN": "Gemini 3.1 Pro 的配额已用尽。"
+      }
+    },
+    {
+      "id": "quota.model_standalone.resets_at",
+      "category": "quota",
+      "en": "Your quota for {model} resets at {resetAt}.",
+      "zhCN": "{model} 的配额将于 {resetAt} 重置。",
+      "example": {
+        "en": "Your quota for Gemini 3.1 Pro resets at 3:00 PM.",
+        "zhCN": "Gemini 3.1 Pro 的配额将于 3:00 PM 重置。"
+      }
+    },
+    {
+      "id": "quota.percent_left",
+      "category": "quota",
+      "en": "{percent}% left",
+      "zhCN": "{percent}% 可用",
+      "example": {
+        "en": "80% left",
+        "zhCN": "80% 可用"
+      }
+    },
+    {
+      "id": "quota.plan.label",
+      "category": "quota",
+      "en": "Your Plan: {plan}",
+      "zhCN": "当前方案：{plan}",
+      "example": {
+        "en": "Your Plan: Pro",
+        "zhCN": "当前方案：Pro"
+      }
+    },
+    {
+      "id": "quota.resets_in",
+      "category": "quota",
+      "en": "Resets in {duration}",
+      "zhCN": "{duration}后重置",
+      "example": {
+        "en": "Resets in 45m",
+        "zhCN": "45 分钟后重置"
+      }
+    },
+    {
+      "id": "remote.agents_keep_running",
+      "category": "remote",
+      "en": "Agents keep running on {host} unless its server stopped.",
+      "zhCN": "智能体将在 {host} 上继续运行（除非其服务端已停止）。",
+      "example": {
+        "en": "Agents keep running on dev-box unless its server stopped.",
+        "zhCN": "智能体将在 dev-box 上继续运行（除非其服务端已停止）。"
+      }
+    },
+    {
+      "id": "remote.reconnecting",
+      "category": "remote",
+      "en": "Reconnecting to {host}…",
+      "zhCN": "正在重新连接到 {host}…",
+      "example": {
+        "en": "Reconnecting to dev-box…",
+        "zhCN": "正在重新连接到 dev-box…"
+      }
+    },
+    {
+      "id": "swarm.coordinator.progress",
+      "category": "swarm",
+      "en": "Coordinator · {done} of {total} done",
+      "zhCN": "协调器 · 已完成 {done} / {total}",
+      "example": {
+        "en": "Coordinator · 2 of 5 done",
+        "zhCN": "协调器 · 已完成 2 / 5"
+      }
+    },
+    {
+      "id": "swarm.gif.exporting_percent",
+      "category": "swarm",
+      "en": "Exporting {percent}%",
+      "zhCN": "正在导出 {percent}%",
+      "example": {
+        "en": "Exporting 65%",
+        "zhCN": "正在导出 65%"
+      }
+    },
+    {
+      "id": "swarm.gif.frames_meta",
+      "category": "swarm",
+      "en": "{frames, plural, one {# frame} other {# frames}} · {size}",
+      "zhCN": "{frames} 帧 · {size}",
+      "example": {
+        "en": "24 frames · 1.2 MB",
+        "zhCN": "24 帧 · 1.2 MB"
+      }
+    },
+    {
+      "id": "swarm.narrator.freshness",
+      "category": "swarm",
+      "en": "read #{seq} · updated {duration} ago",
+      "zhCN": "已读至 #{seq} · {duration}前更新",
+      "example": {
+        "en": "read #12 · updated 3m 20s ago",
+        "zhCN": "已读至 #12 · 3 分钟 20 秒前更新"
+      }
+    },
+    {
+      "id": "swarm.narrator.last_change",
+      "category": "swarm",
+      "en": "Last change: “{summary}”",
+      "zhCN": "最近变更：“{summary}”",
+      "example": {
+        "en": "Last change: “Added progress bar”",
+        "zhCN": "最近变更：“Added progress bar”"
+      }
+    },
+    {
+      "id": "swarm.narrator.read_up_to",
+      "category": "swarm",
+      "en": "Narrator read up to #{seq} of {head}",
+      "zhCN": "旁白已阅读至 #{seq} / {head}",
+      "example": {
+        "en": "Narrator read up to #12 of 20",
+        "zhCN": "旁白已阅读至 #12 / 20"
+      }
+    },
+    {
+      "id": "swarm.narrator.stopped_notice",
+      "category": "swarm",
+      "en": "The narrator ({name}) was stopped. Ask the coordinator to add a new one ({nextName}).",
+      "zhCN": "旁白（{name}）已停止。请让协调器添加新的旁白（{nextName}）。",
+      "example": {
+        "en": "The narrator (narrator) was stopped. Ask the coordinator to add a new one (narrator-2).",
+        "zhCN": "旁白（narrator）已停止。请让协调器添加新的旁白（narrator-2）。"
+      }
+    },
+    {
+      "id": "swarm.pagination.loading_earlier",
+      "category": "swarm",
+      "en": "Loading earlier posts… ({older} older)",
+      "zhCN": "正在加载更早动态…（共 {older} 条更早）",
+      "example": {
+        "en": "Loading earlier posts… (120 older)",
+        "zhCN": "正在加载更早动态…（共 120 条更早）"
+      }
+    },
+    {
+      "id": "swarm.pagination.retry_loading",
+      "category": "swarm",
+      "en": "Retry loading {count, plural, one {# earlier post} other {# earlier posts}}",
+      "zhCN": "重试加载 {count} 条更早动态",
+      "example": {
+        "en": "Retry loading 40 earlier posts",
+        "zhCN": "重试加载 40 条更早动态"
+      }
+    },
+    {
+      "id": "swarm.pagination.show_earlier",
+      "category": "swarm",
+      "en": "Show {count, plural, one {# earlier post} other {# earlier posts}} ({older} older)",
+      "zhCN": "显示 {count} 条更早动态（共 {older} 条更早）",
+      "example": {
+        "en": "Show 50 earlier posts (120 older)",
+        "zhCN": "显示 50 条更早动态（共 120 条更早）"
+      }
+    },
+    {
+      "id": "swarm.pagination.showing_latest",
+      "category": "swarm",
+      "en": "Showing latest {shown} of {total} posts",
+      "zhCN": "当前显示最新 {shown} / {total} 条动态",
+      "example": {
+        "en": "Showing latest 50 of 120 posts",
+        "zhCN": "当前显示最新 50 / 120 条动态"
+      }
+    },
+    {
+      "id": "swarm.posts_count",
+      "category": "swarm",
+      "en": "{count, plural, one {# post} other {# posts}}",
+      "zhCN": "{count} 条动态",
+      "example": {
+        "en": "12 posts",
+        "zhCN": "12 条动态"
+      }
+    },
+    {
+      "id": "swarm.posts_over_duration",
+      "category": "swarm",
+      "en": "{count, plural, one {# post} other {# posts}} over {duration}",
+      "zhCN": "{count} 条动态 · 历时 {duration}",
+      "example": {
+        "en": "5 posts over 3m 20s",
+        "zhCN": "5 条动态 · 历时 3 分钟 20 秒"
+      }
+    },
+    {
+      "id": "swarm.posts_since_update",
+      "category": "swarm",
+      "en": "{count, plural, one {# post} other {# posts}} since the view was updated",
+      "zhCN": "自视图上次更新以来新增了 {count} 条动态",
+      "example": {
+        "en": "2 posts since the view was updated",
+        "zhCN": "自视图上次更新以来新增了 2 条动态"
+      }
+    },
+    {
+      "id": "swarm.replay.counter",
+      "category": "swarm",
+      "en": "{current} of {total} · #{seq} at {clock} (+{elapsed})",
+      "zhCN": "{current} / {total} · #{seq} 于 {clock}（+{elapsed}）",
+      "example": {
+        "en": "3 of 12 · #3 at 4:32 PM (+1m 15s)",
+        "zhCN": "3 / 12 · #3 于 4:32 PM（+1 分钟 15 秒）"
+      }
+    },
+    {
+      "id": "swarm.tasks_done",
+      "category": "swarm",
+      "en": "{done} of {total} {total, plural, one {task} other {tasks}} done",
+      "zhCN": "{done} / {total} 项任务已完成",
+      "example": {
+        "en": "3 of 5 tasks done",
+        "zhCN": "3 / 5 项任务已完成"
+      }
+    },
+    {
+      "id": "swarm.threads_open",
+      "category": "swarm",
+      "en": "{count, plural, one {# thread} other {# threads}} open",
+      "zhCN": "{count} 个线程进行中",
+      "example": {
+        "en": "4 threads open",
+        "zhCN": "4 个线程进行中"
+      }
+    },
+    {
+      "id": "swarm.waiting_on_agent",
+      "category": "swarm",
+      "en": "Waiting on @{agent}",
+      "zhCN": "等待 @{agent}",
+      "example": {
+        "en": "Waiting on @coordinator",
+        "zhCN": "等待 @coordinator"
+      }
+    },
+    {
+      "id": "swarm.waiting_on_agent_count",
+      "category": "swarm",
+      "en": "{count} waiting on @{agent}",
+      "zhCN": "{count} 项正在等待 @{agent}",
+      "example": {
+        "en": "2 waiting on @coordinator",
+        "zhCN": "2 项正在等待 @coordinator"
+      }
+    },
+    {
+      "id": "swarm.waiting_on_members",
+      "category": "swarm",
+      "en": "Waiting on {count}",
+      "zhCN": "等待 {count} 位成员",
+      "example": {
+        "en": "Waiting on 3",
+        "zhCN": "等待 3 位成员"
+      }
+    },
+    {
+      "id": "swarm.working_for_agent",
+      "category": "swarm",
+      "en": "Working for @{agent}",
+      "zhCN": "正在为 @{agent} 处理",
+      "example": {
+        "en": "Working for @coordinator",
+        "zhCN": "正在为 @coordinator 处理"
+      }
+    },
+    {
+      "id": "workspace.delete.confirm",
+      "category": "workspace",
+      "en": "Permanently delete {project} including {active, plural, one {# active conversation} other {# active conversations}} and {archived, plural, one {# archived conversation} other {# archived conversations}}.",
+      "zhCN": "永久删除 {project}，包含 {active} 个活跃对话与 {archived} 个已归档对话。",
+      "example": {
+        "en": "Permanently delete my-app including 2 active conversations and 3 archived conversations.",
+        "zhCN": "永久删除 my-app，包含 2 个活跃对话与 3 个已归档对话。"
+      }
+    },
+    {
+      "id": "workspace.trust.folders_in",
+      "category": "workspace",
+      "en": "Trust folders in {project}?",
+      "zhCN": "信任 {project} 中的文件夹？",
+      "example": {
+        "en": "Trust folders in my-repo?",
+        "zhCN": "信任 my-repo 中的文件夹？"
+      }
+    }
+  ]
+}
