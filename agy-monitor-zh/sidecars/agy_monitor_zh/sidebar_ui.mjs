@@ -1999,6 +1999,18 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     </div>
   </section>
 
+  <section id="pulse-card" class="pv-detail-card" style="margin:12px 14px;padding:10px 12px;border-radius:10px;border:1px solid rgba(128,128,128,0.22);">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+      <strong style="font-size:12.5px;">Token 体检 &amp; 省流控制</strong>
+      <div style="display:flex;gap:6px;">
+        <button type="button" id="pulse-lock-btn" style="font-size:11px;padding:3px 8px;border-radius:6px;cursor:pointer;">额度锁: 检查中</button>
+        <button type="button" id="pulse-refresh-btn" style="font-size:11px;padding:3px 8px;border-radius:6px;cursor:pointer;">立即体检</button>
+      </div>
+    </div>
+    <div id="pulse-summary" style="font-size:11.5px;opacity:0.86;line-height:1.45;">点击「立即体检」查看四色账单与浪费红灯…</div>
+    <ul id="pulse-findings" style="margin:6px 0 0 16px;padding:0;font-size:11px;line-height:1.45;"></ul>
+  </section>
+
   </main>
   <script${ide ? ' nonce="' + ide.nonce + '"' : ''}>
     ${getPresentationScript()}
@@ -4744,6 +4756,56 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { presentation.apply(document.body, prefs); });
     }
     updateSidebarPolling();
+    (() => {
+      const btn = document.getElementById('pulse-refresh-btn');
+      const lockBtn = document.getElementById('pulse-lock-btn');
+      const summaryEl = document.getElementById('pulse-summary');
+      const findingsEl = document.getElementById('pulse-findings');
+      let creditsLocked = false;
+      async function postJson(url, body = {}) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        return res.json();
+      }
+      function renderLock(lock) {
+        creditsLocked = Boolean(lock?.locked ?? lock?.enabled);
+        if (lockBtn) lockBtn.textContent = creditsLocked ? '额度锁: 已锁定' : '额度锁: 未锁定';
+      }
+      async function runPulseAudit() {
+        if (summaryEl) summaryEl.textContent = '正在只读分析本地账单与浪费项…';
+        try {
+          const data = await postJson('/api/pulse/overview', {});
+          if (!data?.ok) {
+            if (summaryEl) summaryEl.textContent = '体检失败: ' + (data?.error || 'unknown');
+            return;
+          }
+          renderLock(data.creditsLock);
+          const tb = data.tokenBreakdown || {};
+          const findings = data.audit?.findings || [];
+          if (summaryEl) {
+            summaryEl.textContent = 'Fresh: ' + (tb.fresh || 0) + ' | Cache: ' + (tb.cache || 0) + ' | Thinking: ' + (tb.thinking || 0) + ' | Output: ' + (tb.output || 0) + '（红灯: ' + findings.length + ' 项）';
+          }
+          if (findingsEl) {
+            findingsEl.innerHTML = findings.length
+              ? findings.map(f => '<li><b>' + (f.title || f.id || '浪费项') + '</b>: ' + (f.message || f.detail || '') + '</li>').join('')
+              : '<li>暂未发现明显浪费红灯</li>';
+          }
+        } catch (err) {
+          if (summaryEl) summaryEl.textContent = '体检请求异常: ' + (err?.message || err);
+        }
+      }
+      btn?.addEventListener('click', runPulseAudit);
+      lockBtn?.addEventListener('click', async () => {
+        try {
+          const res = await postJson('/api/pulse/toolbox', { action: 'setCreditsLock', enabled: !creditsLocked });
+          if (res?.ok) renderLock(res.status);
+        } catch {}
+      });
+      void runPulseAudit();
+    })();
   </script>
 </body>
 </html>`;

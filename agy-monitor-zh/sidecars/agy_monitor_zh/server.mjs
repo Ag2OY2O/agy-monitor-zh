@@ -26,6 +26,12 @@ import { createQuotaExporter } from './quota_export.mjs';
 import { createSshCdpBridge } from './ssh_cdp_bridge.mjs';
 import { createThinkingTranslator } from './thought_translate/translator.mjs';
 import { buildHostI18nPayload, getHostI18nRuntimeScript } from './host_i18n.mjs';
+import {
+  applyPulseSwitch,
+  getPulseOverview,
+  getPulseSwitches,
+  runPulseToolbox,
+} from './pulse/control_center_bridge.mjs';
 
 const SIDECAR_STARTED_AT = Date.now();
 let thinkingTranslator = null;
@@ -583,6 +589,17 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
     return { ok: true };
   }, 'POST');
   app.api('/api/usage', (data) => inspectUsage(settingsStore.read(), data?.conversationId ?? app.config?.conversationId ?? ''), 'POST');
+  app.api('/api/pulse/overview', (data) => getPulseOverview({
+    workspaceDir: data?.workspaceDir || '',
+    conversationId: data?.conversationId ?? app.config?.conversationId ?? '',
+  }), 'POST');
+  app.api('/api/pulse/switches', (data) => {
+    if (!data?.action || data.action === 'list') {
+      return getPulseSwitches({ workspaceDir: data?.workspaceDir || '' });
+    }
+    return applyPulseSwitch(data);
+  }, 'POST');
+  app.api('/api/pulse/toolbox', (data) => runPulseToolbox(data || {}), 'POST');
   app.api('/api/settings', (data) => {
     const wasExporting = settingsStore.read().exportQuotaJson === true;
     const prefs = settingsStore.update(data);
