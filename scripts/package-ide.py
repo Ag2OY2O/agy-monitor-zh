@@ -69,7 +69,7 @@ def main() -> None:
             print(f"{src} -> {dst}")
         return
     version = json.loads((root / "ide/package.json").read_text(encoding="utf-8"))["version"]
-    output = root / "dist" / f"agy-capsule-ide-{version}.vsix"
+    output = root / "dist" / f"agy-monitor-zh-ide-{version}.vsix"
     output.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as staging:
         stage = Path(staging)

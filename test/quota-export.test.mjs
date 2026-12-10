@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildQuotaExport, createQuotaExporter } from '../agy-capsule/sidecars/agy_capsule/quota_export.mjs';
-import { DEFAULT_SETTINGS, normalizeSettings } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
-import { createSidebarHtml } from '../agy-capsule/sidecars/agy_capsule/sidebar_ui.mjs';
-import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
+import { buildQuotaExport, createQuotaExporter } from '../agy-monitor-zh/sidecars/agy_monitor_zh/quota_export.mjs';
+import { DEFAULT_SETTINGS, normalizeSettings } from '../agy-monitor-zh/sidecars/agy_monitor_zh/settings.mjs';
+import { createSidebarHtml } from '../agy-monitor-zh/sidecars/agy_monitor_zh/sidebar_ui.mjs';
+import { createPresentation } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs';
 
 const NOW = 1_800_000_000_000;
 const RESET = new Date(NOW + 3600_000).toISOString();
@@ -98,11 +98,11 @@ test('sidecar settings and existing quota refresh drive export without a new req
     if (url.endsWith('/GetUserStatus')) return { ok: false, status: 401 };
     throw new Error('unexpected request ' + url);
   });
-  const { startPanel, inspectConversation } = await import('../agy-capsule/sidecars/agy_capsule/server.mjs?quota-export-test');
+  const { startPanel, inspectConversation } = await import('../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs?quota-export-test');
   const routes = new Map();
   class SidecarApp { api(path, fn) { routes.set(path, fn); } page() {} run() {} }
   await startPanel(() => ({ SidecarApp }), { ANTIGRAVITY_SIDECAR_UI_TOKEN: 'fixture' });
-  const file = join(home, '.gemini', 'config', 'agy-capsule', 'quota-export.json');
+  const file = join(home, '.gemini', 'config', 'agy-monitor-zh', 'quota-export.json');
   const settings = routes.get('/api/settings');
   // Cold enable neither creates a file nor requests a quota observation.
   settings({ exportQuotaJson: true });

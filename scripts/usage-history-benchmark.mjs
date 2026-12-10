@@ -12,8 +12,8 @@ import assert from 'node:assert/strict';
 // USAGE_HISTORY_MODULE to its local file (with its relative dependencies).
 const { createUsageHistory } = await import(process.env.USAGE_HISTORY_MODULE
   ? pathToFileURL(resolve(process.env.USAGE_HISTORY_MODULE)).href
-  : new URL('../agy-capsule/sidecars/agy_capsule/usage_history.mjs', import.meta.url).href);
-import { readConversationUsage } from '../agy-capsule/sidecars/agy_capsule/conversation_db.mjs';
+  : new URL('../agy-monitor-zh/sidecars/agy_monitor_zh/usage_history.mjs', import.meta.url).href);
+import { readConversationUsage } from '../agy-monitor-zh/sidecars/agy_monitor_zh/conversation_db.mjs';
 
 const self = fileURLToPath(import.meta.url);
 const keys = ['uncached','cacheRead','cacheWrite','output'];

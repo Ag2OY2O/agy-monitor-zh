@@ -1,12 +1,12 @@
 {
-  "name": "agy-capsule-ide",
+  "name": "agy-monitor-zh-ide",
   "displayName": "agy-monitor-zh",
   "description": "Conversation telemetry and model quota in the Antigravity IDE chat composer.",
   "publisher": "lumidarin",
   "version": "0.2.5",
   "icon": "ide/logo.png",
   "license": "MIT",
-  "repository": "https://github.com/Lumidarin/agy-capsule",
+  "repository": "https://github.com/Ag2OY2O/agy-monitor-zh",
   "engines": {
     "vscode": "^1.107.0"
   },
@@ -23,36 +23,36 @@
   "contributes": {
     "commands": [
       {
-        "command": "agyCapsule.details",
-        "title": "agy-capsule: Show Details"
+        "command": "agyMonitorZh.details",
+        "title": "agy-monitor-zh: Show Details"
       },
       {
-        "command": "agyCapsule.select",
-        "title": "agy-capsule: Select Conversation",
+        "command": "agyMonitorZh.select",
+        "title": "agy-monitor-zh: Select Conversation",
         "icon": "$(list-selection)"
       },
       {
-        "command": "agyCapsule.checkUpdates",
-        "title": "agy-capsule: Check for Plugin Updates on Open VSX"
+        "command": "agyMonitorZh.checkUpdates",
+        "title": "agy-monitor-zh: Check for Plugin Updates on Open VSX"
       },
       {
-        "command": "agyCapsule.installVsix",
-        "title": "agy-capsule: Install a VSIX…"
+        "command": "agyMonitorZh.installVsix",
+        "title": "agy-monitor-zh: Install a VSIX…"
       },
       {
-        "command": "agyCapsule.repairShortcut",
-        "title": "agy-capsule: Repair IDE Launch Shortcuts (Windows)"
+        "command": "agyMonitorZh.repairShortcut",
+        "title": "agy-monitor-zh: Repair IDE Launch Shortcuts (Windows)"
       },
       {
-        "command": "agyCapsule.refreshCliQuota",
-        "title": "agy-capsule: Refresh CLI Account Quota"
+        "command": "agyMonitorZh.refreshCliQuota",
+        "title": "agy-monitor-zh: Refresh CLI Account Quota"
       }
     ],
     "views": {
-      "agyCapsule": [
+      "agyMonitorZh": [
         {
-          "id": "agyCapsule.stats",
-          "name": "agy-capsule",
+          "id": "agyMonitorZh.stats",
+          "name": "agy-monitor-zh",
           "type": "webview"
         }
       ]
@@ -60,16 +60,16 @@
     "menus": {
       "view/title": [
         {
-          "command": "agyCapsule.select",
-          "when": "view == agyCapsule.stats",
+          "command": "agyMonitorZh.select",
+          "when": "view == agyMonitorZh.stats",
           "group": "navigation"
         }
       ]
     },
     "configuration": {
-      "title": "agy-capsule",
+      "title": "agy-monitor-zh",
       "properties": {
-        "agyCapsule.location": {
+        "agyMonitorZh.location": {
           "type": "string",
           "enum": [
             "composer",
@@ -78,17 +78,17 @@
           "default": "composer",
           "description": "Composer only (no status bar flash or fallback), or explicitly use only the status bar."
         },
-        "agyCapsule.showSpeed": {
+        "agyMonitorZh.showSpeed": {
           "type": "boolean",
           "default": true,
           "description": "Show the latest measured generation speed in the capsule."
         },
-        "agyCapsule.showCacheHit": {
+        "agyMonitorZh.showCacheHit": {
           "type": "boolean",
           "default": false,
           "description": "Include the prompt cache hit percentage in the capsule."
         },
-        "agyCapsule.dataDirectory": {
+        "agyMonitorZh.dataDirectory": {
           "type": "string",
           "scope": "machine",
           "default": "",
@@ -99,8 +99,8 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "agyCapsule",
-          "title": "agy-capsule",
+          "id": "agyMonitorZh",
+          "title": "agy-monitor-zh",
           "icon": "ide/capsule.svg"
         }
       ]

@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createSettingsStore, DEFAULT_SETTINGS, normalizeSettings } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
-import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
-import { toView } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
-import { UI_HTML } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
+import { createSettingsStore, DEFAULT_SETTINGS, normalizeSettings } from '../agy-monitor-zh/sidecars/agy_monitor_zh/settings.mjs';
+import { createPresentation } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs';
+import { toView } from '../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs';
+import { UI_HTML } from '../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs';
 
 test('sidebar is registered as an Extensions auxiliary-pane view', () => {
-  const manifest = JSON.parse(readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/sidecar.json', import.meta.url), 'utf8'));
+  const manifest = JSON.parse(readFileSync(new URL('../agy-monitor-zh/sidecars/agy_monitor_zh/sidecar.json', import.meta.url), 'utf8'));
   assert.equal(manifest.has_web_ui, true);
   assert.deepEqual(manifest.ui_config.views, [{ entrypoint: 'SIDECAR_UI_ENTRYPOINT_AUX_PANE', path: '/', title: 'agy-monitor-zh' }]);
 });
@@ -351,7 +351,7 @@ test('reset countdown format is a user setting and is shielded from page transla
 });
 
 test('footer quota popover shares one column grid across groups so percentages and bars align', () => {
-  const source = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/deck_injector.mjs', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs', import.meta.url), 'utf8');
   assert.match(source, /\.dk-quota-pop > \.dk-panel-content \{\s*display: grid;/);
   assert.match(source, /\.dk-q-row \{\s*grid-column: 1 \/ -1;\s*display: grid;\s*grid-template-columns: subgrid;/);
   assert.match(source, /\.dk-q-right \{\s*grid-column: 2 \/ 4;\s*display: grid;\s*grid-template-columns: subgrid;/);
@@ -389,7 +389,7 @@ test('context breakdown and turn metrics each switch between columns and rows, w
 
   const view = toView({ contextTokens: 100000, maxContextTokens: 400000, totalOutputTokens: 40000 });
   assert.equal(view.valOutPct, '10%');
-  const deck = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/deck_injector.mjs', import.meta.url), 'utf8');
+  const deck = readFileSync(new URL('../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs', import.meta.url), 'utf8');
   for (const k of ['Turn0', 'Read', 'Think', 'Out']) {
     assert.match(deck, new RegExp(`class="dk-item-pct" data-k="val${k}Pct"`));
     assert.ok(deck.includes(`setK('val${k}Pct', d.val${k}Pct)`), k);
@@ -436,7 +436,7 @@ test('column field order is adjustable, applied via CSS order, and edited inside
   ui.apply(root, { language: 'en', columnOrder: 'percent,label,value' });
   assert.deepEqual([props['--agy-order-label'], props['--agy-order-value'], props['--agy-order-percent']], ['1', '2', '0']);
 
-  const deck = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/deck_injector.mjs', import.meta.url), 'utf8');
+  const deck = readFileSync(new URL('../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs', import.meta.url), 'utf8');
   assert.match(deck, /\.dk-item-pct \{ order: var\(--agy-order-percent, 2\); \}/);
   assert.match(UI_HTML, /\.item-label \{ order: var\(--agy-order-label, 0\); \}/);
 
@@ -449,7 +449,7 @@ test('column field order is adjustable, applied via CSS order, and edited inside
 });
 
 test('failure panel shares matched height and quota-style placement; countdown sample follows display language', () => {
-  const deck = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/deck_injector.mjs', import.meta.url), 'utf8');
+  const deck = readFileSync(new URL('../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs', import.meta.url), 'utf8');
   assert.ok(deck.includes("if (errorPop && !errorPop.closest('.dk-grp').hidden) pops.push(errorPop);"));
   assert.ok(deck.includes('const centeredLeft = pill.left + (pill.width - width) / 2;'));
   assert.ok(deck.includes('const left = Math.max(minLeft, Math.min(centeredLeft, maxRight - width));'));
@@ -470,7 +470,7 @@ test('help dots, disabled option controls, turn preview short labels, and convId
   assert.match(UI_HTML, /data-preview-group="turn"[^]*?data-turn-row="requests"[^]*?class="turn-bar-short"/);
   assert.match(UI_HTML, /optionCard\.dataset\.checked === 'false'/);
   assert.match(UI_HTML, /detailPop\.dataset\.open === 'false'/);
-  const { inspectConversation } = await import('../agy-capsule/sidecars/agy_capsule/server.mjs');
+  const { inspectConversation } = await import('../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs');
   const unsafe = await inspectConversation('../../nonexistent', true);
   assert.equal(unsafe.contextTokens, 0);
 });
@@ -737,6 +737,6 @@ test('panelTransparency and Day/Night panelBgLight/panelBgDark validate, persist
   assert.ok(UI_HTML.includes("control.name === 'launchModelsStyle' && prefs.launchShowModels === false"), 'keeps model style dropdown disabled when models toggle is off');
   assert.ok(UI_HTML.includes('body[data-panel-contrast="dark"] :is(.usage-calendar, .usage-tooltip, .metric-help) { --background: #141414; --card: #222225; --popover: #141414;'));
 
-  const deckSrc = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/deck_injector.mjs', import.meta.url), 'utf8');
+  const deckSrc = readFileSync(new URL('../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs', import.meta.url), 'utf8');
   assert.ok(deckSrc.includes('#deck-metrics-strip[data-menu-contrast="dark"] .dk-ae-list') && deckSrc.includes('--popover: #141414;'));
 });

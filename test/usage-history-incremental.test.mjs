@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { createUsageHistory, summarizeUsage } from '../agy-capsule/sidecars/agy_capsule/usage_history.mjs';
-import { createUsageLifecycle, hasUsageConsumers, hasSidebarUsageConsumer, hasLaunchUsageConsumer, hasDeckUsageConsumers } from '../agy-capsule/sidecars/agy_capsule/usage_lifecycle.mjs';
+import { createUsageHistory, summarizeUsage } from '../agy-monitor-zh/sidecars/agy_monitor_zh/usage_history.mjs';
+import { createUsageLifecycle, hasUsageConsumers, hasSidebarUsageConsumer, hasLaunchUsageConsumer, hasDeckUsageConsumers } from '../agy-monitor-zh/sidecars/agy_monitor_zh/usage_lifecycle.mjs';
 
 const date = Date.UTC(2026, 11, 4, 12);
 const row = (id, uncached, overrides = {}) => ({

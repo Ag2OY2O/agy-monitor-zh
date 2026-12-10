@@ -7,9 +7,9 @@ import {
   QUOTA_JITTER_MS,
   QUOTA_RATE_LIMIT_BACKOFF_MS,
   QUOTA_ERROR_BACKOFF_STEPS_MS,
-} from '../agy-capsule/sidecars/agy_capsule/quota_scheduler.mjs';
-import { buildRuntimeBundle, createQuotaSnapshot } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
-import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
+} from '../agy-monitor-zh/sidecars/agy_monitor_zh/quota_scheduler.mjs';
+import { buildRuntimeBundle, createQuotaSnapshot } from '../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs';
+import { createPresentation } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs';
 
 function createFakeClock(start = 1_000_000) {
   let current = start;

@@ -46,7 +46,7 @@ export function installEpipeGuard(proc = process) {
   }
   const fatal = err => {
     if (isEpipe(err)) return;
-    try { console.error('[agy-capsule] fatal:', err); } catch {}
+    try { console.error('[agy-monitor-zh] fatal:', err); } catch {}
     proc.exit(1);
   };
   proc.on('uncaughtException', fatal);

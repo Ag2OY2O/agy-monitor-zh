@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeConversationSpeed } from '../agy-capsule/sidecars/agy_capsule/metrics.mjs';
-import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
+import { summarizeConversationSpeed } from '../agy-monitor-zh/sidecars/agy_monitor_zh/metrics.mjs';
+import { createPresentation } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs';
 
 test('summarizeConversationSpeed computes weighted avgTps across valid requests', () => {
   const res = summarizeConversationSpeed([

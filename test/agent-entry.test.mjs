@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readAgentState, AGENT_ENTRY_CSS } from '../agy-capsule/sidecars/agy_capsule/agent_entry.mjs';
+import { readAgentState, AGENT_ENTRY_CSS } from '../agy-monitor-zh/sidecars/agy_monitor_zh/agent_entry.mjs';
 
 function composer(selectorProps) {
   const calls = [];
@@ -69,9 +69,9 @@ test('agent entry styles put the footer tag in the capsule strip and reuse model
 
 test('the native agent chip is hidden only while the capsule shows its own tag', async () => {
   const { readFileSync } = await import('node:fs');
-  const injector = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/deck_injector.mjs', import.meta.url), 'utf8');
+  const injector = readFileSync(new URL('../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs', import.meta.url), 'utf8');
   assert.match(injector, /\[data-deck-agent-tag="on"\] \[data-testid="selected-agent-chip"\] \{ display: none !important; \}/);
-  const entry = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/agent_entry.mjs', import.meta.url), 'utf8');
+  const entry = readFileSync(new URL('../agy-monitor-zh/sidecars/agy_monitor_zh/agent_entry.mjs', import.meta.url), 'utf8');
   assert.match(entry, /composer\.dataset\.deckAgentTag = 'on'/);
   assert.match(entry, /delete composer\.dataset\.deckAgentTag/);
 });

@@ -46,12 +46,12 @@ test('child reads never move the main sidebar and alerts stay in the child execu
     if (original === undefined) delete process.env[envKey]; else process.env[envKey] = original;
     rmSync(profile, { recursive: true, force: true });
   });
-  const settingsDir = join(profile, '.gemini', 'config', 'agy-capsule');
+  const settingsDir = join(profile, '.gemini', 'config', 'agy-monitor-zh');
   mkdirSync(settingsDir, { recursive: true });
   writeFileSync(join(settingsDir, 'settings.json'), JSON.stringify({ showTurnMetrics: true }));
   const mockedHome = t.mock.method(os, 'homedir', () => profile);
   syncBuiltinESMExports();
-  const { inspectConversation, readConversationSnapshot, rememberCloudTelemetry, startPanel, UI_HTML } = await import('../agy-capsule/sidecars/agy_capsule/server.mjs?child-fixture')
+  const { inspectConversation, readConversationSnapshot, rememberCloudTelemetry, startPanel, UI_HTML } = await import('../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs?child-fixture')
     .finally(() => { mockedHome.mock.restore(); syncBuiltinESMExports(); });
   const dir = join(profile, 'conversations');
   mkdirSync(dir);

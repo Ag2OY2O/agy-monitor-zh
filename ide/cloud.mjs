@@ -1,4 +1,4 @@
-import { createCloudTelemetryStore } from '../agy-capsule/sidecars/agy_capsule/cloud_telemetry.mjs';
+import { createCloudTelemetryStore } from '../agy-monitor-zh/sidecars/agy_monitor_zh/cloud_telemetry.mjs';
 
 const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id);
 

@@ -1,8 +1,8 @@
 import { readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { createSqliteSnapshotCache } from '../agy-capsule/sidecars/agy_capsule/sqlite_cache.mjs';
-import { parsePbMap } from '../agy-capsule/sidecars/agy_capsule/conversation_db.mjs';
+import { createSqliteSnapshotCache } from '../agy-monitor-zh/sidecars/agy_monitor_zh/sqlite_cache.mjs';
+import { parsePbMap } from '../agy-monitor-zh/sidecars/agy_monitor_zh/conversation_db.mjs';
 export { userBillingMode, quotaAvailability, readComposerBilling } from './billing.mjs';
 
 const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id);

@@ -4,8 +4,8 @@ import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { createCdpNoticeManager } from '../agy-capsule/sidecars/agy_capsule/cdp_notice.mjs';
-import { startPanel, getNotifyText } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
+import { createCdpNoticeManager } from '../agy-monitor-zh/sidecars/agy_monitor_zh/cdp_notice.mjs';
+import { startPanel, getNotifyText } from '../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs';
 
 test('S5 never starts the SDK and notifies once per host session, including across sidecar restarts', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-s5-'));
@@ -13,13 +13,13 @@ test('S5 never starts the SDK and notifies once per host session, including acro
   const notifications = [];
   const manager = sessionId => createCdpNoticeManager({
     sessionId, statePath: join(dir, 'state.json'), platform: 'linux',
-    getNotifyText: code => ({ title: 'agy-capsule', body: code }),
+    getNotifyText: code => ({ title: 'agy-monitor-zh', body: code }),
     execFileImpl(file, args, opts, done) { notifications.push([file, ...args]); done(null, ''); },
   });
   for (const token of [undefined, '', '   ']) {
     await startPanel(() => assert.fail('SDK must not start'), { ANTIGRAVITY_SIDECAR_UI_TOKEN: token }, manager('session-1'));
   }
-  assert.deepEqual(notifications, [['notify-send', 'agy-capsule', 'S5']]);
+  assert.deepEqual(notifications, [['notify-send', 'agy-monitor-zh', 'S5']]);
   await startPanel(() => assert.fail('SDK must not start'), {}, manager('session-2'));
   assert.equal(notifications.length, 2);
 });
@@ -32,7 +32,7 @@ test('S3 distinguishes missing from empty directories; S4 counts failures per da
   const old = process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR;
   process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR = root;
   let inspect;
-  try { ({ inspectConversation: inspect } = await import('../agy-capsule/sidecars/agy_capsule/server.mjs?health-test')); }
+  try { ({ inspectConversation: inspect } = await import('../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs?health-test')); }
   finally { if (old === undefined) delete process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR; else process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR = old; }
   assert.deepEqual((await inspect()).health, { code: 'S3' });
   const dir = join(root, 'conversations'); mkdirSync(dir);
@@ -132,7 +132,7 @@ test('App quota hides on explicit empty summary (e.g. custom gateway) but stays 
     throw new Error('unexpected url: ' + url);
   });
 
-  const { inspectConversation: inspect } = await import('../agy-capsule/sidecars/agy_capsule/server.mjs?quota-hide-test');
+  const { inspectConversation: inspect } = await import('../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs?quota-hide-test');
 
   for (const bad of ['error', 'malformed-null', 'malformed-array']) {
     mode = bad;

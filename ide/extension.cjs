@@ -11,28 +11,28 @@ exports.activate = async function activate(context) {
   const [{ activeId, windowId, conversationPath, conversationIds, modelQuotas, workspaceChat },
     { readConversationSnapshot, readConversationUsage }, { createSqliteSnapshotCache },
     { createUsageHistory }, { createPresentation }, { sidebarProvider }] = await Promise.all([
-    import('./host.mjs'), import('../agy-capsule/sidecars/agy_capsule/conversation_db.mjs'), import('../agy-capsule/sidecars/agy_capsule/sqlite_cache.mjs'),
-    import('../agy-capsule/sidecars/agy_capsule/usage_history.mjs'), import('../agy-capsule/sidecars/agy_capsule/ui.mjs'), import('./sidebar.mjs'),
+    import('./host.mjs'), import('../agy-monitor-zh/sidecars/agy_monitor_zh/conversation_db.mjs'), import('../agy-monitor-zh/sidecars/agy_monitor_zh/sqlite_cache.mjs'),
+    import('../agy-monitor-zh/sidecars/agy_monitor_zh/usage_history.mjs'), import('../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs'), import('./sidebar.mjs'),
   ]);
   const [{ ideComposerSession }, { startDeckInjector, createQuotaSnapshot }, { createSettingsStore },
     { hasDeckConversationConsumer, hasSidebarConversationConsumer, hasSidebarQuotaConsumer, hasSidebarUsageConsumer }] = await Promise.all([
-    import('./composer.mjs'), import('../agy-capsule/sidecars/agy_capsule/deck_injector.mjs'),
-    import('../agy-capsule/sidecars/agy_capsule/settings.mjs'),
-    import('../agy-capsule/sidecars/agy_capsule/usage_lifecycle.mjs'),
+    import('./composer.mjs'), import('../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs'),
+    import('../agy-monitor-zh/sidecars/agy_monitor_zh/settings.mjs'),
+    import('../agy-monitor-zh/sidecars/agy_monitor_zh/usage_lifecycle.mjs'),
   ]);
   const [{ resolveDataRoots, diagnoseConversation }, { createIdeCloudFallback },
     { readComposerBilling, userBillingMode, quotaAvailability }] = await Promise.all([
     import('./data_roots.mjs'), import('./cloud.mjs'), import('./billing.mjs')]);
   const readPanelChat = workspaceChat(context.storageUri?.fsPath);
   const rootsFor = native => resolveDataRoots({ native, dataDirectory:
-    vscode.workspace.getConfiguration('agyCapsule').inspect('dataDirectory')?.globalValue });
+    vscode.workspace.getConfiguration('agyMonitorZh').inspect('dataDirectory')?.globalValue });
   let roots = rootsFor(false), composerRoots = roots, dir = roots.directory;
   const cache = createSqliteSnapshotCache(readConversationSnapshot);
   const ui = createPresentation();
   const file = join(context.globalStorageUri.fsPath, 'settings.json');
   const store = createSettingsStore(file);
   if (!existsSync(file)) {
-    const config = vscode.workspace.getConfiguration('agyCapsule');
+    const config = vscode.workspace.getConfiguration('agyMonitorZh');
     store.update({ ...createSettingsStore().read(), showUsageSidebar: true, showUsageActivity: true, showModelUsage: true,
       showTurnMetrics: true, modelEffortPicker: true, showEffortBar: true,
       showSpeed: config.get('showSpeed', true), showCacheHitInFooter: config.get('showCacheHit', false) });
@@ -47,14 +47,14 @@ exports.activate = async function activate(context) {
   const zh = language.startsWith('zh');
   const t = (english, chinese) => zh ? chinese : english;
   const labels = ui.dictionaries[zh ? (language === 'zh-tw' ? 'zh-TW' : 'zh-CN') : 'en'];
-  const item = vscode.window.createStatusBarItem('agyCapsule', vscode.StatusBarAlignment.Right, 55);
-  item.name = 'agy-capsule';
-  item.command = 'agyCapsule.details';
+  const item = vscode.window.createStatusBarItem('agyMonitorZh', vscode.StatusBarAlignment.Right, 55);
+  item.name = 'agy-monitor-zh';
+  item.command = 'agyMonitorZh.details';
   const subscriptions = context.subscriptions;
   const line = (label, description, tooltip) => ({ label, description, tooltip });
   const fmt = ui.formatTokens;
   const percent = q => q.percent + '%';
-  let pinned = context.workspaceState.get('agyCapsule.pinned', ''), id = '', rows = [], quotas = [];
+  let pinned = context.workspaceState.get('agyMonitorZh.pinned', ''), id = '', rows = [], quotas = [];
   let footer, activeTopic, quotaTopic, lastQuota, signature, disposed = false, accountMode = 'unknown';
   function readUserStatus() {
     const value = quotaTopic?.getState()?.userStatusSentinelKey?.value;
@@ -62,7 +62,7 @@ exports.activate = async function activate(context) {
     return accountMode;
   }
   let poolCache = createQuotaSnapshot();
-  const statusOnly = () => vscode.workspace.getConfiguration('agyCapsule').get('location', 'composer') === 'statusBar';
+  const statusOnly = () => vscode.workspace.getConfiguration('agyMonitorZh').get('location', 'composer') === 'statusBar';
   let cloud, cliSample = null, cliReader, revision = 0, retiring = Promise.resolve();
   const resetCloud = () => createIdeCloudFallback({ hasLocal: id => {
     const file = composerRoots.directory && conversationPath(composerRoots.directory, id);
@@ -179,10 +179,10 @@ exports.activate = async function activate(context) {
       return dir ? { enabled: true, ...await historyFor(dir).read({ activeId: id }) } : { enabled: true, days: [], unread: 1 };
     },
     '/api/ide/cli-quota': refreshCliQuota,
-    '/api/ide/check': () => dispatch('agyCapsule.checkUpdates'),
-    '/api/ide/install': () => dispatch('agyCapsule.installVsix'),
-    '/api/ide/repair': () => dispatch('agyCapsule.repairShortcut'),
-    '/api/ide/data-directory': async () => { await vscode.commands.executeCommand('workbench.action.openSettings', 'agyCapsule.dataDirectory'); return {}; },
+    '/api/ide/check': () => dispatch('agyMonitorZh.checkUpdates'),
+    '/api/ide/install': () => dispatch('agyMonitorZh.installVsix'),
+    '/api/ide/repair': () => dispatch('agyMonitorZh.repairShortcut'),
+    '/api/ide/data-directory': async () => { await vscode.commands.executeCommand('workbench.action.openSettings', 'agyMonitorZh.dataDirectory'); return {}; },
     '/api/settings': patch => { const saved = store.update(patch); refresh(); return saved; },
   });
   function refresh() {
@@ -232,7 +232,7 @@ exports.activate = async function activate(context) {
     if (signature !== next) {
       signature = next;
       item.text = status.join('  ');
-      item.tooltip = ['agy-capsule', ...rows.slice(0, 7).map(row => [row.label, row.description].filter(Boolean).join(': ')),
+      item.tooltip = ['agy-monitor-zh', ...rows.slice(0, 7).map(row => [row.label, row.description].filter(Boolean).join(': ')),
         t('Click for details', '点击查看详情')].join('\n');
       updateLocation();
     }
@@ -257,42 +257,42 @@ exports.activate = async function activate(context) {
   const firstCheck = setTimeout(checkIfEnabled, 10_000);
   const updateTimer = setInterval(checkIfEnabled, 6 * 60 * 60_000);
   subscriptions.push({ dispose() { clearTimeout(firstCheck); clearInterval(updateTimer); } },
-    vscode.commands.registerCommand('agyCapsule.refreshCliQuota', async () => {
-      await vscode.commands.executeCommand('agyCapsule.stats.focus');
+    vscode.commands.registerCommand('agyMonitorZh.refreshCliQuota', async () => {
+      await vscode.commands.executeCommand('agyMonitorZh.stats.focus');
       const result = await refreshCliQuota();
       if (result.status !== 'ok') void vscode.window.showWarningMessage(
         t('CLI quota unavailable: ', '未能读取 CLI 额度：') + result.reason);
       return result;
     }),
-    vscode.commands.registerCommand('agyCapsule.checkUpdates', () => maintenance.checkUpdates({ manual: true })),
-    vscode.commands.registerCommand('agyCapsule.installVsix', () => maintenance.installVsix()),
-    vscode.commands.registerCommand('agyCapsule.repairShortcut', () => maintenance.repairShortcuts()));
+    vscode.commands.registerCommand('agyMonitorZh.checkUpdates', () => maintenance.checkUpdates({ manual: true })),
+    vscode.commands.registerCommand('agyMonitorZh.installVsix', () => maintenance.installVsix()),
+    vscode.commands.registerCommand('agyMonitorZh.repairShortcut', () => maintenance.repairShortcuts()));
   subscriptions.push(maintenance, vscode.workspace.onDidChangeWorkspaceFolders(() => {
     cliReader?.dispose(); cliReader = undefined; cliSample = null;
     configureFooter(); refresh();
   }));
-  subscriptions.push(item, vscode.window.registerWebviewViewProvider('agyCapsule.stats', panel),
-    vscode.commands.registerCommand('agyCapsule.details', () => vscode.commands.executeCommand('agyCapsule.stats.focus')),
-    vscode.commands.registerCommand('agyCapsule.select', async () => {
+  subscriptions.push(item, vscode.window.registerWebviewViewProvider('agyMonitorZh.stats', panel),
+    vscode.commands.registerCommand('agyMonitorZh.details', () => vscode.commands.executeCommand('agyMonitorZh.stats.focus')),
+    vscode.commands.registerCommand('agyMonitorZh.select', async () => {
       selectChat();
       const ids = dir ? await conversationIds(dir) : [];
       const pick = await vscode.window.showQuickPick([{ label: t('Follow this IDE window', '跟随当前 IDE 窗口'), id: '' },
-        ...ids.map(value => ({ label: value, id: value }))], { title: t('agy-capsule: Monitor conversation', 'agy-capsule：监控对话'),
+        ...ids.map(value => ({ label: value, id: value }))], { title: t('agy-monitor-zh: Monitor conversation', 'agy-monitor-zh：监控对话'),
         placeHolder: t('Select a chat to pin its measurements', '选择一条对话以固定显示它的统计') });
       if (!pick) return;
       pinned = pick.id;
-      await context.workspaceState.update('agyCapsule.pinned', pinned || undefined);
+      await context.workspaceState.update('agyMonitorZh.pinned', pinned || undefined);
       refresh();
     }),
     vscode.workspace.onDidChangeConfiguration(e => {
-      const cfg = vscode.workspace.getConfiguration('agyCapsule');
-      if (e.affectsConfiguration('agyCapsule.showSpeed')) store.update({ showSpeed: cfg.get('showSpeed', true) });
-      if (e.affectsConfiguration('agyCapsule.showCacheHit')) store.update({ showCacheHitInFooter: cfg.get('showCacheHit', false) });
-      if (e.affectsConfiguration('agyCapsule.dataDirectory')) {
-        composerRoots = rootsFor(false); histories.clear(); pinned = ''; void context.workspaceState.update('agyCapsule.pinned', undefined);
+      const cfg = vscode.workspace.getConfiguration('agyMonitorZh');
+      if (e.affectsConfiguration('agyMonitorZh.showSpeed')) store.update({ showSpeed: cfg.get('showSpeed', true) });
+      if (e.affectsConfiguration('agyMonitorZh.showCacheHit')) store.update({ showCacheHitInFooter: cfg.get('showCacheHit', false) });
+      if (e.affectsConfiguration('agyMonitorZh.dataDirectory')) {
+        composerRoots = rootsFor(false); histories.clear(); pinned = ''; void context.workspaceState.update('agyMonitorZh.pinned', undefined);
       }
-      if (e.affectsConfiguration('agyCapsule.location') || e.affectsConfiguration('agyCapsule.dataDirectory')) configureFooter();
-      if (e.affectsConfiguration('agyCapsule')) refresh();
+      if (e.affectsConfiguration('agyMonitorZh.location') || e.affectsConfiguration('agyMonitorZh.dataDirectory')) configureFooter();
+      if (e.affectsConfiguration('agyMonitorZh')) refresh();
     }),
     vscode.window.onDidChangeWindowState(e => { if (e.focused) refresh(); }));
   const timer = setInterval(() => { if (vscode.window.state.focused) refresh(); }, 2000);

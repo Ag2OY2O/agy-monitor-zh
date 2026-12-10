@@ -27,16 +27,16 @@ test('composer mode never shows the status item, even at reload, with a pin or m
   } finally { Module._load = load; }
   const context = { extensionMode: 3, extension: { packageJSON: {version:'test'} }, subscriptions: [],
     globalState: {get:(k,v)=>v}, workspaceState: {get:()=> 'pinned-test'}, globalStorageUri: {fsPath: dir},
-    logUri: {fsPath: join(dir,'logs','date','window1','exthost','lumidarin.agy-capsule-ide')} };
+    logUri: {fsPath: join(dir,'logs','date','window1','exthost','lumidarin.agy-monitor-zh-ide')} };
   try {
     await extension.activate(context);
     // Allow one full CDP discovery poll, including a failed launch.
     await new Promise(r=>setTimeout(r,1150));
     assert.equal(shows,0);
-    assert.ok(commands.has('agyCapsule.details'));
-    location='statusBar';change({affectsConfiguration:k=>k==='agyCapsule.location'||k==='agyCapsule'});
+    assert.ok(commands.has('agyMonitorZh.details'));
+    location='statusBar';change({affectsConfiguration:k=>k==='agyMonitorZh.location'||k==='agyMonitorZh'});
     assert.ok(shows>0,'explicit opt-in still works');
-    const previous=shows;location='composer';change({affectsConfiguration:k=>k==='agyCapsule.location'||k==='agyCapsule'});
+    const previous=shows;location='composer';change({affectsConfiguration:k=>k==='agyMonitorZh.location'||k==='agyMonitorZh'});
     assert.equal(shows,previous);
     assert.ok(hides>0);
   } finally { await extension.deactivate(); for (const entry of context.subscriptions) entry.dispose(); }

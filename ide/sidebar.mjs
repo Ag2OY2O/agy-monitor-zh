@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { createSidebarHtml } from '../agy-capsule/sidecars/agy_capsule/sidebar_ui.mjs';
+import { createSidebarHtml } from '../agy-monitor-zh/sidecars/agy_monitor_zh/sidebar_ui.mjs';
 
 // Reuse the App's panel protocol without starting an HTTP server in the IDE.
 function bridge() {

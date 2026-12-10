@@ -6,18 +6,18 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { UI_HTML } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
-import { DEFAULT_SETTINGS } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
-import { buildRuntimeBundle, startDeckInjector } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
-import { readCloudConversationSnapshot } from '../agy-capsule/sidecars/agy_capsule/cloud_telemetry.mjs';
-import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
-import { CURRENT_VERSION } from '../agy-capsule/sidecars/agy_capsule/version_check.mjs';
+import { UI_HTML } from '../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs';
+import { DEFAULT_SETTINGS } from '../agy-monitor-zh/sidecars/agy_monitor_zh/settings.mjs';
+import { buildRuntimeBundle, startDeckInjector } from '../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs';
+import { readCloudConversationSnapshot } from '../agy-monitor-zh/sidecars/agy_monitor_zh/cloud_telemetry.mjs';
+import { createPresentation } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs';
+import { CURRENT_VERSION } from '../agy-monitor-zh/sidecars/agy_monitor_zh/version_check.mjs';
 import { hostFixture } from './cdp-host-fixture.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.argv[2] || 'playwright');
 const launch = { headless: true, ...(process.argv[3] ? { channel: process.argv[3] } : {}) };
 const owner = 1234;
-const apply = (page, data) => page.evaluate(({ data, owner }) => globalThis.__agyCapsuleDeck.apply(data, location.pathname, owner), { data, owner });
+const apply = (page, data) => page.evaluate(({ data, owner }) => globalThis.__agyMonitorZhDeck.apply(data, location.pathname, owner), { data, owner });
 const snapshot = () => ({
   uiVersion: Number(UI_HTML.match(/d\.uiVersion !== (\d+)/)[1]),
   contextTokens: 128000, maxContextTokens: 256000, cachedIn: 100000,
@@ -47,10 +47,10 @@ await test('Footer probe and capsules mount on all visible split composers and r
     '</div>',
   ].join(''));
   await page.evaluate(buildRuntimeBundle(owner).code);
-  const state = () => page.evaluate(owner => globalThis.__agyCapsuleDeck.readState(owner), owner);
+  const state = () => page.evaluate(owner => globalThis.__agyMonitorZhDeck.readState(owner), owner);
   const probe = async () => (await state()).hasFooter;
-  const host = page.locator('#agy-capsule-host');
-  const mainHosts = page.locator('[data-agy-capsule-main]');
+  const host = page.locator('#agy-monitor-zh-host');
+  const mainHosts = page.locator('[data-agy-monitor-zh-main]');
   const mountedIn = () => host.evaluate(el => el.closest('[data-testid="conversation-view"]').id);
   const data = snapshot();
   const secondData = { ...data, contextTokens: 64000 };
@@ -62,26 +62,26 @@ await test('Footer probe and capsules mount on all visible split composers and r
   assert.equal(activePane.primary, true);
   assert.equal(smallPane.primary, false);
   await page.evaluate(({ owner, first, second, data, secondData, activeKey, smallKey }) => {
-    globalThis.__agyCapsuleDeck.apply(data, location.pathname, owner, first, activeKey);
-    globalThis.__agyCapsuleDeck.apply(secondData, location.pathname, owner, second, smallKey);
+    globalThis.__agyMonitorZhDeck.apply(data, location.pathname, owner, first, activeKey);
+    globalThis.__agyMonitorZhDeck.apply(secondData, location.pathname, owner, second, smallKey);
   }, { owner, first, second, data, secondData, activeKey: activePane.key, smallKey: smallPane.key });
   assert.equal(await mainHosts.count(), 2, 'both split panes mount simultaneously');
   assert.equal(await mountedIn(), 'active');
-  assert.equal(await page.locator('#active [data-agy-capsule-main] [data-k="pillCtx"]').textContent(), '50%');
-  assert.equal(await page.locator('#small [data-agy-capsule-main] [data-k="pillCtx"]').textContent(), '25%');
+  assert.equal(await page.locator('#active [data-agy-monitor-zh-main] [data-k="pillCtx"]').textContent(), '50%');
+  assert.equal(await page.locator('#small [data-agy-monitor-zh-main] [data-k="pillCtx"]').textContent(), '25%');
 
   // Pinning a popover on the second pane closes an already pinned popover on the first pane.
-  await page.locator('#active [data-agy-capsule-main] [data-el="grpCtx"] .dk-pill').click();
-  assert.equal(await page.locator('#active [data-agy-capsule-main] .dk-ctx-pop').isVisible(), true);
-  await page.locator('#small [data-agy-capsule-main] [data-el="grpCtx"] .dk-pill').click();
-  assert.equal(await page.locator('#active [data-agy-capsule-main] .dk-ctx-pop').isVisible(), false);
-  assert.equal(await page.locator('#small [data-agy-capsule-main] .dk-ctx-pop').isVisible(), true);
+  await page.locator('#active [data-agy-monitor-zh-main] [data-el="grpCtx"] .dk-pill').click();
+  assert.equal(await page.locator('#active [data-agy-monitor-zh-main] .dk-ctx-pop').isVisible(), true);
+  await page.locator('#small [data-agy-monitor-zh-main] [data-el="grpCtx"] .dk-pill').click();
+  assert.equal(await page.locator('#active [data-agy-monitor-zh-main] .dk-ctx-pop').isVisible(), false);
+  assert.equal(await page.locator('#small [data-agy-monitor-zh-main] .dk-ctx-pop').isVisible(), true);
 
   // Route changes from another pane must not clear an unchanged pane that has a DOM cascade ID.
   await page.evaluate(first => history.replaceState({}, '', '/c/' + first), first);
   await state();
-  assert.equal(await page.locator('#small [data-agy-capsule-main] .dk-ctx-pop').isVisible(), true);
-  assert.equal(await page.locator('#small [data-agy-capsule-main] [data-k="pillCtx"]').textContent(), '25%');
+  assert.equal(await page.locator('#small [data-agy-monitor-zh-main] .dk-ctx-pop').isVisible(), true);
+  assert.equal(await page.locator('#small [data-agy-monitor-zh-main] [data-k="pillCtx"]').textContent(), '25%');
   await page.evaluate(() => history.replaceState({}, '', '/'));
   await state();
   assert.equal(await mainHosts.count(), 2);
@@ -119,7 +119,7 @@ await test('Injected cloud reader runs without imports and rejects stale compose
     }}}};
   }, id);
   await page.evaluate(buildRuntimeBundle(owner).code);
-  const read = (caller, path) => page.evaluate(({ caller, path, id }) => globalThis.__agyCapsuleDeck.readCloudTelemetry(caller, path ?? location.pathname, id), { caller, path, id });
+  const read = (caller, path) => page.evaluate(({ caller, path, id }) => globalThis.__agyMonitorZhDeck.readCloudTelemetry(caller, path ?? location.pathname, id), { caller, path, id });
   const sample = await read(owner);
   assert.equal(sample.conversationId, id);
   assert.equal(sample.steps[0].inputTokens, 50);
@@ -148,9 +148,9 @@ await test('Cloud-only timing suppression leaves no space and clears when local 
   await panel.goto('http://agy.test/?token=panel-fixture');
   await deck.setContent('<main data-testid="conversation-view"><div class="agy-composer-footer" style="position:fixed;bottom:12px;width:90vw;display:flex"><div style="flex:1;display:flex"><button>Model</button></div><button data-testid="input-cancel-button">Cancel</button></div></main>');
   await deck.evaluate(buildRuntimeBundle(owner).code);
-  const speed = deck.locator('#agy-capsule-host [data-el="pillSpeed"]');
-  const ctx = deck.locator('#agy-capsule-host [data-el="grpCtx"] .dk-pill');
-  const pop = deck.locator('#agy-capsule-host .dk-ctx-pop');
+  const speed = deck.locator('#agy-monitor-zh-host [data-el="pillSpeed"]');
+  const ctx = deck.locator('#agy-monitor-zh-host [data-el="grpCtx"] .dk-pill');
+  const pop = deck.locator('#agy-monitor-zh-host .dk-ctx-pop');
   const rows = page => ['timing', 'speed'].map(key => page.locator(`[data-generation-row="${key}"]`));
   const waitForRows = (page, state) => Promise.all(rows(page).map(row => row.waitFor({ state, timeout: 4000 })));
 
@@ -192,7 +192,7 @@ await test('Cloud-only timing suppression leaves no space and clears when local 
     } } };
   }, id);
   const read = async () => readCloudConversationSnapshot(await deck.evaluate(({ owner, id }) =>
-    window.__agyCapsuleDeck.readCloudTelemetry(owner, location.pathname, id), { owner, id }));
+    window.__agyMonitorZhDeck.readCloudTelemetry(owner, location.pathname, id), { owner, id }));
   panelData = { ...local, ...await read() };
   assert.equal(await apply(deck, panelData), true);
   await speed.waitFor({ state: 'visible' });
@@ -227,15 +227,15 @@ await test('A wider side-question composer never takes the main footer capsule',
     <main data-testid="conversation-view" data-cascade-id="${id}" style="width:320px">${footer}</main>
   </div>`);
   await page.evaluate(buildRuntimeBundle(owner).code);
-  const state = () => page.evaluate(owner => globalThis.__agyCapsuleDeck.readState(owner), owner);
-  const host = page.locator('#agy-capsule-host');
+  const state = () => page.evaluate(owner => globalThis.__agyMonitorZhDeck.readState(owner), owner);
+  const host = page.locator('#agy-monitor-zh-host');
   const side = page.getByTestId('side-question-tab-content');
   const main = page.getByTestId('conversation-view');
   assert.ok((await side.locator('.agy-composer-footer').boundingBox()).width >
     (await main.locator('.agy-composer-footer').boundingBox()).width);
   assert.equal(await apply(page, snapshot()), true);
-  assert.equal(await main.locator('#agy-capsule-host').count(), 1);
-  assert.equal(await side.locator('#agy-capsule-host, [data-agy-capsule-subagent]').count(), 0);
+  assert.equal(await main.locator('#agy-monitor-zh-host').count(), 1);
+  assert.equal(await side.locator('#agy-monitor-zh-host, [data-agy-monitor-zh-subagent]').count(), 0);
   assert.deepEqual((await state()).subagentIds, []);
 
   await main.evaluate(el => { el.hidden = true; });
@@ -244,7 +244,7 @@ await test('A wider side-question composer never takes the main footer capsule',
   await main.evaluate(el => { el.hidden = false; });
   await side.evaluate(el => { el.hidden = true; });
   await apply(page, snapshot());
-  assert.equal(await main.locator('#agy-capsule-host').count(), 1);
+  assert.equal(await main.locator('#agy-monitor-zh-host').count(), 1);
 });
 
 await test('Side chat capsules are opt-in, sit in the native footer, and turn off without a main composer', async t => {
@@ -264,9 +264,9 @@ await test('Side chat capsules are opt-in, sit in the native footer, and turn of
     </aside>
   </div>`);
   await page.evaluate(buildRuntimeBundle(owner).code);
-  const state = opts => page.evaluate(([owner, opts]) => globalThis.__agyCapsuleDeck.readState(owner, opts ?? undefined), [owner, opts ?? null]);
-  const applySide = data => page.evaluate(([data, owner, id]) => globalThis.__agyCapsuleDeck.applySubagent(data, location.pathname, owner, id), [data, owner, sideId]);
-  const sideHost = page.locator('[data-testid="side-question-tab-composer"] [data-agy-capsule-subagent]');
+  const state = opts => page.evaluate(([owner, opts]) => globalThis.__agyMonitorZhDeck.readState(owner, opts ?? undefined), [owner, opts ?? null]);
+  const applySide = data => page.evaluate(([data, owner, id]) => globalThis.__agyMonitorZhDeck.applySubagent(data, location.pathname, owner, id), [data, owner, sideId]);
+  const sideHost = page.locator('[data-testid="side-question-tab-composer"] [data-agy-monitor-zh-subagent]');
   assert.equal(await apply(page, snapshot()), true);
 
   assert.deepEqual((await state()).sideIds, [], 'side chats are off until the sidecar enables them');
@@ -310,17 +310,17 @@ await test('Child capsules follow the transcript in side and main views without 
     </div>
   `);
   const presentationVersion = createPresentation().version;
-  await page.evaluate(stale => { globalThis.__agyCapsulePresentation = { version: stale }; }, presentationVersion - 1);
+  await page.evaluate(stale => { globalThis.__agyMonitorZhPresentation = { version: stale }; }, presentationVersion - 1);
   await page.evaluate(buildRuntimeBundle(owner).code);
-  assert.equal(await page.evaluate(() => globalThis.__agyCapsulePresentation.version), presentationVersion);
-  const state = () => page.evaluate(owner => globalThis.__agyCapsuleDeck.readState(owner), owner);
+  assert.equal(await page.evaluate(() => globalThis.__agyMonitorZhPresentation.version), presentationVersion);
+  const state = () => page.evaluate(owner => globalThis.__agyMonitorZhDeck.readState(owner), owner);
   const applyMain = (id, data) => page.evaluate(({ owner, id, data }) =>
-    globalThis.__agyCapsuleDeck.apply(data, location.pathname, owner, id), { owner, id, data });
+    globalThis.__agyMonitorZhDeck.apply(data, location.pathname, owner, id), { owner, id, data });
   const applyChild = (id, data) => page.evaluate(({ owner, id, data }) =>
-    globalThis.__agyCapsuleDeck.applySubagent(data, location.pathname, owner, id), { owner, id, data });
-  const parent = page.locator('#agy-capsule-host');
-  const child = page.locator('[data-agy-capsule-subagent]');
-  const nativeStyle = page.locator('#agy-capsule-native-layout');
+    globalThis.__agyMonitorZhDeck.applySubagent(data, location.pathname, owner, id), { owner, id, data });
+  const parent = page.locator('#agy-monitor-zh-host');
+  const child = page.locator('[data-agy-monitor-zh-subagent]');
+  const nativeStyle = page.locator('#agy-monitor-zh-native-layout');
   const firstData = { ...snapshot(), subagent: { model: 'Child model (High)' }, contextTokens: 64000,
     turnQueue: { waits: [60], turnTerminal: true } };
   assert.deepEqual((await state()).subagentIds, [first], 'a retained hidden tab is ignored');
@@ -407,7 +407,7 @@ await test('Child capsules follow the transcript in side and main views without 
   await page.evaluate(id => history.pushState({}, '', '/c/' + id), second);
   assert.deepEqual((await state()).subagentIds, [second]);
   await applyChild(second, firstData);
-  assert.equal(await page.locator('main > [data-agy-capsule-subagent]').count(), 1);
+  assert.equal(await page.locator('main > [data-agy-monitor-zh-subagent]').count(), 1);
   await page.evaluate(() => document.querySelector('main').insertAdjacentHTML('beforeend',
     '<div><div class="agy-composer-footer"><div style="min-height:24px"></div></div></div>'));
   assert.equal((await state()).hasFooter, true);
@@ -419,7 +419,7 @@ await test('Child capsules follow the transcript in side and main views without 
   assert.equal(await applyMain(second, firstData), false, 'reject a delayed snapshot for the old main transcript');
   assert.equal(await applyMain(main, snapshot()), true);
   assert.equal(await parent.count(), 1, 'the visible normal transcript still wins over the stale URL');
-  await page.evaluate(() => globalThis.__agyCapsuleDeck.dispose());
+  await page.evaluate(() => globalThis.__agyMonitorZhDeck.dispose());
   assert.equal(await child.count(), 0);
   assert.equal(await parent.count(), 0);
 });
@@ -437,8 +437,8 @@ await test('Child footer speed and dot stay scoped to the execution and fit with
   </aside>`);
   await page.evaluate(buildRuntimeBundle(owner).code);
   const applyChild = data => page.evaluate(({ id, owner, data }) =>
-    globalThis.__agyCapsuleDeck.applySubagent(data, location.pathname, owner, id), { id, owner, data });
-  const child = page.locator('[data-agy-capsule-subagent]');
+    globalThis.__agyMonitorZhDeck.applySubagent(data, location.pathname, owner, id), { id, owner, data });
+  const child = page.locator('[data-agy-monitor-zh-subagent]');
   const strip = child.locator('#deck-metrics-strip');
   const context = child.locator('[data-el="grpCtx"]');
   const speed = child.locator('[data-el="pillSpeed"]');
@@ -632,7 +632,7 @@ await test('Sidebar version bar saves its toggle and reports manual checks', asy
   const checks = [];
   const saves = [];
   const update = { status: 'update', currentVersion: CURRENT_VERSION, latestVersion: '1.5.0',
-    releaseUrl: 'https://github.com/Lumidarin/agy-capsule/releases/tag/v1.5.0' };
+    releaseUrl: 'https://github.com/Ag2OY2O/agy-monitor-zh/releases/tag/v1.5.0' };
   let response = update;
   await page.route('http://agy.test/**', route => {
     const path = new URL(route.request().url()).pathname;
@@ -713,7 +713,7 @@ await test('Sidebar version bar saves its toggle and reports manual checks', asy
   assert.equal(await notice.getAttribute('data-state'), 'check-error');
   await title.getByText('檢查失敗').waitFor();
   const manualLink = notice.getByRole('link', { name: '手動更新' });
-  assert.equal(await manualLink.getAttribute('href'), 'https://github.com/Lumidarin/agy-capsule/releases');
+  assert.equal(await manualLink.getAttribute('href'), 'https://github.com/Ag2OY2O/agy-monitor-zh/releases');
   await page.locator('#sidebar-tab-stats').click();
   assert.equal(await notice.isVisible(), true, 'manual feedback stays in the same card across tabs');
   response = null;
@@ -748,7 +748,7 @@ await test('Sidebar downloads only after an update click and offers retry before
     if (url.pathname === '/api/context') return route.fulfill({ json: data });
     if (url.pathname === '/api/version') return route.fulfill({ json: {
       status: 'update', currentVersion: CURRENT_VERSION, latestVersion,
-      releaseUrl: 'https://github.com/Lumidarin/agy-capsule/releases/tag/v' + latestVersion,
+      releaseUrl: 'https://github.com/Ag2OY2O/agy-monitor-zh/releases/tag/v' + latestVersion,
     } });
     if (url.pathname === '/api/update') {
       assert.equal(route.request().method(), 'POST');
@@ -777,7 +777,7 @@ await test('Sidebar downloads only after an update click and offers retry before
   await message.getByText(/更新文件被占用.*已恢复到原版本/).waitFor();
   assert.equal(await notice.getAttribute('data-state'), 'error');
   assert.equal(await button.textContent(), '重试');
-  assert.equal(await page.getByRole('link', { name: '手动更新' }).getAttribute('href'), 'https://github.com/Lumidarin/agy-capsule/releases/tag/v' + latestVersion);
+  assert.equal(await page.getByRole('link', { name: '手动更新' }).getAttribute('href'), 'https://github.com/Ag2OY2O/agy-monitor-zh/releases/tag/v' + latestVersion);
   assert.equal(await button.isEnabled(), true);
   const copy = page.getByRole('button', { name: '复制诊断信息' });
   await copy.click();
@@ -789,8 +789,8 @@ await test('Sidebar downloads only after an update click and offers retry before
   await copyPrompt.click();
   const promptField = page.getByRole('textbox', { name: '复制 AI 提示词' });
   const prompt = await promptField.inputValue();
-  assert.ok(prompt.startsWith('请帮我把 agy-capsule 更新到下方的目标版本。'));
-  assert.ok(prompt.includes('https://github.com/Lumidarin/agy-capsule/releases/tag/v' + latestVersion));
+  assert.ok(prompt.startsWith('请帮我把 agy-monitor-zh 更新到下方的目标版本。'));
+  assert.ok(prompt.includes('https://github.com/Ag2OY2O/agy-monitor-zh/releases/tag/v' + latestVersion));
   const script = process.platform === 'win32' ? 'update.bat' : 'sh update.sh';
   assert.ok(prompt.includes('接下来需要你手动做什么'));
   assert.ok(prompt.includes('不要运行更新脚本'));
@@ -963,7 +963,7 @@ await test('Footer reveals and wider speed values never overlap the native contr
     const gaps = [];
     for (let i = 0; i < 18; i++) {
       await new Promise(requestAnimationFrame);
-      const strip = document.getElementById('agy-capsule-host').shadowRoot.getElementById('deck-metrics-strip');
+      const strip = document.getElementById('agy-monitor-zh-host').shadowRoot.getElementById('deck-metrics-strip');
       const bounds = strip.getBoundingClientRect(), controls = document.querySelector('.right').getBoundingClientRect();
       if (bounds.width > 0) gaps.push(bounds.right - controls.left);
     }
@@ -1019,7 +1019,7 @@ await test('Footer cache hit rate is opt-in and fits before existing controls ar
   assert.equal(await cache(main).innerText(), 'Cache 78%');
 
   await page.evaluate(([data, owner, id]) => {
-    const deck = globalThis.__agyCapsuleDeck;
+    const deck = globalThis.__agyMonitorZhDeck;
     deck.readState(owner, { sideChat: true });
     deck.applySubagent({ ...data, subagent: { side: true, model: '' } }, location.pathname, owner, id);
   }, [data, owner, sideId]);
@@ -1062,14 +1062,14 @@ await test('Pinned popovers fit a narrower clipping container and regain their w
   assert.equal(await apply(page, data), true);
   const clipper = page.locator('#clipper');
   for (const name of ['Ctx', 'Quota', 'Error']) {
-    const group = page.locator(`#agy-capsule-host [data-el="grp${name}"]`);
+    const group = page.locator(`#agy-monitor-zh-host [data-el="grp${name}"]`);
     const panel = group.locator('.dk-pop');
     await group.locator('.dk-pill').click();
     const wide = await panel.boundingBox();
     assert.ok(wide.width >= 228);
     await clipper.evaluate(el => { el.style.width = '210px'; });
     await page.waitForFunction(name => {
-      const root = document.getElementById('agy-capsule-host').shadowRoot;
+      const root = document.getElementById('agy-monitor-zh-host').shadowRoot;
       const pop = root.querySelector(`[data-el="grp${name}"] .dk-pop`);
       const { left, right } = document.getElementById('clipper').getBoundingClientRect();
       const bounds = pop.getBoundingClientRect();
@@ -1079,7 +1079,7 @@ await test('Pinned popovers fit a narrower clipping container and regain their w
     assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${name} content fits the constrained panel`);
     await clipper.evaluate(el => { el.style.width = '400px'; });
     await page.waitForFunction(({ name, width }) => {
-      const root = document.getElementById('agy-capsule-host').shadowRoot;
+      const root = document.getElementById('agy-monitor-zh-host').shadowRoot;
       return Math.abs(root.querySelector(`[data-el="grp${name}"] .dk-pop`).getBoundingClientRect().width - width) <= 1;
     }, { name, width: wide.width }, { timeout: 2500 });
     await page.keyboard.press('Escape');
@@ -1131,14 +1131,14 @@ await test('A newer injector takes over the same bundle and rejects an in-flight
   const newer = startDeckInjector(async () => data(800), { ...fixture, portFile, instanceTs: owner + 1 });
   try {
     await old.tick();
-    const pill = page.locator('#agy-capsule-host [data-k="pillCtx"]');
+    const pill = page.locator('#agy-monitor-zh-host [data-k="pillCtx"]');
     assert.equal(await pill.textContent(), '10%');
     startedRace = true;
     const oldTick = old.tick();
     await waiting.promise;
     await newer.tick();
     assert.equal(await pill.textContent(), '80%');
-    assert.equal(await page.evaluate(() => globalThis.__agyCapsuleDeck.owner), owner + 1);
+    assert.equal(await page.evaluate(() => globalThis.__agyMonitorZhDeck.owner), owner + 1);
     release.resolve();
     await oldTick;
     assert.equal(superseded, true);
@@ -1480,7 +1480,7 @@ await test('Opt-in effort bar animates and switches models in place; default pic
   const geminiCanvas = range.locator('canvas');
   const firstGeminiFrame = await geminiCanvas.evaluate(el => el.toDataURL());
   await page.waitForFunction(frame => {
-    const canvas = document.getElementById('agy-capsule-host').shadowRoot.querySelector('.ces-claude-canvas');
+    const canvas = document.getElementById('agy-monitor-zh-host').shadowRoot.querySelector('.ces-claude-canvas');
     return canvas && canvas.width > 0 && canvas.toDataURL() !== frame;
   }, firstGeminiFrame);
 
@@ -1492,7 +1492,7 @@ await test('Opt-in effort bar animates and switches models in place; default pic
   const canvas = range.locator('canvas');
   const firstFrame = await canvas.evaluate(el => el.toDataURL());
   await page.waitForFunction(frame => {
-    const canvas = document.getElementById('agy-capsule-host').shadowRoot.querySelector('.ces-claude-canvas');
+    const canvas = document.getElementById('agy-monitor-zh-host').shadowRoot.querySelector('.ces-claude-canvas');
     return canvas.width < 560 && canvas.toDataURL() !== frame;
   }, firstFrame);
   await range.click({ button: 'right' });
@@ -1538,7 +1538,7 @@ await test('Opt-in effort bar animates and switches models in place; default pic
   await page.locator('button.dk-model-row[data-family="Gemini 4 Neon"]').click();
   await range.press('End');
   await page.waitForFunction(() => {
-    const slider = document.getElementById('agy-capsule-host').shadowRoot.querySelector('.ces-root');
+    const slider = document.getElementById('agy-monitor-zh-host').shadowRoot.querySelector('.ces-root');
     return slider.getAttribute('aria-valuetext') === 'XHigh' && slider.style.getPropertyValue('--ces-energy') === '1';
   });
   for (const [model, expectedTheme, expectedElement] of [

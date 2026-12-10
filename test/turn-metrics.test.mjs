@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeTurnMetrics } from '../agy-capsule/sidecars/agy_capsule/turn_metrics.mjs';
-import { parseGenRow, readConversationSnapshot, UI_HTML } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
-import { buildRuntimeBundle } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
+import { summarizeTurnMetrics } from '../agy-monitor-zh/sidecars/agy_monitor_zh/turn_metrics.mjs';
+import { parseGenRow, readConversationSnapshot, UI_HTML } from '../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs';
+import { buildRuntimeBundle } from '../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { createPresentation, getPresentationScript } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
+import { createPresentation, getPresentationScript } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs';
 import vm from 'node:vm';
 
 const usage = (read = 100, write = 10, thinking = 5) => ({ read, cachedRead: read * .8, uncachedRead: read * .2, write, thinking });
@@ -167,8 +167,8 @@ test('SQLite snapshot treats omitted proto3 last_step_index in executor_metadata
 test('embedded runtime includes turn presentation without relying on module imports', () => {
   const scope = {};
   vm.runInNewContext(getPresentationScript(), scope);
-  assert.equal(typeof scope.__agyCapsulePresentation.renderTurnMetrics, 'function');
-  assert.match(scope.__agyCapsulePresentation.turnMetricsMarkup(), /data-turn-metrics-block/);
+  assert.equal(typeof scope.__agyMonitorZhPresentation.renderTurnMetrics, 'function');
+  assert.match(scope.__agyMonitorZhPresentation.turnMetricsMarkup(), /data-turn-metrics-block/);
 });
 
 test('context and turn four-column strips share equal CSS grid tracks so vertical bars align', () => {

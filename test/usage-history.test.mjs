@@ -5,11 +5,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { createUsageHistory, summarizeUsage } from '../agy-capsule/sidecars/agy_capsule/usage_history.mjs';
-import { createUsagePresentation } from '../agy-capsule/sidecars/agy_capsule/usage_ui.mjs';
-import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
-import { inspectUsage, parseUsageRow, readConversationUsage, startPanel, UI_HTML } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
-import { DEFAULT_SETTINGS } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
+import { createUsageHistory, summarizeUsage } from '../agy-monitor-zh/sidecars/agy_monitor_zh/usage_history.mjs';
+import { createUsagePresentation } from '../agy-monitor-zh/sidecars/agy_monitor_zh/usage_ui.mjs';
+import { createPresentation } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs';
+import { inspectUsage, parseUsageRow, readConversationUsage, startPanel, UI_HTML } from '../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs';
+import { DEFAULT_SETTINGS } from '../agy-monitor-zh/sidecars/agy_monitor_zh/settings.mjs';
 
 const vi = value => { let n = BigInt(value); const bytes = []; while (n >= 128n) { bytes.push(Number(n & 127n) | 128); n >>= 7n; } return Buffer.from([...bytes, Number(n)]); };
 const integer = (field, n) => Buffer.concat([vi(field * 8), vi(n)]);
@@ -1124,7 +1124,7 @@ test('showUsageCapsule defaults off, uses concise section names, and places grpU
   assert.equal(p.dictionaries['zh-CN'].surfaceSidebar, '侧栏');
   assert.match(p.dictionaries['zh-CN'].showUsageCapsuleTip, /侧栏/);
 
-  const { buildRuntimeBundle, toView } = await import('../agy-capsule/sidecars/agy_capsule/deck_injector.mjs');
+  const { buildRuntimeBundle, toView } = await import('../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs');
   const bundle = buildRuntimeBundle(1);
   assert.doesNotThrow(() => new vm.Script(bundle.code), 'deck runtime bundle has valid JS syntax');
   const quotaIdx = bundle.code.indexOf('<div class="dk-grp" data-el="grpQuota"');

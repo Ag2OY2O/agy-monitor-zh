@@ -6,8 +6,8 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildRemoteBridgeCommand, createSshCdpBridge } from '../agy-capsule/sidecars/agy_capsule/ssh_cdp_bridge.mjs';
-import { startDeckInjector } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
+import { buildRemoteBridgeCommand, createSshCdpBridge } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ssh_cdp_bridge.mjs';
+import { startDeckInjector } from '../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));

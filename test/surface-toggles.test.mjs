@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DEFAULT_SETTINGS, createSettingsStore, normalizeSettings } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
+import { DEFAULT_SETTINGS, createSettingsStore, normalizeSettings } from '../agy-monitor-zh/sidecars/agy_monitor_zh/settings.mjs';
 import {
   hasActiveQuotaConsumer,
   hasDeckAlertConsumer,
@@ -13,10 +13,10 @@ import {
   hasSidebarConversationConsumer,
   hasSidebarUsageConsumer,
   hasUsageConsumers,
-} from '../agy-capsule/sidecars/agy_capsule/usage_lifecycle.mjs';
-import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
-import { UI_HTML } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
-import { buildRuntimeBundle } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
+} from '../agy-monitor-zh/sidecars/agy_monitor_zh/usage_lifecycle.mjs';
+import { createPresentation } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs';
+import { UI_HTML } from '../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs';
+import { buildRuntimeBundle } from '../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs';
 
 test('surface toggle defaults, validation, and legacy migrations work cleanly', () => {
   assert.equal(DEFAULT_SETTINGS.showSessionCapsule, true);

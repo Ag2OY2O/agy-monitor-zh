@@ -45,7 +45,7 @@ async function installedRoot(sidecarDirectory, pluginsDirectory) {
   // Resolve symlinks on both paths so a symlinked home or plugins directory
   // (e.g. a Windows profile symlink where ESM import.meta.url resolves to
   // another drive) still matches, while symlinked plugin directories stay rejected.
-  const expectedRoot = join(await resolveExisting(pluginsDirectory), 'agy-capsule');
+  const expectedRoot = join(await resolveExisting(pluginsDirectory), 'agy-monitor-zh');
   const canonical = await resolveExisting(root);
   if (relative(canonical, expectedRoot)) {
     throw new UpdateError('notInstalled');
@@ -59,7 +59,7 @@ async function installedRoot(sidecarDirectory, pluginsDirectory) {
   // Even a configured plugin directory cannot point back into a Git checkout
   // or use the sibling preferences directory as the install target.
   const config = await realpath(join(homedir(), '.gemini', 'config')).catch(() => null);
-  if (config && !relative(canonical, join(config, 'agy-capsule'))) throw new UpdateError('notInstalled');
+  if (config && !relative(canonical, join(config, 'agy-monitor-zh'))) throw new UpdateError('notInstalled');
   for (let path = canonical;; path = dirname(path)) {
     if (await info(join(path, '.git'))) throw new UpdateError('notInstalled');
     if (path === dirname(path)) break;
@@ -84,7 +84,7 @@ function prepareRelease(files, version, installedSidecar) {
     manifest = JSON.parse(files.get('plugin.json'));
     sidecar = JSON.parse(files.get(sidecarManifest));
   } catch { throw new UpdateError('incomplete'); }
-  if (manifest?.name !== 'agy-capsule' || parseVersion(manifest.version)?.version !== version) throw new UpdateError('version');
+  if (manifest?.name !== 'agy-monitor-zh' || parseVersion(manifest.version)?.version !== version) throw new UpdateError('version');
   if (sidecar?.command !== 'node' || sidecar.args?.[0] !== 'server.mjs' || !Array.isArray(sidecar.args) ||
       !sidecar.args.every(arg => typeof arg === 'string') || sidecar.restart_policy !== 'always') throw new UpdateError('incomplete');
   // Check relative static imports used by this repository without executing any archive code.
@@ -116,7 +116,7 @@ function prepareRelease(files, version, installedSidecar) {
 async function replaceRuntime(root, stage, backup, currentVersion, move) {
   await mkdir(backup);
   const marker = join(root, markerName);
-  try { await writeFile(marker, 'Updating agy-capsule\n', { flag: 'wx' }); }
+  try { await writeFile(marker, 'Updating agy-monitor-zh\n', { flag: 'wx' }); }
   catch (error) {
     if (error.code === 'EEXIST') throw new UpdateError('busy');
     throw new InstallError(error, markerName);
@@ -194,7 +194,7 @@ export function createPluginUpdater({
       if (await info(join(root, markerName))) throw new UpdateError('busy');
       const local = await diskManifest(root, 'plugin.json');
       const current = parseVersion(local?.version)?.version;
-      if (!current || local.name !== 'agy-capsule') throw new UpdateError('notInstalled');
+      if (!current || local.name !== 'agy-monitor-zh') throw new UpdateError('notInstalled');
       const installedSidecar = await diskManifest(root, sidecarManifest);
       step = 'verify-release';
       const release = await checkVersion('manual', { fresh: true });
@@ -222,7 +222,7 @@ export function createPluginUpdater({
       // Adjacent staging keeps renames on the same volume even if OS Temp is on
       // another drive. Nothing in the live plugin was changed up to this point.
       step = 'stage';
-      work = await mkdtemp(join(dirname(root), '.agy-capsule-update-'));
+      work = await mkdtemp(join(dirname(root), '.agy-monitor-zh-update-'));
       const stage = join(work, 'next');
       for (const [path, bytes] of files) {
         stagedFile = path;

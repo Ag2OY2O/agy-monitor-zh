@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runAgentApi, installAsyncHostRoutes, installEpipeGuard } from '../agy-capsule/sidecars/agy_capsule/host_bridge.mjs';
+import { runAgentApi, installAsyncHostRoutes, installEpipeGuard } from '../agy-monitor-zh/sidecars/agy_monitor_zh/host_bridge.mjs';
 
 test('agentapi runs asynchronously so the event loop keeps ticking', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'agy bridge '));

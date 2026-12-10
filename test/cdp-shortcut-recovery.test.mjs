@@ -4,7 +4,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { closeSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createCdpNoticeManager } from '../agy-capsule/sidecars/agy_capsule/cdp_notice.mjs';
+import { createCdpNoticeManager } from '../agy-monitor-zh/sidecars/agy_monitor_zh/cdp_notice.mjs';
 
 function tempRoot(t) {
   const root = mkdtempSync(join(tmpdir(), "agy cdp's "));

@@ -5,7 +5,7 @@ import {
   readCloudTrajectory,
   readCloudConversationSnapshot,
   createCloudTelemetryStore,
-} from '../agy-capsule/sidecars/agy_capsule/cloud_telemetry.mjs';
+} from '../agy-monitor-zh/sidecars/agy_monitor_zh/cloud_telemetry.mjs';
 
 const cloudId = 'timed-cloud';
 const modelStep = { type: 15, status: 3, metadata: {

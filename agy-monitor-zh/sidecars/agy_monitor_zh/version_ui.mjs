@@ -175,7 +175,7 @@ export function createVersionPanel(root, check, saveSettings, install, now = Dat
     const request = ++copyRequest;
     const result = installResult;
     const { step = 'sidebar-request', code, path, restored } = result.diagnostics || {};
-    const diagnostics = 'agy-capsule update diagnostics\n' + JSON.stringify({
+    const diagnostics = 'agy-monitor-zh update diagnostics\n' + JSON.stringify({
       system, currentVersion: update.currentVersion, targetVersion: update.latestVersion,
       reason: result.reason, step, code, path, restored,
     }, null, 2);

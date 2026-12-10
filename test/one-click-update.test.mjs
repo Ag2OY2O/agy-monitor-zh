@@ -8,16 +8,16 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { gzipSync } from 'node:zlib';
-import { downloadArchive, readRuntimeArchive, SIDECAR_PATH } from '../agy-capsule/sidecars/agy_capsule/update_archive.mjs';
-import { createPluginUpdater } from '../agy-capsule/sidecars/agy_capsule/version_update.mjs';
-import { createVersionChecker } from '../agy-capsule/sidecars/agy_capsule/version_check.mjs';
-import { startSelfReloadWatcher } from '../agy-capsule/sidecars/agy_capsule/reload.mjs';
+import { downloadArchive, readRuntimeArchive, SIDECAR_PATH } from '../agy-monitor-zh/sidecars/agy_monitor_zh/update_archive.mjs';
+import { createPluginUpdater } from '../agy-monitor-zh/sidecars/agy_monitor_zh/version_update.mjs';
+import { createVersionChecker } from '../agy-monitor-zh/sidecars/agy_monitor_zh/version_check.mjs';
+import { startSelfReloadWatcher } from '../agy-monitor-zh/sidecars/agy_monitor_zh/reload.mjs';
 
 const latest = '1.2.0';
 const verified = { status: 'update', latestVersion: latest, releaseTag: 'v' + latest, releaseUrl: 'https://irrelevant.example/' };
-const archiveUrl = 'https://api.github.com/repos/Lumidarin/agy-capsule/tarball/v' + latest;
-const downloadUrl = 'https://codeload.github.com/Lumidarin/agy-capsule/legacy.tar.gz/refs/tags/v' + latest;
-const manifest = version => JSON.stringify({ name: 'agy-capsule', version });
+const archiveUrl = 'https://api.github.com/repos/Ag2OY2O/agy-monitor-zh/tarball/v' + latest;
+const downloadUrl = 'https://codeload.github.com/Ag2OY2O/agy-monitor-zh/legacy.tar.gz/refs/tags/v' + latest;
+const manifest = version => JSON.stringify({ name: 'agy-monitor-zh', version });
 const sidecar = JSON.stringify({ command: 'node', args: ['server.mjs'], restart_policy: 'always' });
 
 function packageFiles(version = latest) {
@@ -32,8 +32,8 @@ function packageFiles(version = latest) {
 function archive(files = packageFiles(), extra = []) {
   const entries = [
     ['pax_global_header', '52 comment=' + 'a'.repeat(40) + '\n', 'g'],
-    ...Array.from(files, ([name, data]) => ['Lumidarin-agy-capsule-abc/agy-capsule/' + name, data, '0']),
-    ['Lumidarin-agy-capsule-abc/unrelated.txt', 'not a runtime file', '0'],
+    ...Array.from(files, ([name, data]) => ['Lumidarin-agy-monitor-zh-abc/agy-monitor-zh/' + name, data, '0']),
+    ['Lumidarin-agy-monitor-zh-abc/unrelated.txt', 'not a runtime file', '0'],
     ...extra,
   ];
   const blocks = [];
@@ -57,10 +57,10 @@ function fixture(t, version = '1.1.0') {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), 'agy updater ')));
   t.after(() => rmSync(temp, { recursive: true, force: true }));
   const pluginsDirectory = join(temp, '.gemini', 'config', 'plugins');
-  const root = join(pluginsDirectory, 'agy-capsule');
+  const root = join(pluginsDirectory, 'agy-monitor-zh');
   const directory = join(root, SIDECAR_PATH);
   const marker = join(root, '.update-in-progress');
-  const settings = join(temp, '.gemini', 'config', 'agy-capsule', 'settings.json');
+  const settings = join(temp, '.gemini', 'config', 'agy-monitor-zh', 'settings.json');
   const installed = {
     command: 'C:\\开发工具\\Antigravity.exe',
     args: ['--import=file:///C:/fixture/sidecar_sdk/register_loader.js', 'server.mjs'],
@@ -88,7 +88,7 @@ function fixture(t, version = '1.1.0') {
     assert.equal(readFileSync(join(directory, 'server.mjs'), 'utf8'), '// old runtime');
     assert.equal(readFileSync(join(directory, 'stale.mjs'), 'utf8'), '// stale runtime');
     assert.equal(readFileSync(settings, 'utf8'), '{"notifyUpdates":false}');
-    assert.deepEqual(readdirSync(pluginsDirectory), ['agy-capsule']);
+    assert.deepEqual(readdirSync(pluginsDirectory), ['agy-monitor-zh']);
     assert.equal(existsSync(marker), false);
   }
   return { temp, pluginsDirectory, root, directory, marker, settings, installed, updater, unchanged };
@@ -185,8 +185,8 @@ test('invalid downloads and invalid archives never touch the live plugin', async
   const cases = [
     [() => Response.redirect('https://outside.example.test/archive'), 'redirect'],
     [() => new Response('not gzip'), 'archive'],
-    [() => new Response(archive(packageFiles(), [['Lumidarin-agy-capsule-abc/agy-capsule/../traversal.txt', 'invalid', '0']])), 'archive'],
-    [() => new Response(archive(packageFiles(), [['Lumidarin-agy-capsule-abc/agy-capsule/sidecars/agy_capsule/link', '', '2', 'server.mjs']])), 'archive'],
+    [() => new Response(archive(packageFiles(), [['Lumidarin-agy-monitor-zh-abc/agy-monitor-zh/../traversal.txt', 'invalid', '0']])), 'archive'],
+    [() => new Response(archive(packageFiles(), [['Lumidarin-agy-monitor-zh-abc/agy-monitor-zh/sidecars/agy_monitor_zh/link', '', '2', 'server.mjs']])), 'archive'],
     [() => new Response(archive(noManifest)), 'incomplete'],
     [() => new Response(archive(noImport)), 'incomplete'],
     [() => new Response(archive(packageFiles('1.1.0'))), 'version'],
@@ -252,7 +252,7 @@ test('installs only staged runtime files under the reload marker, rejects concur
   assert.match(readFileSync(join(directory, 'server.mjs'), 'utf8'), /program\.mjs/);
   assert.equal(existsSync(join(directory, 'stale.mjs')), false);
   assert.equal(existsSync(marker), false);
-  assert.deepEqual(readdirSync(pluginsDirectory), ['agy-capsule']);
+  assert.deepEqual(readdirSync(pluginsDirectory), ['agy-monitor-zh']);
   assert.equal(readFileSync(settings, 'utf8'), '{"notifyUpdates":false}');
   const target = JSON.parse(readFileSync(join(directory, 'sidecar.json'), 'utf8'));
   assert.deepEqual(target, { ...JSON.parse(sidecar), command: installed.command, env: installed.env, args: installed.args });
@@ -292,7 +292,7 @@ test('Windows can update and roll back while the running sidecar holds its worki
     assert.match(readFileSync(join(directory, 'server.mjs'), 'utf8'), /program\.mjs/);
     assert.equal(existsSync(join(directory, 'stale.mjs')), false);
     assert.equal(existsSync(marker), false);
-    assert.deepEqual(readdirSync(pluginsDirectory), ['agy-capsule']);
+    assert.deepEqual(readdirSync(pluginsDirectory), ['agy-monitor-zh']);
     assert.equal(readFileSync(settings, 'utf8'), '{"notifyUpdates":false}');
   } finally {
     child.kill();
@@ -348,7 +348,7 @@ test('a failed rollback preserves the backup and reports the rollback failure', 
     status: 'error', reason: 'recovery', diagnostics: { step: 'rollback', code: 'EACCES', path: 'plugin.json' },
   });
   assert.equal(existsSync(instance.marker), true);
-  const backup = readdirSync(instance.pluginsDirectory).find(dir => dir.startsWith('.agy-capsule-update-'));
+  const backup = readdirSync(instance.pluginsDirectory).find(dir => dir.startsWith('.agy-monitor-zh-update-'));
   assert.equal(readFileSync(join(instance.pluginsDirectory, backup, 'previous', 'plugin.json'), 'utf8'), manifest('1.1.0'));
 });
 
@@ -379,10 +379,10 @@ test('allows updates when an ancestor of pluginsDirectory is a symlink, but stil
   assert.deepEqual(await updateViaLinkedPlugins(latest), { status: 'updated', version: latest });
   assert.equal(readFileSync(join(instance.root, 'plugin.json'), 'utf8'), manifest(latest));
 
-  // A symlinked agy-capsule directory itself must still be rejected whether inspected via the link or real path.
+  // A symlinked agy-monitor-zh directory itself must still be rejected whether inspected via the link or real path.
   const altPlugins = join(dirname(linkedHome), 'alt-plugins');
   mkdirSync(altPlugins, { recursive: true });
-  const linkedPluginRoot = join(altPlugins, 'agy-capsule');
+  const linkedPluginRoot = join(altPlugins, 'agy-monitor-zh');
   symlinkSync(instance.root, linkedPluginRoot, linkType);
   const neverFetch = async () => assert.fail('must not fetch');
   for (const sidecarDirectory of [instance.directory, join(linkedPluginRoot, SIDECAR_PATH)]) {

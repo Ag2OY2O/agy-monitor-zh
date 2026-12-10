@@ -68,7 +68,7 @@ export function createOwnerProbe({ rows = processRows, exists = pid => process.k
           if (row.birth > chain[i - 1].birth) break;
           if (lsName.test(row.name)) {
             owner = row; gone = !!row.dead;
-            console.log('[agy-capsule] watchdog bound to original language server');
+            console.log('[agy-monitor-zh] watchdog bound to original language server');
             break;
           }
         }

@@ -231,7 +231,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   }
   const footerLeft = childAnchor || mainOptions?.footer || findFooterLeft();
   if (!footerLeft) {
-    if (!childAnchor && !mainOptions) window.__agyCapsuleCleanup?.();
+    if (!childAnchor && !mainOptions) window.__agyMonitorZhCleanup?.();
     return 'no-footer';
   }
   const isMain = !childAnchor;
@@ -240,7 +240,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   // Side chat: sit inside the native footer next to the model button, like the main composer.
   const sideAnchor = !!childAnchor?.matches('[data-testid="side-question-tab-composer"]');
   const sideFooter = sideAnchor ? childAnchor.querySelector('.agy-composer-footer > div:first-child') : null;
-  const presentation = globalThis.__agyCapsulePresentation;
+  const presentation = globalThis.__agyMonitorZhPresentation;
 
   const clearFooterLayout = (node) => {
     node._turboTarget?.removeAttribute('data-deck-turbo-collapsed');
@@ -267,18 +267,18 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   const legacy = document.getElementById('deck-metrics-strip');
   if (legacy && isMain) { release(legacy); legacy.remove(); }
   let host = childAnchor
-    ? childAnchor.querySelector(sideAnchor ? '[data-agy-capsule-subagent]' : ':scope > [data-agy-capsule-subagent]')
-    : (mainOptions ? footerLeft.querySelector(':scope > [data-agy-capsule-main]') : (footerLeft.querySelector(':scope > [data-agy-capsule-main]') || document.getElementById('agy-capsule-host')));
+    ? childAnchor.querySelector(sideAnchor ? '[data-agy-monitor-zh-subagent]' : ':scope > [data-agy-monitor-zh-subagent]')
+    : (mainOptions ? footerLeft.querySelector(':scope > [data-agy-monitor-zh-main]') : (footerLeft.querySelector(':scope > [data-agy-monitor-zh-main]') || document.getElementById('agy-monitor-zh-host')));
   let root = host?.shadowRoot?.getElementById('deck-metrics-strip');
   if (!root) {
-    if (isMain && !mainOptions) window.__agyCapsuleCleanup?.();
+    if (isMain && !mainOptions) window.__agyMonitorZhCleanup?.();
     host?.remove();
     host = document.createElement('div');
     if (childAnchor) {
-      host.setAttribute('data-agy-capsule-subagent', '');
+      host.setAttribute('data-agy-monitor-zh-subagent', '');
       host.style.cssText = 'display:block;align-self:center;width:100%;max-width:100%;box-sizing:border-box;flex:none;position:sticky;bottom:0;z-index:2';
     } else {
-      host.setAttribute('data-agy-capsule-main', '');
+      host.setAttribute('data-agy-monitor-zh-main', '');
       host.style.display = 'contents';
     }
     const shadow = host.attachShadow({ mode: 'open' });
@@ -287,13 +287,13 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     shadow.appendChild(root);
   }
   if (isMain) {
-    if (!host.hasAttribute('data-agy-capsule-main')) host.setAttribute('data-agy-capsule-main', '');
+    if (!host.hasAttribute('data-agy-monitor-zh-main')) host.setAttribute('data-agy-monitor-zh-main', '');
     if (isPrimary) {
-      for (const other of document.querySelectorAll('#agy-capsule-host')) {
+      for (const other of document.querySelectorAll('#agy-monitor-zh-host')) {
         if (other !== host) other.removeAttribute('id');
       }
-      if (host.id !== 'agy-capsule-host') host.id = 'agy-capsule-host';
-    } else if (host.id === 'agy-capsule-host') {
+      if (host.id !== 'agy-monitor-zh-host') host.id = 'agy-monitor-zh-host';
+    } else if (host.id === 'agy-monitor-zh-host') {
       host.removeAttribute('id');
     }
   }
@@ -992,7 +992,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
           color: var(--muted-foreground, #8e8e93);
           white-space: nowrap;
         }
-        /* Optional presentation inspired by z21100644/agy-capsule PR #1.
+        /* Optional presentation inspired by z21100644/agy-monitor-zh PR #1.
            Both styles use the existing four-category telemetry, unchanged. */
         #deck-metrics-strip .dk-q-group { transition: opacity .2s ease; }
         #deck-metrics-strip[data-highlight-active-model="true"] .dk-q-group[data-active="false"] { opacity: .7; }
@@ -1313,10 +1313,10 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     // Only native layout integration stays outside the shadow boundary.
     let nativeStyle = null;
     if (!childAnchor) {
-    nativeStyle = document.getElementById('agy-capsule-native-layout');
+    nativeStyle = document.getElementById('agy-monitor-zh-native-layout');
     if (!nativeStyle) {
       nativeStyle = document.createElement('style');
-      nativeStyle.id = 'agy-capsule-native-layout';
+      nativeStyle.id = 'agy-monitor-zh-native-layout';
       document.head.appendChild(nativeStyle);
     }
     nativeStyle.textContent = `
@@ -1368,13 +1368,13 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     root._dispose = () => {
       release(root);
       host.remove();
-      if (isMain && !document.querySelector('[data-agy-capsule-main]')) {
-        document.getElementById('agy-capsule-native-layout')?.remove();
+      if (isMain && !document.querySelector('[data-agy-monitor-zh-main]')) {
+        document.getElementById('agy-monitor-zh-native-layout')?.remove();
       }
-      if (window.__agyCapsuleCleanup === root._dispose) delete window.__agyCapsuleCleanup;
+      if (window.__agyMonitorZhCleanup === root._dispose) delete window.__agyMonitorZhCleanup;
     };
     host._dispose = root._dispose;
-    if (!childAnchor && !mainOptions) window.__agyCapsuleCleanup = root._dispose;
+    if (!childAnchor && !mainOptions) window.__agyMonitorZhCleanup = root._dispose;
 
     const groups = [...root.querySelectorAll('.dk-grp')];
     const overlays = groups.map(grp => grp.querySelector('.dk-pop')).filter(Boolean);
@@ -1458,7 +1458,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         event.stopPropagation();
         root._refreshCacheTooltip?.();
         if (grp.dataset.el === 'grpQuota') {
-          try { window.__agyCapsuleQuotaManualRefresh?.(); } catch {}
+          try { window.__agyMonitorZhQuotaManualRefresh?.(); } catch {}
         }
         const pop = grp.querySelector('.dk-pop');
         if (pop?.hidden) return;
@@ -1491,7 +1491,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         const req = ++ui.copyRequest;
         const installKey = JSON.stringify(install);
         const { step = 'footer-request', code, path, restored } = install.diagnostics || {};
-        const diagnostics = 'agy-capsule update diagnostics\n' + JSON.stringify({
+        const diagnostics = 'agy-monitor-zh update diagnostics\n' + JSON.stringify({
           system: u.diagnosticSystem, currentVersion: upd.currentVersion, targetVersion: upd.latestVersion,
           reason: install.reason, step, code, path, restored,
         }, null, 2);
@@ -1517,23 +1517,23 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         e.stopPropagation();
         const state = grpUpdateInit.dataset.updateState;
         const u = root._updateUi.latestData;
-        if (state === 'check-error') window.__agyCapsuleUpdateAction?.({ type: 'check' });
-        else if (u?.update?.latestVersion) window.__agyCapsuleUpdateAction?.({ type: 'install', version: u.update.latestVersion });
+        if (state === 'check-error') window.__agyMonitorZhUpdateAction?.({ type: 'check' });
+        else if (u?.update?.latestVersion) window.__agyMonitorZhUpdateAction?.({ type: 'install', version: u.update.latestVersion });
       });
       updGet('dismiss')?.addEventListener('click', (e) => {
         e.stopPropagation();
         const u = root._updateUi.latestData;
-        window.__agyCapsuleUpdateAction?.({ type: 'dismiss', version: u?.update?.latestVersion || '' });
+        window.__agyMonitorZhUpdateAction?.({ type: 'dismiss', version: u?.update?.latestVersion || '' });
         closePinned(true);
       });
       updGet('check')?.addEventListener('click', (e) => {
         e.stopPropagation();
-        window.__agyCapsuleUpdateAction?.({ type: 'check' });
+        window.__agyMonitorZhUpdateAction?.({ type: 'check' });
       });
       updGet('notify')?.addEventListener('click', (e) => {
         e.stopPropagation();
         const enabled = root._updateUi.latestData?.notifyUpdates === true;
-        window.__agyCapsuleUpdateAction?.({ type: 'toggleNotify', enabled: !enabled });
+        window.__agyMonitorZhUpdateAction?.({ type: 'toggleNotify', enabled: !enabled });
       });
       updGet('copy-diagnostics')?.addEventListener('click', (e) => { e.stopPropagation(); void copyUpdateFailure('diagnostics'); });
       updGet('copy-prompt')?.addEventListener('click', (e) => { e.stopPropagation(); void copyUpdateFailure('prompt'); });
@@ -2450,7 +2450,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
       if (lateLegacy) {
         release(lateLegacy);
         lateLegacy.remove();
-        if (globalThis.__agyCapsuleDeck) window.__deckOwnerTs = globalThis.__agyCapsuleDeck.owner;
+        if (globalThis.__agyMonitorZhDeck) window.__deckOwnerTs = globalThis.__agyMonitorZhDeck.owner;
       }
       root._modelPicker?.sync?.();
       if (root._applyModelQuota) root._applyModelQuota();
@@ -2705,7 +2705,7 @@ export async function readComposerQuota(footer) {
 // Installed once in each renderer. Clocks/layout keep updating without a CDP
 // payload, and navigation clears old data before the next server snapshot.
 function installRuntime(owner, hash) {
-  const previous = globalThis.__agyCapsuleDeck;
+  const previous = globalThis.__agyMonitorZhDeck;
   if (previous?.owner > owner) return 'superseded';
   previous?.dispose();
   window.__deckOwnerTs = owner;
@@ -2758,13 +2758,13 @@ function installRuntime(owner, hash) {
     manualQuotaRefreshSeq += 1;
     if (activeQuotaEntry) composerQuotaScheduler.requestManualRefresh();
   };
-  window.__agyCapsuleQuotaManualRefresh = triggerManualQuotaRefresh;
+  window.__agyMonitorZhQuotaManualRefresh = triggerManualQuotaRefresh;
   const dispatchUpdateAction = (action) => {
     if (disposed || !action || typeof action !== 'object') return;
     pendingUpdateAction = action;
     pendingUpdateActionRev += 1;
   };
-  window.__agyCapsuleUpdateAction = dispatchUpdateAction;
+  window.__agyMonitorZhUpdateAction = dispatchUpdateAction;
   const bubbleColors = createBubbleColorRuntime(BUBBLE_COLOR_PRESETS, BUBBLE_COLOR_CSS);
   const timeline = createTimelineRuntime(TIMELINE_CSS);
   const thoughtTranslate = createThoughtTranslateRuntime();
@@ -2772,7 +2772,7 @@ function installRuntime(owner, hash) {
   const childHosts = new Map();
   const removeMain = (footer, entry) => {
     entry.observer?.disconnect();
-    footer.querySelector(':scope > [data-agy-capsule-main]')?._dispose?.();
+    footer.querySelector(':scope > [data-agy-monitor-zh-main]')?._dispose?.();
     mainHosts.delete(footer);
   };
   const removeChild = (anchor, entry) => {
@@ -2782,7 +2782,7 @@ function installRuntime(owner, hash) {
   };
   const cleanupAllMain = () => {
     for (const [footer, entry] of [...mainHosts]) removeMain(footer, entry);
-    for (const host of document.querySelectorAll('[data-agy-capsule-main], #agy-capsule-host')) host._dispose?.();
+    for (const host of document.querySelectorAll('[data-agy-monitor-zh-main], #agy-monitor-zh-host')) host._dispose?.();
   };
   const sync = (render = false) => {
     const detected = findMainFooters();
@@ -2823,15 +2823,15 @@ function installRuntime(owner, hash) {
       }
       if (item.primary) primaryEntry = entry;
     }
-    const primaryHost = primaryEntry?.footer?.querySelector(':scope > [data-agy-capsule-main]') || null;
-    for (const other of document.querySelectorAll('#agy-capsule-host')) {
+    const primaryHost = primaryEntry?.footer?.querySelector(':scope > [data-agy-monitor-zh-main]') || null;
+    for (const other of document.querySelectorAll('#agy-monitor-zh-host')) {
       if (other !== primaryHost) other.removeAttribute('id');
     }
-    if (primaryHost && primaryHost.id !== 'agy-capsule-host') primaryHost.id = 'agy-capsule-host';
+    if (primaryHost && primaryHost.id !== 'agy-monitor-zh-host') primaryHost.id = 'agy-monitor-zh-host';
     // Installed runtimes own the page; one-off legacy mounts must not strand
     // this runtime behind a newer timestamp while leaving two visible strips.
     window.__deckOwnerTs = owner;
-    window.__agyCapsuleCleanup = cleanupAllMain;
+    window.__agyMonitorZhCleanup = cleanupAllMain;
     const anchors = findSubagentAnchors(detected, sideChatEnabled);
     const ids = new Set(anchors.values());
     for (const id of children.keys()) if (!ids.has(id)) children.delete(id);
@@ -2872,7 +2872,7 @@ function installRuntime(owner, hash) {
     }
     for (const entry of mainHosts.values()) {
       if (!entry.data || entry.data.subagent) {
-        entry.footer.querySelector(':scope > [data-agy-capsule-main]')?._dispose?.();
+        entry.footer.querySelector(':scope > [data-agy-monitor-zh-main]')?._dispose?.();
       } else if (render) {
         const sample = entry.data.useComposerQuota && quotas.read();
         const paused = entry.data.useComposerQuota ? Boolean(sample?.paused) : entry.data.quotaPaused === true;
@@ -2880,7 +2880,7 @@ function installRuntime(owner, hash) {
           quotaStaleAt: sample?.stale && sample.at > 0 ? sample.at : null, quotaPaused: paused,
           hideQuota: !paused && !sample?.groups.length } : entry.data), usageData: usageCapsuleState.data, updateState: updateCapsuleState.state }),
           null, { footer: entry.footer, primary: entry.primary });
-        window.__agyCapsuleCleanup = cleanupAllMain;
+        window.__agyMonitorZhCleanup = cleanupAllMain;
       }
     }
     if (render) for (const [anchor, id] of snapshots) {
@@ -2892,7 +2892,7 @@ function installRuntime(owner, hash) {
       }
       pageMount(toView({ ...next, usageData: usageCapsuleState.data }), anchor);
       if (!entry) {
-        const host = anchor.querySelector(anchor.matches('[data-testid="side-question-tab-composer"]') ? '[data-agy-capsule-subagent]' : ':scope > [data-agy-capsule-subagent]');
+        const host = anchor.querySelector(anchor.matches('[data-testid="side-question-tab-composer"]') ? '[data-agy-monitor-zh-subagent]' : ':scope > [data-agy-monitor-zh-subagent]');
         if (!host) continue;
         const transcript = anchor.matches('[data-testid="subagent-tab-composer"], [data-testid="side-question-tab-composer"]')
           ? anchor.previousElementSibling : anchor.closest('[data-testid="conversation-view"]');
@@ -3055,11 +3055,11 @@ function installRuntime(owner, hash) {
       window.removeEventListener?.('blur', onPageActivityChange);
       window.removeEventListener?.('focus', onPageActivityChange);
       composerQuotaScheduler.dispose();
-      if (window.__agyCapsuleQuotaManualRefresh === triggerManualQuotaRefresh) {
-        delete window.__agyCapsuleQuotaManualRefresh;
+      if (window.__agyMonitorZhQuotaManualRefresh === triggerManualQuotaRefresh) {
+        delete window.__agyMonitorZhQuotaManualRefresh;
       }
-      if (window.__agyCapsuleUpdateAction === dispatchUpdateAction) {
-        delete window.__agyCapsuleUpdateAction;
+      if (window.__agyMonitorZhUpdateAction === dispatchUpdateAction) {
+        delete window.__agyMonitorZhUpdateAction;
       }
       bubbleColors.dispose();
       timeline.dispose();
@@ -3067,14 +3067,14 @@ function installRuntime(owner, hash) {
       for (const prop of ['--agy-panel-bg', '--agy-panel-bg-solid', '--agy-panel-bg-menu', '--agy-panel-blur', '--agy-panel-fg']) document.documentElement?.style?.removeProperty(prop);
       for (const [footer, entry] of [...mainHosts]) removeMain(footer, entry);
       for (const [anchor, entry] of [...childHosts]) removeChild(anchor, entry);
-      if (globalThis.__agyCapsuleDeck === api) {
+      if (globalThis.__agyMonitorZhDeck === api) {
         cleanupAllMain();
-        if (window.__agyCapsuleCleanup === cleanupAllMain) delete window.__agyCapsuleCleanup;
-        delete globalThis.__agyCapsuleDeck;
+        if (window.__agyMonitorZhCleanup === cleanupAllMain) delete window.__agyMonitorZhCleanup;
+        delete globalThis.__agyMonitorZhDeck;
       }
     },
   };
-  globalThis.__agyCapsuleDeck = api;
+  globalThis.__agyMonitorZhDeck = api;
   return true;
 }
 
@@ -3083,7 +3083,7 @@ export function buildRuntimeBundle(owner = INSTANCE_TS, readBilling) {
   const effortBar = `const EFFORT_BAR_CSS=${JSON.stringify(EFFORT_BAR_CSS)};const AGENT_ENTRY_CSS=${JSON.stringify(AGENT_ENTRY_CSS)};const BUBBLE_COLOR_CSS=${JSON.stringify(BUBBLE_COLOR_CSS)};const BUBBLE_COLOR_PRESETS=${JSON.stringify(BUBBLE_COLOR_PRESETS)};const TIMELINE_CSS=${JSON.stringify(TIMELINE_CSS)};`;
   const source = getPresentationScript() + '\n' + effortBar + '\nconst readBillingMode=' + (readBilling?.toString() || 'null') + ';\n' + functions;
   const hash = createHash('sha256').update(source).digest('hex').slice(0, 16);
-  const code = `(()=>{const INSTANCE_TS=${Number(owner)};if(globalThis.__agyCapsuleDeck?.owner>INSTANCE_TS)return 'superseded';${source}\nconst {escapeHtml,appearance,cacheView,contextBreakdown,quotaView,quotaStaleNote,makeRingSvg}=globalThis.__agyCapsulePresentation;\nreturn installRuntime(INSTANCE_TS,${JSON.stringify(hash)});})()`;
+  const code = `(()=>{const INSTANCE_TS=${Number(owner)};if(globalThis.__agyMonitorZhDeck?.owner>INSTANCE_TS)return 'superseded';${source}\nconst {escapeHtml,appearance,cacheView,contextBreakdown,quotaView,quotaStaleNote,makeRingSvg}=globalThis.__agyMonitorZhPresentation;\nreturn installRuntime(INSTANCE_TS,${JSON.stringify(hash)});})()`;
   return { code, hash };
 }
 
@@ -3330,7 +3330,7 @@ export function startDeckInjector(inspect, options = {}) {
     availableEstimates.clear();
     clearInterval(timer);
     await Promise.all([...sockets].map(async ([id, entry]) => {
-      try { await evaluate(entry, entry.context, `globalThis.__agyCapsuleDeck?.owner===${owner}&&globalThis.__agyCapsuleDeck.dispose()`); }
+      try { await evaluate(entry, entry.context, `globalThis.__agyMonitorZhDeck?.owner===${owner}&&globalThis.__agyMonitorZhDeck.dispose()`); }
       finally { retire(entry, id); }
     }));
   };
@@ -3354,7 +3354,7 @@ export function startDeckInjector(inspect, options = {}) {
           const context = entry.context;
           const run = expression => evaluate(entry, context, expression);
           const readOpts = JSON.stringify({ sideChat: options.sideChatEnabled?.() === true, ...(options.onQuota && {includeQuota: true}) });
-          let state = await run(`globalThis.__agyCapsuleDeck?.readState(${owner},${readOpts})??null`);
+          let state = await run(`globalThis.__agyMonitorZhDeck?.readState(${owner},${readOpts})??null`);
           if (state === undefined || stopped) { failed++; continue; }
           if (state === 'superseded') return await supersede();
           if (state?.owner !== owner || state.hash !== bundle.hash) {
@@ -3365,7 +3365,7 @@ export function startDeckInjector(inspect, options = {}) {
             entry.lastPanePayloads = new Map();
             entry.lastChildPayloads = new Map();
             entry.lastHostI18nSig = '';
-            state = await run(`globalThis.__agyCapsuleDeck?.readState(${owner},${readOpts})??null`);
+            state = await run(`globalThis.__agyMonitorZhDeck?.readState(${owner},${readOpts})??null`);
           }
           if (state === 'superseded') return await supersede();
           if (state?.owner !== owner || !state.path) { failed++; continue; }
@@ -3378,7 +3378,7 @@ export function startDeckInjector(inspect, options = {}) {
           // The desktop pet opens chats in the page whose current path it last saw.
           entry.lastPath = state.path;
           if (options.onMounted && state.hasFooter && state.loadedMain && !mounted) {
-            mounted = await run(`!!document.getElementById('agy-capsule-host')?.shadowRoot?.querySelector('[data-el="grpCtx"] button')?.getClientRects().length`) === true;
+            mounted = await run(`!!document.getElementById('agy-monitor-zh-host')?.shadowRoot?.querySelector('[data-el="grpCtx"] button')?.getClientRects().length`) === true;
           }
           if (options.readHostI18n) {
             const i18n = await Promise.resolve().then(() => options.readHostI18n()).catch(() => null);
@@ -3400,19 +3400,19 @@ export function startDeckInjector(inspect, options = {}) {
           if (state.quotaSnapshot && state.hasFooter) windowQuota = state.quotaSnapshot;
           if (state.effortSync?.patch && typeof state.effortSync.patch === 'object') {
             try { options.onEffortSettingsPatch?.(state.effortSync.patch); } catch {}
-            const acked = await run(`globalThis.__agyCapsuleDeck?.ackEffortSync(${owner},${Number(state.effortSync.rev) || 0})??false`);
+            const acked = await run(`globalThis.__agyMonitorZhDeck?.ackEffortSync(${owner},${Number(state.effortSync.rev) || 0})??false`);
             if (acked === 'superseded') return await supersede();
             if (stopped) break;
           }
           if (state.bubbleColorSync?.patches?.length) {
             try { options.onBubbleColorPatch?.(state.bubbleColorSync.patches); } catch {}
-            const acked = await run(`globalThis.__agyCapsuleDeck?.ackBubbleColorSync(${owner},${Number(state.bubbleColorSync.rev) || 0})??false`);
+            const acked = await run(`globalThis.__agyMonitorZhDeck?.ackBubbleColorSync(${owner},${Number(state.bubbleColorSync.rev) || 0})??false`);
             if (acked === 'superseded') return await supersede();
             if (stopped) break;
           }
           if (state.updateAction?.action && typeof state.updateAction.action === 'object') {
             try { options.onUpdateAction?.(state.updateAction.action); } catch {}
-            const acked = await run(`globalThis.__agyCapsuleDeck?.ackUpdateAction(${owner},${Number(state.updateAction.rev) || 0})??false`);
+            const acked = await run(`globalThis.__agyMonitorZhDeck?.ackUpdateAction(${owner},${Number(state.updateAction.rev) || 0})??false`);
             if (acked === 'superseded') return await supersede();
             if (stopped) break;
           }
@@ -3440,7 +3440,7 @@ export function startDeckInjector(inspect, options = {}) {
               const colorJson = JSON.stringify({ colorMap, defaultColor });
               const colorCache = entry.lastBubbleColors ??= new Map();
               if (colorCache.get(mainId) !== colorJson) {
-                const pushed = await run(`globalThis.__agyCapsuleDeck?.applyBubbleColors(${JSON.stringify(mainId)},${JSON.stringify(colorMap)},${owner},${JSON.stringify(defaultColor)})??false`);
+                const pushed = await run(`globalThis.__agyMonitorZhDeck?.applyBubbleColors(${JSON.stringify(mainId)},${JSON.stringify(colorMap)},${owner},${JSON.stringify(defaultColor)})??false`);
                 if (pushed === 'superseded') return await supersede();
                 if (pushed) colorCache.set(mainId, colorJson);
               }
@@ -3451,7 +3451,7 @@ export function startDeckInjector(inspect, options = {}) {
               const tlJson = JSON.stringify(tl);
               const tlCache = entry.lastTimeline ??= new Map();
               if (tlCache.get(tlKey) !== tlJson) {
-                const pushed = await run(`globalThis.__agyCapsuleDeck?.applyTimeline(${JSON.stringify(mainId)},${JSON.stringify(tl.turns || [])},${Boolean(tl.enabled)},${JSON.stringify(tl.accentHex || '#3b82f6')},${owner})??false`);
+                const pushed = await run(`globalThis.__agyMonitorZhDeck?.applyTimeline(${JSON.stringify(mainId)},${JSON.stringify(tl.turns || [])},${Boolean(tl.enabled)},${JSON.stringify(tl.accentHex || '#3b82f6')},${owner})??false`);
                 if (pushed === 'superseded') return await supersede();
                 if (pushed) tlCache.set(tlKey, tlJson);
               }
@@ -3461,7 +3461,7 @@ export function startDeckInjector(inspect, options = {}) {
             }
             if (mainId && !cloudRead.has(mainId) && options.needsCloudTelemetry?.(mainId)) {
               cloudRead.add(mainId);
-              const cloud = await run(`globalThis.__agyCapsuleDeck?.readCloudTelemetry(${owner},${JSON.stringify(state.path)},${JSON.stringify(mainId)})`);
+              const cloud = await run(`globalThis.__agyMonitorZhDeck?.readCloudTelemetry(${owner},${JSON.stringify(state.path)},${JSON.stringify(mainId)})`);
               if (cloud === 'superseded') return await supersede();
               if (stopped) break;
               if (entry.closed || context !== entry.context || cloud === false) { contextInvalidated = true; break; }
@@ -3480,7 +3480,7 @@ export function startDeckInjector(inspect, options = {}) {
                 const applyArgs = pane.key === null
                   ? `${payload},${JSON.stringify(state.path)},${owner},${JSON.stringify(mainId)}`
                   : `${payload},${JSON.stringify(state.path)},${owner},${JSON.stringify(mainId)},${JSON.stringify(pane.key)}`;
-                const applied = await run(`globalThis.__agyCapsuleDeck?.apply(${applyArgs})??false`);
+                const applied = await run(`globalThis.__agyMonitorZhDeck?.apply(${applyArgs})??false`);
                 if (applied === 'superseded') return await supersede();
                 if (applied) panePayloads.set(cacheKey, { payload, path: state.path, conversationId: mainId });
                 else { panePayloads.delete(cacheKey); pageFailed = true; }
@@ -3493,7 +3493,7 @@ export function startDeckInjector(inspect, options = {}) {
             if (stopped) break;
             const sig = usage?.sig || '';
             if ((state.usage?.sig || '') !== sig) {
-              const applied = await run(`globalThis.__agyCapsuleDeck?.applyUsageData(${JSON.stringify(usage?.data ?? null)},${JSON.stringify(sig)},${owner})??false`);
+              const applied = await run(`globalThis.__agyMonitorZhDeck?.applyUsageData(${JSON.stringify(usage?.data ?? null)},${JSON.stringify(sig)},${owner})??false`);
               if (applied === 'superseded') return await supersede();
             }
           }
@@ -3502,7 +3502,7 @@ export function startDeckInjector(inspect, options = {}) {
             if (stopped) break;
             const sig = upd?.sig || '';
             if ((state.update?.sig || '') !== sig) {
-              const applied = await run(`globalThis.__agyCapsuleDeck?.applyUpdateState(${JSON.stringify(upd?.state ?? null)},${JSON.stringify(sig)},${owner})??false`);
+              const applied = await run(`globalThis.__agyMonitorZhDeck?.applyUpdateState(${JSON.stringify(upd?.state ?? null)},${JSON.stringify(sig)},${owner})??false`);
               if (applied === 'superseded') return await supersede();
             }
           }
@@ -3510,7 +3510,7 @@ export function startDeckInjector(inspect, options = {}) {
             const translated = await Promise.resolve().then(() => options.translateThoughts(state.thoughtQueue)).catch(() => []);
             if (stopped) break;
             if (Array.isArray(translated) && translated.length) {
-              const applied = await run(`globalThis.__agyCapsuleDeck?.applyThoughtTranslations(${JSON.stringify(translated)},${owner})??false`);
+              const applied = await run(`globalThis.__agyMonitorZhDeck?.applyThoughtTranslations(${JSON.stringify(translated)},${owner})??false`);
               if (applied === 'superseded') return await supersede();
             }
           }
@@ -3526,7 +3526,7 @@ export function startDeckInjector(inspect, options = {}) {
             if (child) hasChild = true;
             const payload = JSON.stringify(child);
             if (child ? loaded.has(id) && childPayloads.get(id) === payload : !loaded.has(id)) continue;
-            const applied = await run(`globalThis.__agyCapsuleDeck?.applySubagent(${payload},${JSON.stringify(state.path)},${owner},${JSON.stringify(id)})??false`);
+            const applied = await run(`globalThis.__agyMonitorZhDeck?.applySubagent(${payload},${JSON.stringify(state.path)},${owner},${JSON.stringify(id)})??false`);
             if (applied === 'superseded') return await supersede();
             if (applied) childPayloads.set(id, payload);
             // A child tab can close while its DB is being read. Its stale

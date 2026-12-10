@@ -1,6 +1,6 @@
 """Render the desktop pet frames (pet-assets/*.png) from the input pet's pixel sprite.
 
-Usage: node -e "import('./agy-capsule/sidecars/agy_capsule/input_pet.mjs').then(m=>console.log(JSON.stringify(m.SPRITE_ART)))" | python scripts/render-pet-assets.py
+Usage: node -e "import('./agy-monitor-zh/sidecars/agy_monitor_zh/input_pet.mjs').then(m=>console.log(JSON.stringify(m.SPRITE_ART)))" | python scripts/render-pet-assets.py
 Each frame is a 160x160 transparent PNG; the sprite is drawn at 5px per pixel, centred near the bottom.
 """
 import json, os, sys
@@ -8,7 +8,7 @@ from PIL import Image
 
 art = json.load(sys.stdin)
 rows, layers, palette = art['rows'], art['layers'], art['palette']
-OUT = os.path.join(os.path.dirname(__file__), '..', 'agy-capsule', 'sidecars', 'agy_capsule', 'pet-assets')
+OUT = os.path.join(os.path.dirname(__file__), '..', 'agy-monitor-zh', 'sidecars', 'agy_monitor_zh', 'pet-assets')
 SCALE, CANVAS = 5, 160
 W, H = len(rows[0]), len(rows)
 hexrgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) + (255,)

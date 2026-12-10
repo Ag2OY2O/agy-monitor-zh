@@ -32,7 +32,7 @@ let thinkingTranslator = null;
 function getThinkingTranslator() {
   if (!thinkingTranslator) {
     thinkingTranslator = createThinkingTranslator({
-      cachePath: join(homedir(), '.gemini', 'config', 'agy-capsule', 'thought-translate-cache.json'),
+      cachePath: join(homedir(), '.gemini', 'config', 'agy-monitor-zh', 'thought-translate-cache.json'),
     });
   }
   return thinkingTranslator;
@@ -552,7 +552,7 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
   // The SDK skips authentication for GET, and for every method without a UI token.
   // Do not start its listener (including built-in host routes) in the latter case.
   if (!env.ANTIGRAVITY_SIDECAR_UI_TOKEN?.trim()) {
-    console.error('[agy-capsule] sidebar disabled: host did not supply a UI token');
+    console.error('[agy-monitor-zh] sidebar disabled: host did not supply a UI token');
     await notices.notifyPanelUnavailable();
     return;
   }
@@ -668,7 +668,7 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
     stopWatching();
     if (sidebarIdleTimer) { clearTimeout(sidebarIdleTimer); sidebarIdleTimer = null; }
     quotaScheduler.dispose();
-    console.log('[agy-capsule] restarting/stopping:', reason);
+    console.log('[agy-monitor-zh] restarting/stopping:', reason);
     try { await Promise.all([injector.stop(), sshBridge?.stop?.()]); }
     finally { process.exit(0); }
   };

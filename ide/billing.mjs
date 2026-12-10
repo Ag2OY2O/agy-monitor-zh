@@ -1,4 +1,4 @@
-import { parsePbMap } from '../agy-capsule/sidecars/agy_capsule/conversation_db.mjs';
+import { parsePbMap } from '../agy-monitor-zh/sidecars/agy_monitor_zh/conversation_db.mjs';
 
 const PAYGO_TIER = 'agy-business-paygo-tier';
 

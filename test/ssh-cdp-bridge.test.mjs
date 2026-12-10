@@ -11,9 +11,9 @@ import {
   isRemoteSshHubSession,
   parseAntigravitySshCommand,
   parseSshTargets,
-} from '../agy-capsule/sidecars/agy_capsule/ssh_cdp_bridge.mjs';
-import { DEFAULT_SETTINGS, normalizeSettings } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
-import { createSidebarHtml } from '../agy-capsule/sidecars/agy_capsule/sidebar_ui.mjs';
+} from '../agy-monitor-zh/sidecars/agy_monitor_zh/ssh_cdp_bridge.mjs';
+import { DEFAULT_SETTINGS, normalizeSettings } from '../agy-monitor-zh/sidecars/agy_monitor_zh/settings.mjs';
+import { createSidebarHtml } from '../agy-monitor-zh/sidecars/agy_monitor_zh/sidebar_ui.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const BRIDGE_SH = join(ROOT, 'scripts', 'ssh-cdp-bridge.sh');

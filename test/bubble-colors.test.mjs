@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { BUBBLE_COLOR_CSS, BUBBLE_COLOR_PRESETS, createBubbleColorRuntime, createBubbleColorStore } from '../agy-capsule/sidecars/agy_capsule/bubble_colors.mjs';
-import { buildRuntimeBundle } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
+import { BUBBLE_COLOR_CSS, BUBBLE_COLOR_PRESETS, createBubbleColorRuntime, createBubbleColorStore } from '../agy-monitor-zh/sidecars/agy_monitor_zh/bubble_colors.mjs';
+import { buildRuntimeBundle } from '../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs';
 
 test('bubble color store persists patches, clears colors, and ignores invalid entries', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-bubble-colors-'));

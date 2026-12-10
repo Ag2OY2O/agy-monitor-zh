@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { checkIdeRelease, createMaintenance, repairIdeShortcuts } from '../ide/maintenance.cjs';
-const listing = version => ({ namespace: 'lumidarin', name: 'agy-capsule-ide', version, preRelease: false, downloadable: true });
+const listing = version => ({ namespace: 'lumidarin', name: 'agy-monitor-zh-ide', version, preRelease: false, downloadable: true });
 const fetchRelease = data => async () => ({ ok: true, json: async () => data });
 test('Open VSX checks the correct stable extension and compares numeric versions', async () => {
   const result = await checkIdeRelease('0.2.9', fetchRelease(listing('0.2.10')));
@@ -21,7 +21,7 @@ test('update failure is not reported as current or unpublished', async () => {
   assert.deepEqual(await checkIdeRelease('0.1.6', async () => { throw Error('offline'); }), { status: 'error', reason: 'network' });
 });
 function harness(everOk = false, notify = true) {
-  const calls = [], state = new Map([['agyCapsule.cdpEverOk', everOk]]);
+  const calls = [], state = new Map([['agyMonitorZh.cdpEverOk', everOk]]);
   const vscode = { env: { language: 'en', appRoot: 'C:/IDE/resources/app', openExternal: async u => calls.push(['open', u]) }, Uri: { parse: x => x },
     commands: { executeCommand: async (...args) => calls.push(['command', ...args]) }, window: { showInformationMessage: async (...args) => { calls.push(['notice', ...args]); return undefined; } } };
   const context = { globalState: { get: (k, d) => state.has(k) ? state.get(k) : d, update: async (k, v) => state.set(k, v) }, extension: { packageJSON: { version: '0.1.6' } } };
@@ -64,10 +64,10 @@ test('background notices stay cached, manual checks refresh Open VSX and only in
   const fetchImpl = async (url, opts) => { requests.push(url); assert.equal(opts.cache, 'no-store'); return fetchRelease(listing(v))(); };
   const m = h.make({ fetchImpl, now: () => ++tick });
   await m.checkUpdates(); await m.checkUpdates(); assert.equal(requests.length, 1); assert.equal(h.calls.length, 1);
-  assert.match(requests[0], /^https:\/\/open-vsx\.org\/api\/lumidarin\/agy-capsule-ide\/latest\?check=\d+$/);
+  assert.match(requests[0], /^https:\/\/open-vsx\.org\/api\/lumidarin\/agy-monitor-zh-ide\/latest\?check=\d+$/);
   v = '0.2.2'; h.vscode.window.showInformationMessage = async (...args) => args.includes('Update now') ? 'Update now' : undefined;
   await m.checkUpdates({ manual: true }); assert.equal(requests.length, 2); assert.notEqual(requests[0], requests[1]);
-  assert.deepEqual(h.calls[1], ['command', 'workbench.extensions.installExtension', 'lumidarin.agy-capsule-ide@0.2.2']);
+  assert.deepEqual(h.calls[1], ['command', 'workbench.extensions.installExtension', 'lumidarin.agy-monitor-zh-ide@0.2.2']);
   await h.make({ getPrefs: () => ({ notifyUpdates: false }), fetchImpl }).checkUpdates();
   h.context.extensionMode = 3; h.vscode.ExtensionMode = { Test: 3 }; await h.make({ fetchImpl }).checkUpdates();
   assert.equal(requests.length, 2);
@@ -86,7 +86,7 @@ test('only a missing gallery version falls back, and the Open VSX bytes must mat
     };
     const fetchImpl = async url => {
       if (url.includes('/latest?')) return fetchRelease(listing('0.2.1'))();
-      urls.push(url); assert.ok(url.startsWith('https://open-vsx.org/api/lumidarin/agy-capsule-ide/0.2.1/file/lumidarin.agy-capsule-ide-0.2.1.'));
+      urls.push(url); assert.ok(url.startsWith('https://open-vsx.org/api/lumidarin/agy-monitor-zh-ide/0.2.1/file/lumidarin.agy-monitor-zh-ide-0.2.1.'));
       return { ok: true, text: async () => mode === 'bad digest' ? '0'.repeat(64) : createHash('sha256').update(body).digest('hex'),
         arrayBuffer: async () => body };
     };

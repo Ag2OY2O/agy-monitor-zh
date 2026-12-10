@@ -6,12 +6,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createContext, runInContext } from 'node:vm';
-import { startDeckInjector } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
-import { createCdpNoticeManager } from '../agy-capsule/sidecars/agy_capsule/cdp_notice.mjs';
-import { UI_HTML } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
+import { startDeckInjector } from '../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs';
+import { createCdpNoticeManager } from '../agy-monitor-zh/sidecars/agy_monitor_zh/cdp_notice.mjs';
+import { UI_HTML } from '../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs';
 import { hostFixture } from './cdp-host-fixture.mjs';
-import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
-import { createSettingsStore, DEFAULT_SETTINGS } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
+import { createPresentation } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs';
+import { createSettingsStore, DEFAULT_SETTINGS } from '../agy-monitor-zh/sidecars/agy_monitor_zh/settings.mjs';
 
 test('injector reports whether the debugging port is missing, unreachable or ok', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-cdp-state-'));

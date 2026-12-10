@@ -4,10 +4,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { readConversationTimeline } from '../agy-capsule/sidecars/agy_capsule/conversation_db.mjs';
-import { buildRuntimeBundle } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
-import { createTimelineRuntime } from '../agy-capsule/sidecars/agy_capsule/conversation_timeline.mjs';
-import { DEFAULT_SETTINGS, normalizeSettings } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
+import { readConversationTimeline } from '../agy-monitor-zh/sidecars/agy_monitor_zh/conversation_db.mjs';
+import { buildRuntimeBundle } from '../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs';
+import { createTimelineRuntime } from '../agy-monitor-zh/sidecars/agy_monitor_zh/conversation_timeline.mjs';
+import { DEFAULT_SETTINGS, normalizeSettings } from '../agy-monitor-zh/sidecars/agy_monitor_zh/settings.mjs';
 
 function encodeVarint(n) {
   let v = BigInt(n);

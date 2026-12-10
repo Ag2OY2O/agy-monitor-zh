@@ -71,8 +71,8 @@ export function createUpstreamEffort() {
   var POINTER_STALE_S = 0.05;
   var POINTER_SPEED_TAU = 0.035;
 
-  var SETTINGS_KEY = "agy-capsule.effort-bar.v1";
-  var SETTINGS_EVENT = "agy-capsule:effort-bar";
+  var SETTINGS_KEY = "agy-monitor-zh.effort-bar.v1";
+  var SETTINGS_EVENT = "agy-monitor-zh:effort-bar";
   var SETTINGS_VERSION = 1;
 
   var SETTINGS_SCHEMA = Object.freeze([
@@ -1538,7 +1538,7 @@ export function createUpstreamEffort() {
         if (container.style) container.style.setProperty("--ces-accent-rgb", accentRgb);
       }
 
-      // Keep the unlocked slider reachable by keyboard in agy-capsule’s popover.
+      // Keep the unlocked slider reachable by keyboard in agy-monitor-zh’s popover.
       var nextTabIndex = snap.locked ? "-1" : "0";
       if (rootEl.getAttribute("tabindex") !== nextTabIndex) rootEl.setAttribute("tabindex", nextTabIndex);
       if (rootEl.getAttribute("aria-valuemin") !== "0") rootEl.setAttribute("aria-valuemin", "0");

@@ -8,8 +8,8 @@ const row = id => ({ value: field(3, id).toString('base64') });
 
 test('IDE follows only this window; empty, stale and malformed selections cannot point elsewhere', () => {
   const rows = { 1: row('chat-one'), 4: row('chat-four') };
-  assert.equal(activeId(rows, windowId('C:\\profile\\logs\\date\\window4\\exthost\\lumidarin.agy-capsule-ide')), 'chat-four');
-  assert.equal(activeId(rows, windowId('/logs/date/window2/exthost/lumidarin.agy-capsule-ide')), '');
+  assert.equal(activeId(rows, windowId('C:\\profile\\logs\\date\\window4\\exthost\\lumidarin.agy-monitor-zh-ide')), 'chat-four');
+  assert.equal(activeId(rows, windowId('/logs/date/window2/exthost/lumidarin.agy-monitor-zh-ide')), '');
   assert.equal(activeId(rows, undefined), '');
   assert.equal(activeId({ 1: row('../other') }, '1'), '');
   assert.equal(conversationPath('IDE', '../Desktop/chat'), null);
@@ -37,8 +37,8 @@ test('IDE targets only this workspace chat iframe and its own ready server annou
   const host = join(dir, 'logs', 'date', 'window3', 'exthost');
   const out = join(host, 'output_logging_20261122T180410');
   mkdirSync(out, { recursive: true });
-  const uri = 'file:///e%3A/code/agy-capsule';
-  const session = ideComposerSession(join(host, 'lumidarin.agy-capsule-ide'), [uri]);
+  const uri = 'file:///e%3A/code/agy-monitor-zh';
+  const session = ideComposerSession(join(host, 'lumidarin.agy-monitor-zh-ide'), [uri]);
   assert.equal(session.portFile, join(dir, 'DevToolsActivePort'));
   assert.equal(session.composerOrigin(), null);
   writeFileSync(join(out, '2-Antigravity.log'), '[LAUNCH] Server at http://127.0.0.1:9559 is READY after 2 attempt(s).\r\n');
@@ -65,14 +65,14 @@ test('IDE packager includes every transitive module required by ide/extension.cj
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(join(repoRoot, src), target);
   }
-  assert.ok(dstSet.has('agy-capsule/sidecars/agy_capsule/loopback_fetch.mjs'));
-  assert.ok(dstSet.has('agy-capsule/sidecars/agy_capsule/agent_entry.mjs'));
-  assert.ok(!dstSet.has('agy-capsule/sidecars/agy_capsule/server.mjs'));
+  assert.ok(dstSet.has('agy-monitor-zh/sidecars/agy_monitor_zh/loopback_fetch.mjs'));
+  assert.ok(dstSet.has('agy-monitor-zh/sidecars/agy_monitor_zh/agent_entry.mjs'));
+  assert.ok(!dstSet.has('agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs'));
   for (const rel of [
     'ide/host.mjs', 'ide/sidebar.mjs', 'ide/composer.mjs', 'ide/data_roots.mjs', 'ide/cloud.mjs', 'ide/billing.mjs',
-    'agy-capsule/sidecars/agy_capsule/deck_injector.mjs', 'agy-capsule/sidecars/agy_capsule/settings.mjs',
-    'agy-capsule/sidecars/agy_capsule/conversation_db.mjs', 'agy-capsule/sidecars/agy_capsule/sqlite_cache.mjs',
-    'agy-capsule/sidecars/agy_capsule/usage_history.mjs', 'agy-capsule/sidecars/agy_capsule/ui.mjs',
+    'agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs', 'agy-monitor-zh/sidecars/agy_monitor_zh/settings.mjs',
+    'agy-monitor-zh/sidecars/agy_monitor_zh/conversation_db.mjs', 'agy-monitor-zh/sidecars/agy_monitor_zh/sqlite_cache.mjs',
+    'agy-monitor-zh/sidecars/agy_monitor_zh/usage_history.mjs', 'agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs',
   ]) {
     await import(pathToFileURL(join(staged, rel)).href);
   }

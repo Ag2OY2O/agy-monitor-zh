@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readPickerState, resolveInheritedLabel } from '../agy-capsule/sidecars/agy_capsule/model_picker.mjs';
-import { DEFAULT_SETTINGS, normalizeSettings } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
-import { UI_HTML } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
+import { readPickerState, resolveInheritedLabel } from '../agy-monitor-zh/sidecars/agy_monitor_zh/model_picker.mjs';
+import { DEFAULT_SETTINGS, normalizeSettings } from '../agy-monitor-zh/sidecars/agy_monitor_zh/settings.mjs';
+import { UI_HTML } from '../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs';
 
 function host(id) {
   const current = { label: 'First (Low)' };

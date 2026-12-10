@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-export const quotaExportPath = () => join(homedir(), '.gemini', 'config', 'agy-capsule', 'quota-export.json');
+export const quotaExportPath = () => join(homedir(), '.gemini', 'config', 'agy-monitor-zh', 'quota-export.json');
 
 function resetSeconds(value) {
   const ms = typeof value === 'string' ? Date.parse(value)

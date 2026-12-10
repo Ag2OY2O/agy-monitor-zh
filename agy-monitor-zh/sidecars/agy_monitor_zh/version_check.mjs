@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-export const REPO = 'Lumidarin/agy-capsule';
+export const REPO = 'Ag2OY2O/agy-monitor-zh';
 export const RELEASES_URL = `https://github.com/${REPO}/releases`;
 const LATEST_RELEASE_API = `https://api.github.com/repos/${REPO}/releases/latest`;
 const RELEASES_ATOM_URL = `https://github.com/${REPO}/releases.atom`;
@@ -221,7 +221,7 @@ export function createVersionChecker({
     const atomSignal = AbortSignal.timeout(Math.max(timeoutMs, 6000));
     try {
       const res = await doFetch(RELEASES_ATOM_URL, {
-        headers: { Accept: 'application/atom+xml, application/xml;q=0.9, */*;q=0.8', 'User-Agent': 'agy-capsule' },
+        headers: { Accept: 'application/atom+xml, application/xml;q=0.9, */*;q=0.8', 'User-Agent': 'agy-monitor-zh' },
         redirect: 'error', signal: atomSignal,
       });
       if (!res.ok) return null;
@@ -243,7 +243,7 @@ export function createVersionChecker({
     const signal = AbortSignal.timeout(timeoutMs);
     try {
       const res = await doFetch(LATEST_RELEASE_API, {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'agy-capsule' },
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'agy-monitor-zh' },
         redirect: 'error', signal,
       });
       if (!res.ok) {

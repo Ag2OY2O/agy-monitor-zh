@@ -10,11 +10,11 @@ Usage / 用法:
   sh scripts/ssh-cdp-bridge.sh [options] <ssh-target> [-- extra ssh args...]
 
 Bridge local Antigravity Desktop's DevTools debugging port to a remote Linux
-host over SSH so agy-capsule running on the remote host can inject the footer
+host over SSH so agy-monitor-zh running on the remote host can inject the footer
 capsule into the remote SSH window.
 
 将本地 Antigravity Desktop 的调试端口通过 SSH 反向转发到远程 Linux 服务器，
-使远程运行的 agy-capsule 能向该 SSH 远程窗口注入底栏胶囊。
+使远程运行的 agy-monitor-zh 能向该 SSH 远程窗口注入底栏胶囊。
 
 Options / 选项:
   --port-file <path>         Local DevToolsActivePort path (auto-detected by default)

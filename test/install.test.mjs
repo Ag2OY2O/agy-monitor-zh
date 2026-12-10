@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const script = fileURLToPath(new URL('../scripts/manage-plugin.ps1', import.meta.url));
-const shippedManifest = new URL('../agy-capsule/sidecars/agy_capsule/sidecar.json', import.meta.url);
+const shippedManifest = new URL('../agy-monitor-zh/sidecars/agy_monitor_zh/sidecar.json', import.meta.url);
 function runInstaller(action, plugins, profile) {
   const result = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Action', action, '-PluginsDirectory', plugins], {
     env: { ...process.env, USERPROFILE: profile, APPDATA: join(profile, 'AppData', 'Roaming') },
@@ -21,21 +21,21 @@ test('Windows install/update/uninstall syncs plugin files and keeps preferences'
   const root = mkdtempSync(join(tmpdir(), 'agy installer '));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const plugins = join(root, '.gemini', 'config', 'plugins');
-  const settingsDirectory = join(root, '.gemini', 'config', 'agy-capsule');
+  const settingsDirectory = join(root, '.gemini', 'config', 'agy-monitor-zh');
   mkdirSync(settingsDirectory, { recursive: true });
   const settingsFile = join(settingsDirectory, 'settings.json');
   writeFileSync(settingsFile, '{"language":"zh-CN"}');
-  const destination = join(plugins, 'agy-capsule');
+  const destination = join(plugins, 'agy-monitor-zh');
   const run = action => runInstaller(action, plugins, root);
   run('install');
   assert.ok(existsSync(join(destination, 'plugin.json')));
-  assert.ok(existsSync(join(destination, 'sidecars', 'agy_capsule', 'reload.mjs')));
+  assert.ok(existsSync(join(destination, 'sidecars', 'agy_monitor_zh', 'reload.mjs')));
   assert.equal(existsSync(join(destination, '.update-in-progress')), false);
-  const serverFile = join(destination, 'sidecars', 'agy_capsule', 'server.mjs');
+  const serverFile = join(destination, 'sidecars', 'agy_monitor_zh', 'server.mjs');
   writeFileSync(serverFile, '// outdated installed code');
   writeFileSync(join(destination, 'stale-file.txt'), 'left over from an old version');
   run('install');
-  assert.equal(readFileSync(serverFile, 'utf8'), readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/server.mjs', import.meta.url), 'utf8'));
+  assert.equal(readFileSync(serverFile, 'utf8'), readFileSync(new URL('../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs', import.meta.url), 'utf8'));
   assert.equal(existsSync(join(destination, 'stale-file.txt')), false);
   assert.equal(existsSync(join(destination, '.update-in-progress')), false);
   run('uninstall');
@@ -48,7 +48,7 @@ test('Windows installer bypasses the wrapper only for non-ASCII executable paths
   const profile = mkdtempSync(join(tmpdir(), '小生 Test '));
   t.after(() => rmSync(profile, { recursive: true, force: true }));
   const plugins = join(profile, '.gemini', 'config', 'plugins');
-  const installed = join(plugins, 'agy-capsule', 'sidecars', 'agy_capsule', 'sidecar.json');
+  const installed = join(plugins, 'agy-monitor-zh', 'sidecars', 'agy_monitor_zh', 'sidecar.json');
   const bin = join(profile, 'AppData', 'Roaming', 'Antigravity', 'bin');
   const wrapper = join(bin, 'agy-node.cmd');
   const exe = join(profile, 'Antigravity.exe');
@@ -93,16 +93,16 @@ test('Windows manual update from 1.4.4 preserves only the custom Node command', 
   const profile = mkdtempSync(join(tmpdir(), 'agy manual update '));
   t.after(() => rmSync(profile, { recursive: true, force: true }));
   const plugins = join(profile, '.gemini', 'config', 'plugins');
-  const destination = join(plugins, 'agy-capsule');
+  const destination = join(plugins, 'agy-monitor-zh');
   const pluginManifest = join(destination, 'plugin.json');
-  const installed = join(destination, 'sidecars', 'agy_capsule', 'sidecar.json');
+  const installed = join(destination, 'sidecars', 'agy_monitor_zh', 'sidecar.json');
   const command = 'C:\\Program Files\\本地运行时\\node.exe';
-  mkdirSync(join(destination, 'sidecars', 'agy_capsule'), { recursive: true });
-  writeFileSync(pluginManifest, JSON.stringify({ name: 'agy-capsule', version: '1.4.4' }));
+  mkdirSync(join(destination, 'sidecars', 'agy_monitor_zh'), { recursive: true });
+  writeFileSync(pluginManifest, JSON.stringify({ name: 'agy-monitor-zh', version: '1.4.4' }));
   writeFileSync(installed, JSON.stringify({ command, args: ['old.mjs'], ui_config: { old: true } }));
 
   runInstaller('install', plugins, profile);
 
   assert.deepEqual(JSON.parse(readFileSync(installed, 'utf8')), { ...JSON.parse(readFileSync(shippedManifest, 'utf8')), command });
-  assert.equal(readFileSync(pluginManifest, 'utf8'), readFileSync(new URL('../agy-capsule/plugin.json', import.meta.url), 'utf8'));
+  assert.equal(readFileSync(pluginManifest, 'utf8'), readFileSync(new URL('../agy-monitor-zh/plugin.json', import.meta.url), 'utf8'));
 });

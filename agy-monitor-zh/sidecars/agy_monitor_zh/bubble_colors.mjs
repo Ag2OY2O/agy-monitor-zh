@@ -118,7 +118,7 @@ export const BUBBLE_COLOR_CSS = `
 }
 `;
 
-export function createBubbleColorStore(filePath = join(homedir(), '.gemini', 'config', 'agy-capsule', 'bubble-colors.json')) {
+export function createBubbleColorStore(filePath = join(homedir(), '.gemini', 'config', 'agy-monitor-zh', 'bubble-colors.json')) {
   let cached = {};
   let lastStat = '';
 

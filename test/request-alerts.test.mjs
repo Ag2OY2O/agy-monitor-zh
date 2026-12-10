@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyRequestError } from '../agy-capsule/sidecars/agy_capsule/errors.mjs';
-import { summarizeTurnQueue } from '../agy-capsule/sidecars/agy_capsule/metrics.mjs';
-import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
-import { parseGenRow, readConversationSnapshot } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
+import { classifyRequestError } from '../agy-monitor-zh/sidecars/agy_monitor_zh/errors.mjs';
+import { summarizeTurnQueue } from '../agy-monitor-zh/sidecars/agy_monitor_zh/metrics.mjs';
+import { createPresentation } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs';
+import { parseGenRow, readConversationSnapshot } from '../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';

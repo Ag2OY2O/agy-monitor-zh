@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startDeckInjector, buildRuntimeBundle, createComposerOriginResolver } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
+import { startDeckInjector, buildRuntimeBundle, createComposerOriginResolver } from '../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs';
 import { hostFixture } from './cdp-host-fixture.mjs';
 
 test('composer discovery verifies the sidecar credential with the local LS, caches success and backs off after rejection', async t => {

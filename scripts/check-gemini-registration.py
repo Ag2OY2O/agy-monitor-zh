@@ -2,7 +2,7 @@
 from pathlib import Path
 from PIL import Image
 
-atlas = Path(__file__).resolve().parents[1] / "agy-capsule/sidecars/agy_capsule/pet-assets/gemini-argon-v2.png"
+atlas = Path(__file__).resolve().parents[1] / "agy-monitor-zh/sidecars/agy_monitor_zh/pet-assets/gemini-argon-v2.png"
 with Image.open(atlas) as image:
     if image.mode != "RGBA" or image.size != (1536, 2288):
         raise SystemExit("Expected an RGBA Pets v2 atlas (1536 x 2288).")

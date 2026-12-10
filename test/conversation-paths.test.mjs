@@ -32,7 +32,7 @@ test('conversation statistics follow the host or the requested chat, never an un
   const ide = join(home, '.gemini', 'antigravity-ide');
   const cli = join(home, '.gemini', 'antigravity-cli');
   const custom = join(home, 'custom profile');
-  const standalone = await import('../agy-capsule/sidecars/agy_capsule/server.mjs?standalone');
+  const standalone = await import('../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs?standalone');
   const read = async (server, ...args) => (await server.inspectConversation(...args)).contextTokens;
 
   chat(cli, 'cli-only', 11);
@@ -49,14 +49,14 @@ test('conversation statistics follow the host or the requested chat, never an un
   assert.equal(await read(standalone, '', true), 0);
   assert.equal(await read(standalone), 0, 'new chat stays empty');
 
-  process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR = join(custom, 'sidecar_data', 'agy-capsule', 'agy_capsule', 'data');
-  const hosted = await import('../agy-capsule/sidecars/agy_capsule/server.mjs?hosted');
+  process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR = join(custom, 'sidecar_data', 'agy-monitor-zh', 'agy_monitor_zh', 'data');
+  const hosted = await import('../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs?hosted');
   assert.equal(await read(hosted, 'same-id', true), 0, 'an uninitialized profile must not borrow another profile');
   chat(custom, 'same-id', 44);
   assert.equal(await read(hosted), 44, 'a DB created after startup is picked up');
   assert.equal(await read(hosted, 'cli-only', true), 0);
   process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR = custom;
-  const direct = await import('../agy-capsule/sidecars/agy_capsule/server.mjs?direct');
+  const direct = await import('../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs?direct');
   assert.equal(await read(direct, 'same-id'), 44);
 });
 
@@ -69,7 +69,7 @@ test('a compacted chat uses the host estimate until a newer measured request is 
     else process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR = old;
   });
   process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR = root;
-  const { inspectConversation } = await import('../agy-capsule/sidecars/agy_capsule/server.mjs?compaction');
+  const { inspectConversation } = await import('../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs?compaction');
   const path = chat(root, 'chat', 99);
   const estimate = { tokens: 22, limit: 100, generatorMetadataIndex: 0 };
   const before = await inspectConversation('chat', true, false, estimate);

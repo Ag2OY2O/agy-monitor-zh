@@ -4,11 +4,11 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { startSelfReloadWatcher } from '../agy-capsule/sidecars/agy_capsule/reload.mjs';
+import { startSelfReloadWatcher } from '../agy-monitor-zh/sidecars/agy_monitor_zh/reload.mjs';
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'agy reload '));
-  const directory = join(root, 'sidecars', 'agy_capsule');
+  const directory = join(root, 'sidecars', 'agy_monitor_zh');
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(root, 'plugin.json'), '{}');
   writeFileSync(join(directory, 'server.mjs'), '// initial');

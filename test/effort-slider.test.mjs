@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createUpstreamEffort } from '../agy-capsule/sidecars/agy_capsule/effort_upstream.mjs';
-import { createMotionThemes } from '../agy-capsule/sidecars/agy_capsule/motion_themes.mjs';
+import { createUpstreamEffort } from '../agy-monitor-zh/sidecars/agy_monitor_zh/effort_upstream.mjs';
+import { createMotionThemes } from '../agy-monitor-zh/sidecars/agy_monitor_zh/motion_themes.mjs';
 
 function makeElement() {
   const attributes = new Map();
@@ -37,7 +37,7 @@ function mountSlider(baseName, startingEffort, mode = 'fast') {
   const counters = { seatReads: 0, styleReads: 0, rectReads: 0, contextReads: 0, paints: 0 };
   const resize = { disconnected: false };
   const motion = { matches: false };
-  const store = new Map([['agy-capsule.effort-bar.v1', JSON.stringify({ v: 1, motion: mode })]]);
+  const store = new Map([['agy-monitor-zh.effort-bar.v1', JSON.stringify({ v: 1, motion: mode })]]);
   let frameId = 0;
   let now = 1;
   const window = {

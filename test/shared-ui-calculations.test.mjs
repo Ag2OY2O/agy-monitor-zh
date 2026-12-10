@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { createPresentation, getPresentationScript } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
-import { buildRuntimeBundle, readCompactionEstimate, toView } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
-import { UI_HTML } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
+import { createPresentation, getPresentationScript } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs';
+import { buildRuntimeBundle, readCompactionEstimate, toView } from '../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs';
+import { UI_HTML } from '../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs';
 
 test('contextBreakdown preserves four-category arithmetic, widths, and missing-limit fallbacks', () => {
   const ui = createPresentation();
@@ -135,17 +135,17 @@ test('the visible conversation can show a compaction estimate without reusing th
 test('reinjecting the footer replaces the v1.2.3 presentation in the same page', () => {
   const ctx = vm.createContext({});
   // The previously injected presentation survives until the page is reloaded or the cache is replaced.
-  vm.runInContext(`globalThis.__agyCapsulePresentation = {
+  vm.runInContext(`globalThis.__agyMonitorZhPresentation = {
     version: 68, dictionaries: { 'zh-CN': { queueShort: '排队', queueHeading: '服务器排队' } }
   };`, ctx);
 
   vm.runInContext(getPresentationScript(), ctx);
-  const updated = ctx.__agyCapsulePresentation;
+  const updated = ctx.__agyMonitorZhPresentation;
   assert.equal(updated.dictionaries['zh-CN'].queueShort, '等待');
   assert.equal(updated.dictionaries['zh-CN'].queueHeading, '首字等待');
 
   vm.runInContext(getPresentationScript(), ctx);
-  assert.strictEqual(ctx.__agyCapsulePresentation, updated, 'reinjecting the same version reuses the cache');
+  assert.strictEqual(ctx.__agyMonitorZhPresentation, updated, 'reinjecting the same version reuses the cache');
 });
 
 test('embedded runtime bundle and sidebar script use shared ui.mjs helpers without syntax errors', () => {
@@ -160,9 +160,9 @@ test('embedded runtime bundle and sidebar script use shared ui.mjs helpers witho
   ctx.globalThis = ctx;
   const bundle = buildRuntimeBundle(42);
   assert.equal(vm.runInContext(bundle.code, ctx), true);
-  assert.equal(ctx.__agyCapsulePresentation.version, createPresentation().version);
+  assert.equal(ctx.__agyMonitorZhPresentation.version, createPresentation().version);
   for (const key of ['contextBreakdown', 'cacheThresholds', 'makeCacheRingSvg', 'quotaColor', 'makeRingSvg', 'formatGroupTitle', 'formatBucketLabel', 'activeGroupColor', 'quotaView']) {
-    assert.equal(typeof ctx.__agyCapsulePresentation[key], 'function', `missing ${key} in embedded presentation`);
+    assert.equal(typeof ctx.__agyMonitorZhPresentation[key], 'function', `missing ${key} in embedded presentation`);
   }
   const scriptMatch = UI_HTML.match(/<script>([\s\S]*?)<\/script>/);
   assert.ok(scriptMatch, 'UI_HTML should contain inline script');

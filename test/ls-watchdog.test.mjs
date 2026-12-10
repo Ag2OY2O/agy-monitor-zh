@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startLsWatchdog, createOwnerProbe } from '../agy-capsule/sidecars/agy_capsule/ls_watchdog.mjs';
+import { startLsWatchdog, createOwnerProbe } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ls_watchdog.mjs';
 
 const refused = () => new TypeError('fetch failed', { cause: Object.assign(new Error(), { code: 'ECONNREFUSED' }) });
 const timeout = () => new DOMException('timed out', 'TimeoutError');

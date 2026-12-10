@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseGenRow } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
-import { summarizeGeneration, summarizeTurnSpeed } from '../agy-capsule/sidecars/agy_capsule/metrics.mjs';
-import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
+import { parseGenRow } from '../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs';
+import { summarizeGeneration, summarizeTurnSpeed } from '../agy-monitor-zh/sidecars/agy_monitor_zh/metrics.mjs';
+import { createPresentation } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs';
 
 function vi(value) {
   let n = BigInt(value);

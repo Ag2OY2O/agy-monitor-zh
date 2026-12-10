@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { isBadPort, loopbackFetch } from '../agy-capsule/sidecars/agy_capsule/loopback_fetch.mjs';
-import { connectionFailed } from '../agy-capsule/sidecars/agy_capsule/ls_watchdog.mjs';
+import { isBadPort, loopbackFetch } from '../agy-monitor-zh/sidecars/agy_monitor_zh/loopback_fetch.mjs';
+import { connectionFailed } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ls_watchdog.mjs';
 
 const BLOCKED = 4045;
 const listen = (handler, port = BLOCKED) => new Promise((resolve, reject) => {

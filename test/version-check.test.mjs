@@ -5,13 +5,13 @@ import { request } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createVersionChecker, compareVersions, CURRENT_VERSION, VERSION_ROUTE, parseReleaseSummary, selectReleaseSummary, parseReleasesAtom } from '../agy-capsule/sidecars/agy_capsule/version_check.mjs';
-import { buildRuntimeBundle } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
-import { createVersionPanel } from '../agy-capsule/sidecars/agy_capsule/version_ui.mjs';
-import { createSettingsStore } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
-import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
-import { startPanel, UI_HTML } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
-import { UPDATE_ROUTE } from '../agy-capsule/sidecars/agy_capsule/version_update.mjs';
+import { createVersionChecker, compareVersions, CURRENT_VERSION, VERSION_ROUTE, parseReleaseSummary, selectReleaseSummary, parseReleasesAtom } from '../agy-monitor-zh/sidecars/agy_monitor_zh/version_check.mjs';
+import { buildRuntimeBundle } from '../agy-monitor-zh/sidecars/agy_monitor_zh/deck_injector.mjs';
+import { createVersionPanel } from '../agy-monitor-zh/sidecars/agy_monitor_zh/version_ui.mjs';
+import { createSettingsStore } from '../agy-monitor-zh/sidecars/agy_monitor_zh/settings.mjs';
+import { createPresentation } from '../agy-monitor-zh/sidecars/agy_monitor_zh/ui.mjs';
+import { startPanel, UI_HTML } from '../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs';
+import { UPDATE_ROUTE } from '../agy-monitor-zh/sidecars/agy_monitor_zh/version_update.mjs';
 
 const release = tag => Response.json({ tag_name: tag, html_url: 'https://untrusted.example/' });
 
@@ -27,7 +27,7 @@ test('SemVer compares numbers, prereleases and v prefixes, ignoring build metada
   for (const invalid of ['latest', '1.2', '1.02.3', '1.2.3-01', '1.2.3-rc..1', '1.2.3+']) {
     assert.equal(compareVersions(invalid, '1.2.3'), null);
   }
-  const manifest = JSON.parse(readFileSync(new URL('../agy-capsule/plugin.json', import.meta.url)));
+  const manifest = JSON.parse(readFileSync(new URL('../agy-monitor-zh/plugin.json', import.meta.url)));
   assert.equal(CURRENT_VERSION, manifest.version);
 });
 
@@ -68,7 +68,7 @@ test('manual checks bypass the normal TTL, identify versions and give safe error
   const check = createVersionChecker({
     currentVersion: '1.2.3', getPrefs: () => ({ notifyUpdates: true }), now: () => now, failureTtlMs: 10,
     fetchImpl: async (url, opts) => {
-      assert.equal(url, 'https://api.github.com/repos/Lumidarin/agy-capsule/releases/latest');
+      assert.equal(url, 'https://api.github.com/repos/Ag2OY2O/agy-monitor-zh/releases/latest');
       assert.equal(opts.redirect, 'error');
       assert.ok(opts.signal);
       calls++;
@@ -80,7 +80,7 @@ test('manual checks bypass the normal TTL, identify versions and give safe error
   answer = () => release('v1.10.0');
   assert.deepEqual(await nextManual(), {
     status: 'update', currentVersion: '1.2.3', latestVersion: '1.10.0', releaseTag: 'v1.10.0',
-    releaseUrl: 'https://github.com/Lumidarin/agy-capsule/releases/tag/v1.10.0',
+    releaseUrl: 'https://github.com/Ag2OY2O/agy-monitor-zh/releases/tag/v1.10.0',
   });
   answer = () => { throw new Error('internal network details'); };
   assert.deepEqual(await nextManual(), { status: 'error', currentVersion: '1.2.3', reason: 'network' });
@@ -214,7 +214,7 @@ test('the version notification and footer capsule settings default on for old se
 });
 
 test('turning off update alerts hides every footer update state without changing the capsule choice', () => {
-  const source = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/server.mjs', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../agy-monitor-zh/sidecars/agy_monitor_zh/server.mjs', import.meta.url), 'utf8');
   const readStateSource = source.match(/function readUpdateState\(\) \{[\s\S]*?\n\}/)[0];
   const prefs = { notifyUpdates: true, showUpdateCapsule: true };
   const flow = {
@@ -273,7 +273,7 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
   assert.match(UI_HTML, /class="pv-swatch" id="version-capsule" aria-pressed="true" data-active="true" data-toggle-setting="showUpdateCapsule"/);
   assert.match(UI_HTML, /class="version-head" role="status" aria-atomic="true">\s*<strong id="version-available"><\/strong>\s*<a class="version-link" id="version-release"[^>]*><\/a>\s*<p class="version-feedback" id="version-status">/);
   assert.match(UI_HTML, /id="version-release" target="_blank" rel="noopener noreferrer"/);
-  nodes.release.dataset.releasesUrl = 'https://github.com/Lumidarin/agy-capsule/releases';
+  nodes.release.dataset.releasesUrl = 'https://github.com/Ag2OY2O/agy-monitor-zh/releases';
   assert.doesNotMatch(UI_HTML, /id="version-instructions"/);
   const copied = [];
   const root = {
@@ -285,7 +285,7 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
   const saved = [];
   const installs = [];
   let resolveInstall;
-  const update = { status: 'update', currentVersion: '1.0.0', latestVersion: '2.0.0', releaseUrl: 'https://github.com/Lumidarin/agy-capsule/releases/tag/v2.0.0' };
+  const update = { status: 'update', currentVersion: '1.0.0', latestVersion: '2.0.0', releaseUrl: 'https://github.com/Ag2OY2O/agy-monitor-zh/releases/tag/v2.0.0' };
   let reply = update;
   const { dictionaries } = createPresentation();
   let language, notifyState = true, capsuleState = true;
@@ -525,7 +525,7 @@ test('installed SDK serves version checks over loopback only and requires an aut
   assert.equal(address, '127.0.0.1');
   const token = { 'X-Sidecar-Token': 'fixture' };
   const send = (method, headers) => sendVersionRequest(port, method, headers);
-  const host = `agy-capsule--agy_capsule-${port}`;
+  const host = `agy-monitor-zh--agy_monitor_zh-${port}`;
   const headerCases = [{}, { Host: host, Origin: `plugin://${host}` }, { Host: host, Origin: 'null' }];
   for (const headers of headerCases) {
     assert.equal((await send('POST', headers)).code, 401);
@@ -607,11 +607,11 @@ test('version checker falls back to releases.atom when api.github.com is rate-li
   const atomXml = `<?xml version="1.0" encoding="UTF-8"?>
     <feed xmlns="http://www.w3.org/2005/Atom">
       <entry>
-        <link rel="alternate" type="text/html" href="https://github.com/Lumidarin/agy-capsule/releases/tag/v1.7.0-beta.1"/>
+        <link rel="alternate" type="text/html" href="https://github.com/Ag2OY2O/agy-monitor-zh/releases/tag/v1.7.0-beta.1"/>
         <content type="html">&lt;p&gt;Prerelease&lt;/p&gt;</content>
       </entry>
       <entry>
-        <link rel="alternate" type="text/html" href="https://github.com/Lumidarin/agy-capsule/releases/tag/v1.6.9"/>
+        <link rel="alternate" type="text/html" href="https://github.com/Ag2OY2O/agy-monitor-zh/releases/tag/v1.6.9"/>
         <content type="html">&lt;h3&gt;中文&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;&lt;strong&gt;更新提醒&lt;/strong&gt;：&lt;ul&gt;&lt;li&gt;支持 Atom 回退（abc1234）。&lt;/li&gt;&lt;/ul&gt;&lt;/li&gt;&lt;/ul&gt;&lt;h3&gt;English&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;&lt;strong&gt;Update alerts&lt;/strong&gt;:&lt;ul&gt;&lt;li&gt;Added Atom fallback (abc1234).&lt;/li&gt;&lt;/ul&gt;&lt;/li&gt;&lt;/ul&gt;</content>
       </entry>
     </feed>`;

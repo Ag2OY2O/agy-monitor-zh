@@ -1,5 +1,5 @@
 {
-  "name": "agy-capsule",
+  "name": "agy-monitor-zh",
   "displayName": "agy-monitor-zh",
   "version": "1.8.0",
   "description": "Real-time context window and token usage monitor reading ground-truth API telemetry from local conversation databases, with automatic compaction detection.",

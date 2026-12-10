@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-const DEFAULT_STATE_PATH = join(homedir(), '.gemini', 'config', 'agy-capsule', 'cdp_state.json');
+const DEFAULT_STATE_PATH = join(homedir(), '.gemini', 'config', 'agy-monitor-zh', 'cdp_state.json');
 
 const DEFAULT_SHORTCUT_DIRS_PS = `@(
   [Environment]::GetFolderPath('Desktop'),

@@ -4,7 +4,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, wri
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { createSqliteSnapshotCache } from '../agy-capsule/sidecars/agy_capsule/sqlite_cache.mjs';
+import { createSqliteSnapshotCache } from '../agy-monitor-zh/sidecars/agy_monitor_zh/sqlite_cache.mjs';
 
 test('unchanged SQLite is reused; WAL-only writes and checkpoints refresh it', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-wal-'));

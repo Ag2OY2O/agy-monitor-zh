@@ -151,7 +151,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
   <meta charset="UTF-8" />
   <meta name="referrer" content="no-referrer" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>agy-capsule</title>
+  <title>agy-monitor-zh</title>
   ${ide ? `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'nonce-${ide.nonce}'">
   <script nonce="${ide.nonce}">(${ide.bridge.toString()})();</script>` : '<script src="/preload.js"></script>'}
   <style>
@@ -2002,7 +2002,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
   </main>
   <script${ide ? ' nonce="' + ide.nonce + '"' : ''}>
     ${getPresentationScript()}
-    const presentation = globalThis.__agyCapsulePresentation;
+    const presentation = globalThis.__agyMonitorZhPresentation;
     const usageUi = (${createUsagePresentation.toString()})(presentation.formatTokens, presentation.escapeHtml);
     const motionThemesApi = (${createMotionThemes.toString()})();
     const FX_ICONS = ${JSON.stringify(FX_ICON_SVG)};
@@ -4659,8 +4659,8 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         for (const [id, text] of [['cdp-notice-title', title], ['cdp-notice-body', body]]) {
           const node = document.getElementById(id);
           if (node.textContent === text) continue;
-          // Keep hyphenated names such as Lumidarin/agy-capsule on one line.
-          node.replaceChildren(...text.split(/((?:Lumidarin\\/)?agy-capsule)/).map((part, i) => {
+          // Keep hyphenated names such as Ag2OY2O/agy-monitor-zh on one line.
+          node.replaceChildren(...text.split(/((?:Lumidarin\\/)?agy-monitor-zh)/).map((part, i) => {
             if (i % 2 === 0) return part;
             const span = document.createElement('span');
             span.className = 'nowrap';

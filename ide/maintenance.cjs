@@ -4,8 +4,8 @@ const { tmpdir } = require('node:os');
 const { mkdtemp, writeFile, rm } = require('node:fs/promises');
 const { createHash } = require('node:crypto');
 
-const STORE_ID = 'lumidarin.agy-capsule-ide';
-const STORE_API = 'https://open-vsx.org/api/lumidarin/agy-capsule-ide';
+const STORE_ID = 'lumidarin.agy-monitor-zh-ide';
+const STORE_API = 'https://open-vsx.org/api/lumidarin/agy-monitor-zh-ide';
 const versionParts = value => typeof value === 'string' && /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value) ? value.split('.').map(Number) : null;
 const compare = (a, b) => { const x = versionParts(a), y = versionParts(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return Math.sign(x[i] - y[i]); return 0; };
 
@@ -18,7 +18,7 @@ async function checkIdeRelease(currentVersion, fetchImpl = fetch, now = Date.now
     });
     if (!response.ok) return { status: 'error', reason: response.status === 404 ? 'notListed' : response.status === 429 ? 'rateLimit' : 'http' };
     const meta = await response.json();
-    if (meta?.namespace !== 'lumidarin' || meta.name !== 'agy-capsule-ide' || !versionParts(meta.version) ||
+    if (meta?.namespace !== 'lumidarin' || meta.name !== 'agy-monitor-zh-ide' || !versionParts(meta.version) ||
         meta.preRelease !== false || meta.downloadable !== true) return { status: 'error', reason: 'response' };
     return { status: compare(meta.version, currentVersion) > 0 ? 'available' : 'current', currentVersion, version: meta.version };
   } catch { return { status: 'error', reason: 'network' }; }
@@ -45,7 +45,7 @@ async function installStoreVersion(vscode, version, fetchImpl = fetch) {
     get('.sha256').then(r => r.text()), get('.vsix').then(r => r.arrayBuffer()).then(b => Buffer.from(b)),
   ]);
   if (createHash('sha256').update(bytes).digest('hex') !== digest.trim().toLowerCase()) throw new Error('Open VSX checksum mismatch');
-  const dir = await mkdtemp(join(tmpdir(), 'agy-capsule-update-'));
+  const dir = await mkdtemp(join(tmpdir(), 'agy-monitor-zh-update-'));
   try {
     const file = join(dir, stem + '.vsix');
     await writeFile(file, bytes);
@@ -125,7 +125,7 @@ function createMaintenance({ vscode, context, getPrefs = () => ({}), executableP
   const zh = vscode.env.language.toLowerCase().startsWith('zh');
   const text = (en, cn) => zh ? cn : en;
   let checked, checkedAt = 0, checking, notified = false, failures = 0, disposed = false, announcedVersion;
-  let everOk = context.globalState.get('agyCapsule.cdpEverOk', false);
+  let everOk = context.globalState.get('agyMonitorZh.cdpEverOk', false);
   const installVsix = () => vscode.commands.executeCommand('workbench.extensions.action.installVSIX');
   async function repairShortcuts() {
     const result = await repairIdeShortcuts({ executablePath: executablePath || resolve(vscode.env.appRoot, '..', '..', 'Antigravity IDE.exe') });
@@ -149,7 +149,7 @@ function createMaintenance({ vscode, context, getPrefs = () => ({}), executableP
     if (!manual) announcedVersion = result.version;
     const update = text('Update now', '立即更新');
     const message = result.status === 'available'
-      ? text(`Open VSX: agy-capsule ${result.currentVersion} → ${result.version}.`, `Open VSX 有新版：胶囊 ${result.currentVersion} → ${result.version}。`)
+      ? text(`Open VSX: agy-monitor-zh ${result.currentVersion} → ${result.version}.`, `Open VSX 有新版：胶囊 ${result.currentVersion} → ${result.version}。`)
       : result.status === 'current'
       ? text(`Installed: ${result.currentVersion}. Open VSX: ${result.version}. No update needed.`, `已安装 ${result.currentVersion}，Open VSX 为 ${result.version}，无需更新。`)
       : text('Could not confirm the Open VSX version. Try checking again later.', '暂时查不到 Open VSX 的版本，请稍后再点检查。');
@@ -166,7 +166,7 @@ function createMaintenance({ vscode, context, getPrefs = () => ({}), executableP
       if (!disposed) {
         const restart = text('Restart extensions', '重启扩展');
         const choice = await vscode.window.showInformationMessage(text(
-          `Installed agy-capsule ${result.version}. Restart extensions to use it now.`,
+          `Installed agy-monitor-zh ${result.version}. Restart extensions to use it now.`,
           `已安装胶囊 ${result.version}，重启扩展即可使用新版。`), restart);
         if (choice === restart) await vscode.commands.executeCommand('workbench.action.restartExtensionHost');
       }
@@ -175,12 +175,12 @@ function createMaintenance({ vscode, context, getPrefs = () => ({}), executableP
   }
   function observeCdp(state) {
     if (disposed) return;
-    if (state === 'ok') { failures = 0; if (!everOk) { everOk = true; void context.globalState.update('agyCapsule.cdpEverOk', true); } return; }
+    if (state === 'ok') { failures = 0; if (!everOk) { everOk = true; void context.globalState.update('agyMonitorZh.cdpEverOk', true); } return; }
     if (!['missing', 'unreachable'].includes(state)) { failures = 0; return; }
     if (++failures < 3 || !everOk || notified || getPrefs().notifyCdpRestart === false) return;
     notified = true;
     const fix = text('Repair IDE shortcut', '修复 IDE 快捷方式');
-    void vscode.window.showInformationMessage(text('agy-capsule: IDE input capsules lost their local debugging connection. Sidebar statistics remain available.', 'agy-capsule：IDE 输入框胶囊的本机调试连接已断开，侧栏统计仍可使用。'), ...(process.platform === 'win32' ? [fix] : [])).then(action => { if (!disposed && action === fix) return repairShortcuts(); });
+    void vscode.window.showInformationMessage(text('agy-monitor-zh: IDE input capsules lost their local debugging connection. Sidebar statistics remain available.', 'agy-monitor-zh：IDE 输入框胶囊的本机调试连接已断开，侧栏统计仍可使用。'), ...(process.platform === 'win32' ? [fix] : [])).then(action => { if (!disposed && action === fix) return repairShortcuts(); });
   }
   return { observeCdp, checkUpdates, installVsix, repairShortcuts, dispose() { disposed = true; } };
 }

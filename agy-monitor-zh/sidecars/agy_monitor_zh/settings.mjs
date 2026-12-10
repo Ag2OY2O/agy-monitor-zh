@@ -203,7 +203,7 @@ export function normalizeSettings(raw = {}) {
   return next;
 }
 
-export function createSettingsStore(filePath = join(homedir(), '.gemini', 'config', 'agy-capsule', 'settings.json')) {
+export function createSettingsStore(filePath = join(homedir(), '.gemini', 'config', 'agy-monitor-zh', 'settings.json')) {
   let cached = { ...DEFAULT_SETTINGS };
   let lastStat = '';
   function read() {

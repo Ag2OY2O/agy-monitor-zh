@@ -12,7 +12,7 @@ const allowedHosts = new Set(['api.github.com', 'github.com', 'codeload.github.c
 const redirects = new Set([301, 302, 303, 307, 308]);
 const unzip = promisify(gunzip);
 export const ROOT_FILES = ['plugin.json', 'logo.svg', 'README.md', 'THIRD-PARTY-NOTICES.md'];
-export const SIDECAR_PATH = 'sidecars/agy_capsule';
+export const SIDECAR_PATH = 'sidecars/agy_monitor_zh';
 
 export async function downloadArchive(startUrl, {
   fetchImpl = (...args) => fetch(...args), timeoutMs = 30_000, maxBytes = 8 * 1024 * 1024,
@@ -28,7 +28,7 @@ export async function downloadArchive(startUrl, {
   try {
     let url = approvedUrl(startUrl);
     for (let i = 0; i <= 4; i++) {
-      const res = await fetchImpl(url, { redirect: 'manual', signal, headers: { 'User-Agent': 'agy-capsule' } });
+      const res = await fetchImpl(url, { redirect: 'manual', signal, headers: { 'User-Agent': 'agy-monitor-zh' } });
       if (res.url) {
         try { approvedUrl(res.url); } catch (error) { void res.body?.cancel().catch(() => {}); throw error; }
       }
@@ -131,7 +131,7 @@ export async function readRuntimeArchive(compressed, maxBytes = 32 * 1024 * 1024
     const key = parts.join('/').normalize('NFC').toLowerCase();
     if (seen.has(key)) break;
     seen.add(key);
-    if (isDirectory || parts[1] !== 'agy-capsule') continue;
+    if (isDirectory || parts[1] !== 'agy-monitor-zh') continue;
     const relative = parts.slice(2).join('/');
     if (ROOT_FILES.includes(relative) || relative.startsWith(SIDECAR_PATH + '/')) files.set(relative, contents);
   }
