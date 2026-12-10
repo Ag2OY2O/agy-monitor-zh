@@ -4813,8 +4813,24 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
                     el.textContent = '已生成 .antigravityignore';
                   } else if (fixType === 'copy_cache_bust_prompt') {
                     const text = '请帮我排查前缀缓存击穿问题：' + (f.message || '') + ' 建议：' + (f.suggestion || '');
-                    await navigator.clipboard?.writeText?.(text);
-                    el.textContent = '已复制排障指令';
+                    let copied = false;
+                    try {
+                      if (navigator.clipboard?.writeText) {
+                        await navigator.clipboard.writeText(text);
+                        copied = true;
+                      }
+                    } catch {}
+                    if (!copied) {
+                      const ta = document.createElement('textarea');
+                      ta.value = text;
+                      ta.style.position = 'fixed';
+                      ta.style.opacity = '0';
+                      document.body.appendChild(ta);
+                      ta.select();
+                      copied = document.execCommand('copy');
+                      ta.remove();
+                    }
+                    el.textContent = copied ? '已复制排障指令' : '复制受限，请手动复制建议';
                   } else if (fixType === 'set_credits_lock' || fixType === 'lock_credits') {
                     await postJson('/api/pulse/toolbox', { action: 'setCreditsLock', enabled: true });
                     await runPulseAudit();
