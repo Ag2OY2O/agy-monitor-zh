@@ -14,6 +14,7 @@ A lean, zero-invasive telemetry monitor and Simplified Chinese localization plug
 - **Thinking Effort Slider**: Enhanced model picker with inline effort controls.
 - **Error Classification & Retry Estimates**: Categorized request failure alerts and retry wait notices.
 - **Thought Chain Translation (Optional, Off by Default)**: Opt-in translation for thinking blocks.
+- **Token Audit & Cost Control**: Built-in sidebar panel for read-only 4-color token breakdown (Fresh / Cache / Thinking / Output), 7-point waste audit, MCP/Rules/Plugins switches, and credits protection lock.
 - **Lean Footprint**: Decorative modules (desktop pet, input pet, launch panel, background wallpapers) have been removed; right-edge timeline defaults to off.
 
 ## Installation
@@ -37,3 +38,4 @@ node --test test/*.test.mjs
 - [`antigravity-cn-community/Antigravity-Chinese-Localization`](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization)
 - [`CHANPAJN/antigravity-langpack`](https://github.com/CHANPAJN/antigravity-langpack)
 - [`WhiteBr1ck/agy-powertools`](https://github.com/WhiteBr1ck/agy-powertools)
+- [`cool-boy2024/antigravity-studio-kit`](https://github.com/cool-boy2024/antigravity-studio-kit)
