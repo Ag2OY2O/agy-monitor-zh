@@ -4790,8 +4790,35 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
           }
           if (findingsEl) {
             findingsEl.innerHTML = findings.length
-              ? findings.map(f => '<li><b>' + (f.title || f.id || '浪费项') + '</b>: ' + (f.message || f.detail || '') + '</li>').join('')
+              ? findings.map((f, idx) => {
+                  const title = f.title || f.id || '浪费项';
+                  const msg = f.message || f.detail || '';
+                  const tip = f.recommendation || f.suggestion || f.fixHint || '';
+                  const fix = f.fixAction || '';
+                  const fixBtn = fix ? '<button type="button" data-pulse-fix="' + idx + '" style="margin-left:6px;font-size:10px;padding:1px 6px;border-radius:4px;cursor:pointer;">一键修复</button>' : '';
+                  const tipHtml = tip ? '<div style="opacity:0.75;margin-top:2px;">建议: ' + tip + '</div>' : '';
+                  return '<li style="margin-bottom:5px;"><b>' + title + '</b>: ' + msg + fixBtn + tipHtml + '</li>';
+                }).join('')
               : '<li>暂未发现明显浪费红灯</li>';
+            findingsEl.querySelectorAll('[data-pulse-fix]').forEach((el) => {
+              el.addEventListener('click', async () => {
+                const f = findings[Number(el.getAttribute('data-pulse-fix'))];
+                if (!f?.fixAction) return;
+                el.disabled = true;
+                el.textContent = '修复中…';
+                try {
+                  if (f.fixAction === 'mergeIgnore' || f.fixAction === 'setCreditsLock') {
+                    await postJson('/api/pulse/toolbox', { action: f.fixAction, enabled: true });
+                  } else if (f.fixTarget) {
+                    await postJson('/api/pulse/switches', { action: f.fixAction, target: f.fixTarget, value: f.fixValue ?? 'lazy' });
+                  }
+                  await runPulseAudit();
+                } catch {
+                  el.textContent = '失败';
+                  el.disabled = false;
+                }
+              });
+            });
           }
         } catch (err) {
           if (summaryEl) summaryEl.textContent = '体检请求异常: ' + (err?.message || err);
