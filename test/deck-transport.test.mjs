@@ -350,3 +350,57 @@ test('composer discovery falls back to daemon/ls_<hash>.json for SSH remote hubs
     globalThis.fetch = originals.fetch; globalThis.WebSocket = originals.WebSocket;
   }
 });
+
+test('composer discovery matches newer Antigravity main windows served over httpPort', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-http-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { env } = hostFixture(dir);
+  const portFile = join(dir, 'DevToolsActivePort');
+  writeFileSync(portFile, '56910\n');
+  const originals = { fetch: globalThis.fetch, WebSocket: globalThis.WebSocket };
+  const connectedIds = [];
+  class FakeSocket {
+    constructor(url) {
+      this.id = new URL(url).pathname.split('/').at(-1);
+      connectedIds.push(this.id);
+      this.readyState = 1;
+      queueMicrotask(() => this.onopen?.());
+    }
+    send(raw) {
+      const { id, method } = JSON.parse(raw);
+      if (method === 'Page.getFrameTree') {
+        this.onmessage({ data: JSON.stringify({ id, result: { frameTree: { frame: { id: 'f1' } } } }) });
+      } else if (method === 'Runtime.enable') {
+        this.onmessage({ data: JSON.stringify({ method: 'Runtime.executionContextCreated', params: { context: { origin: 'http://127.0.0.1:5352', uniqueId: 'ctx-1', auxData: { isDefault: true, frameId: 'f1' } } } }) });
+        this.onmessage({ data: JSON.stringify({ id, result: {} }) });
+      } else {
+        this.onmessage({ data: JSON.stringify({ id, result: { result: { value: null } } }) });
+      }
+    }
+    close() { if (this.readyState !== 3) { this.readyState = 3; queueMicrotask(() => this.onclose?.()); } }
+  }
+  globalThis.WebSocket = FakeSocket;
+  globalThis.fetch = async (url, opts) => {
+    if (url.endsWith('/RetrieveUserQuotaSummary')) {
+      return new Response(null, { status: opts.headers['x-codeium-csrf-token'] === 'fixture-session' ? 200 : 403 });
+    }
+    return {
+      ok: true,
+      json: async () => [
+        { id: 'main-http', type: 'page', url: 'http://127.0.0.1:5352/c/05350698-3afe-44cc-962e-730310744d34', webSocketDebuggerUrl: 'ws://127.0.0.1:56910/devtools/page/main-http' },
+        { id: 'other-http', type: 'page', url: 'http://127.0.0.1:59999/c/fad36c8a-0252-4adb-bd1b-e3a33d11f533', webSocketDebuggerUrl: 'ws://127.0.0.1:56910/devtools/page/other-http' },
+      ],
+    };
+  };
+  let injector;
+  try {
+    const resolve = createComposerOriginResolver([dir], env);
+    assert.deepEqual(await resolve.origins(), ['https://127.0.0.1:5351', 'http://127.0.0.1:5352']);
+    injector = startDeckInjector(async () => ({ contextTokens: 100 }), { productRoots: [dir], env, portFile, instanceTs: 1000 });
+    await injector.tick();
+    assert.deepEqual(connectedIds, ['main-http'], 'must connect to the main window served over httpPort');
+  } finally {
+    await injector?.stop();
+    globalThis.fetch = originals.fetch; globalThis.WebSocket = originals.WebSocket;
+  }
+});

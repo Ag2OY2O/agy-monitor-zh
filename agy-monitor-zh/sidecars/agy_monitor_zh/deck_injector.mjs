@@ -3095,10 +3095,11 @@ export { pageMount, toView };
 // daemon/ls_<hash>.json with the same httpPort/httpsPort fields.
 function readDaemonHub(root, httpPort) {
   const daemonDir = join(root, 'daemon');
+  const isValidPort = port => Number.isInteger(port) && port >= 1 && port <= 65535;
   const parseValid = file => {
     try {
       const hub = JSON.parse(readFileSync(join(daemonDir, file), 'utf8'));
-      if (hub?.httpPort === httpPort && Number.isInteger(hub.httpsPort) && hub.httpsPort >= 1 && hub.httpsPort <= 65535) {
+      if (hub?.httpPort === httpPort && (isValidPort(hub.httpsPort) || isValidPort(hub.httpPort))) {
         return hub;
       }
     } catch {}
@@ -3118,20 +3119,26 @@ function readDaemonHub(root, httpPort) {
 
 export function createComposerOriginResolver(productRoots = [], env = process.env, now = Date.now) {
   let session;
-  return async function composerOrigin() {
+  const resolveOrigins = async () => {
     const address = env.ANTIGRAVITY_LS_ADDRESS, token = env.ANTIGRAVITY_CSRF_TOKEN;
     const match = /^(127\.0\.0\.1|localhost):([1-9]\d{0,4})$/.exec(address || '');
-    if (!match || +match[2] > 65535 || !token) { session = null; return null; }
+    if (!match || +match[2] > 65535 || !token) { session = null; return []; }
     const httpPort = +match[2];
     for (const root of productRoots) {
       const hub = readDaemonHub(root, httpPort);
       if (!hub) continue;
-      const origin = new URL('https://127.0.0.1:' + hub.httpsPort).origin;
-      if (!session || session.address !== address || session.token !== token || session.origin !== origin || session.pid !== hub.pid) {
-        session = { address, token, origin, pid: hub.pid, verified: false, retryAt: 0, delay: 4000 };
+      // Newer Antigravity desktop hosts serve the main window over httpPort instead of httpsPort.
+      const origins = [];
+      if (Number.isInteger(hub.httpsPort) && hub.httpsPort >= 1 && hub.httpsPort <= 65535) {
+        origins.push(new URL('https://127.0.0.1:' + hub.httpsPort).origin);
       }
-      if (session.verified) return origin;
-      if (now() < session.retryAt) return null;
+      origins.push(new URL('http://127.0.0.1:' + httpPort).origin);
+      const key = origins.join('|');
+      if (!session || session.address !== address || session.token !== token || session.key !== key || session.pid !== hub.pid) {
+        session = { address, token, key, origins, pid: hub.pid, verified: false, retryAt: 0, delay: 4000 };
+      }
+      if (session.verified) return session.origins;
+      if (now() < session.retryAt) return [];
       // The hub and the sidecar use distinct credentials. Ask the LS itself;
       // never send the sidecar credential to a redirected or non-loopback URL.
       try {
@@ -3140,15 +3147,18 @@ export function createComposerOriginResolver(productRoots = [], env = process.en
           body: '{}', redirect: 'error', signal: AbortSignal.timeout(3000),
         });
         await res.body?.cancel();
-        if (res.ok) { session.verified = true; return origin; }
+        if (res.ok) { session.verified = true; return session.origins; }
       } catch { /* A starting or unavailable LS is not proof of identity. */ }
       session.retryAt = now() + session.delay;
       session.delay = Math.min(60_000, session.delay * 2);
-      return null;
+      return [];
     }
     session = null;
-    return null;
+    return [];
   };
+  const composerOrigin = async () => (await resolveOrigins())[0] ?? null;
+  composerOrigin.origins = resolveOrigins;
+  return composerOrigin;
 }
 
 // Native/explicit port files still work. SSH bridges publish one record per
@@ -3270,23 +3280,24 @@ export function startDeckInjector(inspect, options = {}) {
       }));
       const reachable = results.filter(result => result.status === 'fulfilled').map(result => result.value);
       if (!reachable.length) throw results[0].reason;
-      const origin = await composerOrigin();
+      const resolved = await (composerOrigin.origins ? composerOrigin.origins() : composerOrigin());
+      const origins = new Set(Array.isArray(resolved) ? resolved.filter(Boolean) : (resolved ? [resolved] : []));
       cachedPages = [];
       for (const { targets, wsOrigin } of reachable) {
         let matched = targets.filter(t => {
-          if (!origin || (options.isComposerTarget ? !options.isComposerTarget(t) : t?.type !== 'page') || typeof t.id !== 'string' || !t.id || !URL.canParse(t.url) || new URL(t.url).origin !== origin || !URL.canParse(t.webSocketDebuggerUrl)) return false;
+          if (!origins.size || (options.isComposerTarget ? !options.isComposerTarget(t) : t?.type !== 'page') || typeof t.id !== 'string' || !t.id || !URL.canParse(t.url) || !origins.has(new URL(t.url).origin) || !URL.canParse(t.webSocketDebuggerUrl)) return false;
           const ws = new URL(t.webSocketDebuggerUrl);
           return ws.origin === wsOrigin && ws.pathname === '/devtools/page/' + t.id && !ws.username && !ws.password && !ws.search && !ws.hash;
         });
         if (options.filterWindowTargets && matched.length) matched = await options.filterWindowTargets(matched, targets, wsOrigin);
         if (matched.length) { cachedPages = matched; break; }
       }
-      if (origin && cachedPages.length > 0) lastListAt = now();
-      discovery = origin ? 'ok' : 'unverified';
-      if (!origin) logOnce('composer origin not verified for this host session; footer paused');
+      if (origins.size && cachedPages.length > 0) lastListAt = now();
+      discovery = origins.size ? 'ok' : 'unverified';
+      if (!origins.size) logOnce('composer origin not verified for this host session; footer paused');
       const targetsById = new Map(cachedPages.map(t => [t.id, t]));
       for (const [id, entry] of sockets) {
-        if (targetsById.get(id)?.webSocketDebuggerUrl !== entry.debuggerUrl || entry.origin !== origin) retire(entry, id);
+        if (targetsById.get(id)?.webSocketDebuggerUrl !== entry.debuggerUrl || !origins.has(entry.origin)) retire(entry, id);
       }
       return cachedPages;
     } catch (error) { discovery = 'unreachable'; logOnce('CDP list failed: ' + error.message); return []; }
