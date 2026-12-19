@@ -138,31 +138,27 @@ test('direct-click effort inheritance follows current tier and downgrades XHigh/
   assert.equal(resolveInheritedLabel(argon, 'Gemini 4 Argon (Low)'), 'Gemini 4 Argon (Low)');
 });
 
-test('hideModelTags, hideDefaultEffort, customizeModelList and hiddenModels settings validate and normalize cleanly', () => {
-  assert.equal(DEFAULT_SETTINGS.hideModelTags, false);
-  assert.equal(DEFAULT_SETTINGS.hideDefaultEffort, false);
-  assert.equal(DEFAULT_SETTINGS.customizeModelList, false);
-  assert.deepEqual(DEFAULT_SETTINGS.hiddenModels, []);
+test('modelEffortPicker validates cleanly and obsolete FX keys are dropped', () => {
+  assert.equal(DEFAULT_SETTINGS.modelEffortPicker, true);
   const normalized = normalizeSettings({
-    modelEffortPicker: true,
+    modelEffortPicker: false,
     hideModelTags: true,
     hideDefaultEffort: true,
     customizeModelList: true,
-    hiddenModels: ['Gemini 3.8 Flash', ' ', 'Gemini 3.8 Flash', 42, 'GPT-OSS 120B (Medium)'],
+    hiddenModels: ['Gemini 3.8 Flash'],
+    showEffortBar: false,
+    effortTheme: 'claude',
   });
-  assert.equal(normalized.hideModelTags, true);
-  assert.equal(normalized.hideDefaultEffort, true);
-  assert.equal(normalized.customizeModelList, true);
-  assert.deepEqual(normalized.hiddenModels, ['Gemini 3.8 Flash', 'GPT-OSS 120B (Medium)']);
+  assert.equal(normalized.modelEffortPicker, false);
+  for (const key of ['hideModelTags', 'hideDefaultEffort', 'customizeModelList', 'hiddenModels', 'showEffortBar', 'effortTheme']) {
+    assert.equal(key in normalized, false, `${key} should be removed from normalized settings`);
+  }
 });
 
-test('model picker settings keep a unified row preview and compact model names', () => {
-  assert.match(UI_HTML, /data-hide-model-tags=/);
-  assert.match(UI_HTML, /data-hide-default-effort=/);
-  assert.match(UI_HTML, /class="pv-mp-row"/);
-  assert.match(UI_HTML, /class="pv-mp-row-effort"/);
-  assert.match(UI_HTML, /class="pv-mp-row-tag"/);
-  assert.match(UI_HTML, /\.pv-model-list\s*\{\s*display:\s*flex;\s*flex-wrap:\s*wrap;/);
-  assert.match(UI_HTML, /function formatModelListName\(name\)/);
-  assert.match(UI_HTML, /\(\?:Gemini\|Claude\)\\s\+/);
+test('sidebar exposes only the positive modelEffortPicker toggle in Settings without the Models tab', () => {
+  assert.ok(!UI_HTML.includes('id="sidebar-tab-fx"'));
+  assert.ok(!UI_HTML.includes('id="sidebar-fx"'));
+  assert.match(UI_HTML, /id="setting-model-effort-picker" name="modelEffortPicker" type="checkbox" checked/);
+  assert.ok(!UI_HTML.includes('data-hide-model-tags='));
+  assert.ok(!UI_HTML.includes('data-hide-default-effort='));
 });

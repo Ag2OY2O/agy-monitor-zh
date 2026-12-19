@@ -67,7 +67,6 @@ test('consumer predicates gate quota, usage, alert, and conversation polling acc
     showAlertSidebar: false,
     launchPanel: false,
     exportQuotaJson: false,
-    inputPet: false,
   };
 
   assert.equal(hasSidebarUsageConsumer(allOff), false);
@@ -93,7 +92,6 @@ test('consumer predicates gate quota, usage, alert, and conversation polling acc
   assert.equal(hasSidebarConversationConsumer(allOff), false);
   assert.equal(hasDeckConversationConsumer({ ...allOff, showSessionCapsule: true }), true);
   assert.equal(hasDeckConversationConsumer({ ...allOff, showAlertCapsule: true }), true);
-  assert.equal(hasDeckConversationConsumer({ ...allOff, inputPet: true }), true);
   assert.equal(hasSidebarConversationConsumer({ ...allOff, showSessionSidebar: true }), true);
   assert.equal(hasSidebarConversationConsumer({ ...allOff, showAlertSidebar: true }), true);
 });

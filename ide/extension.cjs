@@ -34,7 +34,7 @@ exports.activate = async function activate(context) {
   if (!existsSync(file)) {
     const config = vscode.workspace.getConfiguration('agyMonitorZh');
     store.update({ ...createSettingsStore().read(), showUsageSidebar: true, showUsageActivity: true, showModelUsage: true,
-      showTurnMetrics: true, modelEffortPicker: true, showEffortBar: true,
+      showTurnMetrics: true, modelEffortPicker: true,
       showSpeed: config.get('showSpeed', true), showCacheHitInFooter: config.get('showCacheHit', false) });
   }
   const histories = new Map();

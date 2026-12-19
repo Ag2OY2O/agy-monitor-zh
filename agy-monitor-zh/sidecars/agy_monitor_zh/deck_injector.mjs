@@ -1849,9 +1849,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     }
   } else {
     grpCtx.hidden = !showSessionCapsule;
-    effortEffects().applySidecarPrefs(d.prefs, window);
-    syncModelPicker(root, footerLeft, d.prefs, labels, findFooterLeft,
-      presentation.dictionaries[d.prefs?.settingsLanguage] || labels);
+    syncModelPicker(root, footerLeft, d.prefs, labels, findFooterLeft);
   }
   root.toggleAttribute('data-context-estimated', d.contextEstimated);
   presentation.renderContextTooltips(root, d.contextData, labels);
@@ -2943,8 +2941,6 @@ function installRuntime(owner, hash) {
       const primaryMeta = primaryEntry
         ? (paneStates.find(item => item.key === primaryEntry.key) || { modelConversationId: null, modelFamilies: null, contextEstimate: null })
         : { modelConversationId: null, modelFamilies: null, contextEstimate: null };
-      let effortSync = null;
-      try { effortSync = effortEffects().readPendingPatch(); } catch {}
       let bubbleColorSync = null;
       try { bubbleColorSync = bubbleColors.readPendingPatches(); } catch {}
       return { owner, hash, path: location.pathname, hasFooter: !!primaryEntry,
@@ -2952,7 +2948,6 @@ function installRuntime(owner, hash) {
         manualQuotaRefreshSeq,
         modelConversationId: primaryMeta.modelConversationId,
         modelFamilies: primaryMeta.modelFamilies,
-        effortSync,
         bubbleColorSync,
         usage: { sig: usageCapsuleState.sig },
         update: { sig: updateCapsuleState.sig },
@@ -2964,12 +2959,6 @@ function installRuntime(owner, hash) {
         loadedMain: !!primaryEntry?.data,
         panes: paneStates,
         hasKnownChildAnchor, subagentIds: [...ids], sideIds, loadedSubagentIds: [...children.keys()] };
-    },
-    ackEffortSync(caller, rev) {
-      if (caller < owner) return 'superseded';
-      if (caller !== owner || disposed) return false;
-      try { effortEffects().ackPendingPatch(rev); } catch {}
-      return true;
     },
     ackBubbleColorSync(caller, rev) {
       if (caller < owner) return 'superseded';
@@ -3409,12 +3398,6 @@ export function startDeckInjector(inspect, options = {}) {
             }
           }
           if (state.quotaSnapshot && state.hasFooter) windowQuota = state.quotaSnapshot;
-          if (state.effortSync?.patch && typeof state.effortSync.patch === 'object') {
-            try { options.onEffortSettingsPatch?.(state.effortSync.patch); } catch {}
-            const acked = await run(`globalThis.__agyMonitorZhDeck?.ackEffortSync(${owner},${Number(state.effortSync.rev) || 0})??false`);
-            if (acked === 'superseded') return await supersede();
-            if (stopped) break;
-          }
           if (state.bubbleColorSync?.patches?.length) {
             try { options.onBubbleColorPatch?.(state.bubbleColorSync.patches); } catch {}
             const acked = await run(`globalThis.__agyMonitorZhDeck?.ackBubbleColorSync(${owner},${Number(state.bubbleColorSync.rev) || 0})??false`);

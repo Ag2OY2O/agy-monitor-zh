@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'no
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-export const DEFAULT_SETTINGS = Object.freeze({ language: 'zh-CN', settingsLanguage: 'zh-CN', localizeHostUi: true, fontFamily: 'sourceHan', customLatinFont: '', customCjkFont: '', panelLayout: 'natural', density: 'compact', panelAnimation: 'fast', panelShadow: 'rich', panelTransparency: 0, panelBgLight: '', panelBgDark: '', hoverModelMenu: false, quotaIndicator: 'ring', cacheIndicator: 'icon', labelCase: 'lowercase', resetFormat: 'compact', contextLayout: 'columns', turnLayout: 'columns', contextMarker: 'square', turnMarker: 'square', showSessionCapsule: true, showSessionSidebar: true, showQuotaCapsule: true, showQuotaSidebar: true, showUsageSidebar: true, showAlertCapsule: true, showAlertSidebar: true, showContextBreakdown: true, columnLabel: true, columnValue: true, columnPercent: false, columnOrder: 'label,value,percent', highlightActiveModel: false, modelEffortPicker: true, showEffortBar: true, hideModelTags: false, hideDefaultEffort: false, customizeModelList: false, hiddenModels: Object.freeze([]), hideUnavailableQuota: true, exportQuotaJson: false, showCacheHitInFooter: true, cacheHitDecimal: false, showCacheWarnings: true, cacheWarnMin: 3, cacheColdMin: 4, showContextWarnings: true, contextWarnPct: 75, contextCriticalPct: 90, showRequestErrors: true, notifyCdpRestart: true, dismissCdpNotice: false, showSideChatCapsules: false, showTimeline: false, thoughtTranslate: false, notifyUpdates: true, showUpdateCapsule: true, showSpeed: true, speedAnimation: false, showRequestMetrics: true, showAvgTps: true, showTurnMetrics: false, showCompactionCount: false, showConversationUsage: false, showQueueWarnings: true, queueWarnSec: 30, showUsageCapsule: true, showUsageActivity: true, showModelUsage: true, usageTooltipDelay: false, collapsedSettingsSections: Object.freeze([]), themeColor: 'blue', customBubbleColorEnabled: false, effortMotion: 'fast', effortTicks: 'highlight', showModelDots: true, effortTheme: 'auto', geminiTheme: 'physical', claudeTheme: 'matrix', codexTheme: 'nebula', orchestratorMode: 'follow', orchestrator3dStyle: 'helix', orchestratorIcon: 'prism', launchPanel: false, launchLayout: 'bottom-right', launchArrangement: 'horizontal-fill', launchStyle: 'split', launchHeaderStyle: 'poster', launchImageEdge: 'crisp', launchWallpaper: 'none', launchShowQuota: true, launchShowUsage: true, launchShowHeatmap: true, launchShowModels: true, launchModelsStyle: 'vertical', launchPanelWidth: 780, launchPanelHeight: 0, launchInfoWidth: 60, launchInfoTransparency: 40, launchFocusX: 50, launchFocusY: 20, launchImageZoom: 100, launchGreeting: '', bgWallpaperEnabled: false, bgWallpaper: 'none', bgInnerOpacity: 20, bgOuterOpacity: 35, bgBlur: 0, bgFocusX: 50, bgFocusY: 50, bgImageZoom: 100, inputPet: false, inputPetKind: 'sprite', inputPetSize: 64, inputPetImages: Object.freeze([]), showDesktopPet: false, sshBridgeEnabled: true, sshBridgeTargets: '' });
+export const DEFAULT_SETTINGS = Object.freeze({ language: 'zh-CN', settingsLanguage: 'zh-CN', localizeHostUi: true, fontFamily: 'sourceHan', customLatinFont: '', customCjkFont: '', panelLayout: 'natural', density: 'compact', panelAnimation: 'fast', panelShadow: 'rich', panelTransparency: 0, panelBgLight: '', panelBgDark: '', quotaIndicator: 'ring', cacheIndicator: 'icon', labelCase: 'lowercase', resetFormat: 'compact', contextLayout: 'columns', turnLayout: 'columns', contextMarker: 'square', turnMarker: 'square', showSessionCapsule: true, showSessionSidebar: true, showQuotaCapsule: true, showQuotaSidebar: true, showUsageSidebar: true, showAlertCapsule: true, showAlertSidebar: true, showContextBreakdown: true, columnLabel: true, columnValue: true, columnPercent: false, columnOrder: 'label,value,percent', highlightActiveModel: false, modelEffortPicker: true, hideUnavailableQuota: true, exportQuotaJson: false, showCacheHitInFooter: true, cacheHitDecimal: false, showCacheWarnings: true, cacheWarnMin: 3, cacheColdMin: 4, showContextWarnings: true, contextWarnPct: 75, contextCriticalPct: 90, showRequestErrors: true, notifyCdpRestart: true, dismissCdpNotice: false, showSideChatCapsules: false, showTimeline: false, thoughtTranslate: false, notifyUpdates: true, showUpdateCapsule: true, showSpeed: true, speedAnimation: false, showRequestMetrics: true, showAvgTps: true, showTurnMetrics: false, showCompactionCount: false, showConversationUsage: false, showQueueWarnings: true, queueWarnSec: 30, showUsageCapsule: true, showUsageActivity: true, showModelUsage: true, usageTooltipDelay: false, collapsedSettingsSections: Object.freeze([]), themeColor: 'blue', customBubbleColorEnabled: false, launchPanel: false, launchLayout: 'bottom-right', launchArrangement: 'horizontal-fill', launchStyle: 'split', launchHeaderStyle: 'poster', launchImageEdge: 'crisp', launchWallpaper: 'none', launchShowQuota: true, launchShowUsage: true, launchShowHeatmap: true, launchShowModels: true, launchModelsStyle: 'vertical', launchPanelWidth: 780, launchPanelHeight: 0, launchInfoWidth: 60, launchInfoTransparency: 40, launchFocusX: 50, launchFocusY: 20, launchImageZoom: 100, launchGreeting: '', sshBridgeEnabled: true, sshBridgeTargets: '' });
 const choices = {
   language: ['en', 'zh-CN', 'zh-TW'],
   settingsLanguage: ['en', 'zh-CN', 'zh-TW'],
@@ -12,7 +12,6 @@ const choices = {
   density: ['compact', 'standard', 'spacious'],
   panelAnimation: ['none', 'slow', 'fast'],
   panelShadow: ['none', 'subtle', 'rich'],
-  hoverModelMenu: [true, false],
   quotaIndicator: ['ring', 'bar'],
   cacheIndicator: ['icon', 'ring', 'bar'],
   labelCase: ['lowercase', 'titlecase'],
@@ -34,10 +33,6 @@ const choices = {
   columnPercent: [true, false],
   columnOrder: ['label,value,percent', 'label,percent,value', 'value,label,percent', 'value,percent,label', 'percent,label,value', 'percent,value,label'],
   modelEffortPicker: [true, false],
-  showEffortBar: [true, false],
-  hideModelTags: [true, false],
-  hideDefaultEffort: [true, false],
-  customizeModelList: [true, false],
   highlightActiveModel: [true, false],
   hideUnavailableQuota: [true, false],
   exportQuotaJson: [true, false],
@@ -51,7 +46,6 @@ const choices = {
   showSideChatCapsules: [true, false],
   showTimeline: [true, false],
   thoughtTranslate: [true, false],
-  showDesktopPet: [true, false],
   notifyUpdates: [true, false],
   showUpdateCapsule: [true, false],
   showSpeed: [true, false],
@@ -68,16 +62,6 @@ const choices = {
   usageTooltipDelay: [true, false],
   themeColor: ['blue', 'green', 'amber', 'rose', 'violet', 'teal'],
   customBubbleColorEnabled: [true, false],
-  effortMotion: ['fast', 'full'],
-  effortTicks: ['highlight', 'dim', 'hidden'],
-  showModelDots: [true, false],
-  effortTheme: ['auto', 'gemini', 'claude', 'codex'],
-  geminiTheme: ['physical', 'ribbon', 'nebula'],
-  claudeTheme: ['matrix', 'bars', 'spark'],
-  codexTheme: ['nebula', 'beam', 'orb'],
-  orchestratorMode: ['follow', 'dock', 'custom3d'],
-  orchestrator3dStyle: ['chamber', 'helix', 'orbital', 'c-matrix', 'c-louver', 'c-spark', 'nebula', 'beam', 'orb'],
-  orchestratorIcon: ['prism', 'gravity', 'semicircle', 'none'],
   launchPanel: [true, false],
   launchLayout: ['top-left', 'bottom-left', 'top-right', 'bottom-right'],
   launchArrangement: ['vertical', 'horizontal-compact', 'horizontal-fill'],
@@ -89,9 +73,6 @@ const choices = {
   launchShowHeatmap: [true, false],
   launchShowModels: [true, false],
   launchModelsStyle: ['vertical', 'horizontal'],
-  bgWallpaperEnabled: [true, false],
-  inputPet: [true, false],
-  inputPetKind: ['sprite', 'custom'],
   sshBridgeEnabled: [true, false],
 };
 const numericRanges = {
@@ -108,13 +89,6 @@ const numericRanges = {
   launchFocusX: [0, 100],
   launchFocusY: [0, 100],
   launchImageZoom: [100, 300],
-  bgInnerOpacity: [0, 100],
-  bgOuterOpacity: [0, 100],
-  bgBlur: [0, 24],
-  bgFocusX: [0, 100],
-  bgFocusY: [0, 100],
-  bgImageZoom: [100, 300],
-  inputPetSize: [40, 112],
 };
 
 // Shown as text on the launch panel; lines are separated by "|".
@@ -152,18 +126,9 @@ export function validateSettings(raw) {
     const wp = raw.launchWallpaper.trim();
     if (wp === 'none' || wp === 'custom' || /^wp-[a-z0-9_-]{1,56}$/i.test(wp)) validStrings.push(['launchWallpaper', wp]);
   }
-  if (typeof raw?.bgWallpaper === 'string') {
-    const wp = raw.bgWallpaper.trim();
-    if (wp === 'none' || /^wp-[a-z0-9_-]{1,56}$/i.test(wp)) validStrings.push(['bgWallpaper', wp]);
-  }
-  const validLists = Array.isArray(raw?.hiddenModels)
-    ? [['hiddenModels', [...new Set(raw.hiddenModels.filter(item => typeof item === 'string' && item.trim()).map(item => item.trim()))].slice(0, 200)]]
-    : [];
-  if (Array.isArray(raw?.inputPetImages)) {
-    validLists.push(['inputPetImages', ['idle', 'running', 'done', 'failed', 'sleeping'].filter(state => raw.inputPetImages.includes(state))]);
-  }
+  const validLists = [];
   if (Array.isArray(raw?.collapsedSettingsSections)) {
-    validLists.push(['collapsedSettingsSections', ['appearance', 'session', 'quota', 'usage', 'alert', 'chat', 'launch', 'wallpaper', 'pet', 'ssh'].filter(scope => raw.collapsedSettingsSections.includes(scope))]);
+    validLists.push(['collapsedSettingsSections', ['appearance', 'session', 'quota', 'usage', 'alert', 'chat', 'launch', 'ssh'].filter(scope => raw.collapsedSettingsSections.includes(scope))]);
   }
   return Object.fromEntries([...validChoices, ...validNumbers, ...validStrings, ...validLists]);
 }
@@ -197,8 +162,6 @@ export function normalizeSettings(raw = {}) {
     else next.contextWarnPct = next.contextCriticalPct - 1;
   }
   if (next.showSpeed === false) next.speedAnimation = false;
-  next.hiddenModels = [...(next.hiddenModels || [])];
-  next.inputPetImages = [...(next.inputPetImages || [])];
   next.collapsedSettingsSections = [...(next.collapsedSettingsSections || [])];
   return next;
 }
@@ -221,7 +184,7 @@ export function createSettingsStore(filePath = join(homedir(), '.gemini', 'confi
         lastStat = '';
       }
     }
-    return { ...cached, hiddenModels: [...(cached.hiddenModels || [])], inputPetImages: [...(cached.inputPetImages || [])], collapsedSettingsSections: [...(cached.collapsedSettingsSections || [])] };
+    return { ...cached, collapsedSettingsSections: [...(cached.collapsedSettingsSections || [])] };
   }
   function update(patch) {
     const current = read();

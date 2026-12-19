@@ -50,7 +50,7 @@ export function hasActiveQuotaConsumer(prefs, { deckPageActive = false, sidebarA
 }
 
 export function hasDeckConversationConsumer(prefs) {
-  return prefs.showSessionCapsule !== false || hasDeckAlertConsumer(prefs) || prefs.inputPet === true;
+  return prefs.showSessionCapsule !== false || hasDeckAlertConsumer(prefs);
 }
 
 export function hasSidebarConversationConsumer(prefs) {

@@ -227,10 +227,7 @@ test('sidebar settings use flat dividers, same-row appearance blocks, refined ca
   assert.doesNotMatch(UI_HTML, /setting-show-steps|data-generation-row="steps"|data-settings-scope="compaction"/);
   assert.ok(!UI_HTML.includes('data-i18n="previewKeepZero"'));
   assert.ok(!UI_HTML.includes('pv-err-pop'));
-  const petCard = UI_HTML.includes('data-setting-card="showDesktopPet"');
-  if (process.platform !== 'win32') assert.equal(petCard, false);
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
-    if (key === 'showDesktopPet' && !petCard) continue;
     if (key === 'codexTheme') continue; // Codex's Orchestrator follow style is only configurable from the right-click menu.
     if (key === 'dismissCdpNotice') continue; // Toggled directly via the dismiss button on the F1 CDP notice banner.
     if (key === 'collapsedSettingsSections') continue; // Toggled directly by clicking section headers in Settings.
@@ -260,7 +257,7 @@ test('sidebar settings use flat dividers, same-row appearance blocks, refined ca
   assert.ok(UI_HTML.includes('id="help-language-scope"') && UI_HTML.includes('id="help-notify-cdp-restart"') && UI_HTML.includes('id="help-speed-pair"') && UI_HTML.includes('id="help-request-metrics"') && UI_HTML.includes('id="help-turn-metrics"') && UI_HTML.includes('id="help-usage-scope"'));
   assert.ok(!UI_HTML.includes('class="settings-note"'));
   assert.match(settingsHtml, /data-setting-card="language"[\s\S]*?class="setting-help-dot"[\s\S]*?id="help-language-scope"[^>]*data-i18n="languageScopeNote"/);
-  assert.equal((settingsHtml.match(/class="setting-help-dot"/g) || []).length, petCard ? 20 : 19, 'includes the quota export, usage tooltip delay, native model capsule, bubble color, timeline, localizeHostUi, thoughtTranslate, launch panel, bg wallpaper, input pet and ssh bridge help dots');
+  assert.equal((settingsHtml.match(/class="setting-help-dot"/g) || []).length, 15, 'includes the quota export, usage tooltip delay, bubble color, timeline, localizeHostUi, thoughtTranslate, launch panel, and ssh bridge help dots');
   assert.ok(UI_HTML.includes('data-preview-group="turn"') && !UI_HTML.includes('data-preview-group="request"'));
   assert.equal(ui.dictionaries.en.showRequestMetrics, 'Last request');
   assert.equal(ui.dictionaries.en.turnMetrics, 'Last turn');
@@ -460,8 +457,7 @@ test('failure panel shares matched height and quota-style placement; countdown s
 
 test('help dots, disabled option controls, turn preview short labels, and convId validation stay consistent', async () => {
   const settingsHtml = UI_HTML.slice(UI_HTML.indexOf('<section class="settings'));
-  const petCard = UI_HTML.includes('data-setting-card="showDesktopPet"');
-  assert.equal((settingsHtml.match(/<span class="setting-help-dot" aria-hidden="true">\?<\/span>/g) || []).length, petCard ? 20 : 19);
+  assert.equal((settingsHtml.match(/<span class="setting-help-dot" aria-hidden="true">\?<\/span>/g) || []).length, 15);
   assert.doesNotMatch(settingsHtml, /<button[^>]*setting-help-dot/);
   assert.doesNotMatch(UI_HTML, /\.setting-help-dot\s*\{[^}]*margin-left:\s*auto/);
   assert.match(UI_HTML, /\.metric-setting > \.setting-head \{ justify-content: flex-start; \}/);
@@ -567,44 +563,34 @@ test('cache warning thresholds, cache indicator (icon/ring/bar) and queue warnin
   assert.match(UI_HTML, /select\.addEventListener\('input', \(\) => \{/);
 });
 
-test('sidebar has a Models tab with validated motion settings while keeping speedAnimation in Settings', t => {
+test('sidebar uses 2 tabs without Models tab and keeps positive modelEffortPicker and speedAnimation in Settings', t => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-fx-settings-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const store = createSettingsStore(join(dir, 'settings.json'));
   const saved = store.update({
+    modelEffortPicker: false,
     effortMotion: 'full',
     effortTicks: 'dim',
     effortTheme: 'gemini',
-    geminiTheme: 'nebula',
-    claudeTheme: 'spark',
-    codexTheme: 'orb',
     orchestratorMode: 'custom3d',
-    orchestrator3dStyle: 'c-spark',
-    orchestratorIcon: 'gravity',
   });
-  assert.equal(saved.effortMotion, 'full');
-  assert.equal(saved.effortTicks, 'dim');
-  assert.equal(saved.effortTheme, 'gemini');
-  assert.equal(saved.geminiTheme, 'nebula');
-  assert.equal(saved.claudeTheme, 'spark');
-  assert.equal(saved.codexTheme, 'orb');
-  assert.equal(saved.orchestratorMode, 'custom3d');
-  assert.equal(saved.orchestrator3dStyle, 'c-spark');
-  assert.equal(saved.orchestratorIcon, 'gravity');
-  const invalid = store.update({ effortMotion: 'bogus', geminiTheme: 'bogus', orchestrator3dStyle: 'bogus' });
-  assert.equal(invalid.effortMotion, 'full');
-  assert.equal(invalid.geminiTheme, 'nebula');
-  assert.equal(invalid.orchestrator3dStyle, 'c-spark');
+  assert.equal(saved.modelEffortPicker, false);
+  assert.equal('effortMotion' in saved, false);
+  assert.equal('effortTicks' in saved, false);
+  assert.equal('effortTheme' in saved, false);
+  assert.equal('orchestratorMode' in saved, false);
+  const restored = store.update({ modelEffortPicker: true });
+  assert.equal(restored.modelEffortPicker, true);
 
-  assert.ok(UI_HTML.includes('id="sidebar-tab-fx"'));
-  assert.ok(UI_HTML.includes('id="sidebar-fx"'));
-  assert.ok(UI_HTML.includes('id="fx-orch-stage"') && UI_HTML.includes('id="fx-preview-rows"'));
-  const settingsOnly = UI_HTML.slice(UI_HTML.indexOf('id="sidebar-settings"'), UI_HTML.indexOf('id="sidebar-fx"'));
-  const fxOnly = UI_HTML.slice(UI_HTML.indexOf('id="sidebar-fx"'), UI_HTML.indexOf('</main>'));
-  assert.ok(settingsOnly.includes('data-setting-card="speedAnimation"'), 'speedAnimation remains in Settings tab');
-  assert.ok(!fxOnly.includes('speedAnimation'), 'Models tab does not take speedAnimation');
-  assert.ok(fxOnly.includes('data-setting-card="showModelDots"') && fxOnly.includes('data-setting-card="effortTheme"') && fxOnly.includes('data-setting-card="geminiTheme"') && fxOnly.includes('data-setting-card="claudeTheme"'));
-  assert.ok(fxOnly.includes('data-setting-card="orchestratorMode"') && fxOnly.includes('data-setting-card="orchestrator3dStyle"'));
+  assert.ok(!UI_HTML.includes('id="sidebar-tab-fx"'));
+  assert.ok(!UI_HTML.includes('id="sidebar-fx"'));
+  assert.ok(!UI_HTML.includes('fx-orch-stage') && !UI_HTML.includes('fx-preview-rows'));
+  assert.ok(UI_HTML.includes('grid-template-columns: repeat(2, minmax(0, 1fr))'));
+  const settingsSection = UI_HTML.slice(UI_HTML.indexOf('id="sidebar-settings"'), UI_HTML.indexOf('</main>'));
+  assert.ok(settingsSection.includes('data-setting-card="speedAnimation"'), 'speedAnimation remains in Settings tab');
+  assert.ok(settingsSection.includes('id="setting-model-effort-picker"'), 'modelEffortPicker toggle lives in Settings tab');
+  assert.ok(settingsSection.includes('name="modelEffortPicker" type="checkbox" checked'), 'modelEffortPicker uses positive semantics');
+  assert.ok(!UI_HTML.includes("=== 'modelEffortPicker'"), 'inverted checkbox semantics removed');
 });
 
 test('fontFamily defaults to Noto Sans SC / Source Han, supports split Latin/CJK custom fonts, and migrates legacy customFont', () => {
@@ -661,10 +647,10 @@ test('collapsedSettingsSections validates known scopes, persists across reloads,
     const file = join(dir, 'settings.json');
     const store = createSettingsStore(file);
     assert.deepEqual(store.read().collapsedSettingsSections, []);
-    const saved = store.update({ collapsedSettingsSections: ['usage', 'invalid-scope', 'pet', 'usage'] });
-    assert.deepEqual(saved.collapsedSettingsSections, ['usage', 'pet']);
+    const saved = store.update({ collapsedSettingsSections: ['usage', 'invalid-scope', 'ssh', 'usage'] });
+    assert.deepEqual(saved.collapsedSettingsSections, ['usage', 'ssh']);
     const reopened = createSettingsStore(file);
-    assert.deepEqual(reopened.read().collapsedSettingsSections, ['usage', 'pet']);
+    assert.deepEqual(reopened.read().collapsedSettingsSections, ['usage', 'ssh']);
     assert.ok(UI_HTML.includes('function syncCollapsedSections()'));
     assert.ok(UI_HTML.includes('function toggleSettingsSection(scope)'));
     assert.ok(UI_HTML.includes('#sidebar-settings > [data-scope-hidden="true"] { display: none !important; }'));

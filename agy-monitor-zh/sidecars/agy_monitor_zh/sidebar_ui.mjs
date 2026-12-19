@@ -1,8 +1,6 @@
 import { DEFAULT_SETTINGS } from './settings.mjs';
 import { createPresentation, getPresentationScript } from './ui.mjs';
 import { createUsagePresentation } from './usage_ui.mjs';
-import { EFFORT_BAR_CSS, EFFORT_TRACK_MARKUP } from './effort_bar.mjs';
-import { createMotionThemes } from './motion_themes.mjs';
 import { createVersionPanel } from './version_ui.mjs';
 import { BUBBLE_COLOR_PRESETS } from './bubble_colors.mjs';
 
@@ -98,22 +96,6 @@ const renderPickCard = (key, items, { helpId = key, tip = '' } = {}) => `
     ${tip ? `<div class="metric-help" id="help-${helpId}" role="tooltip" data-i18n="${tip}"></div>` : ''}
   </div>`;
 
-const FX_ICON_SVG = {
-  prism: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.2 8H4.6"/><path d="M7.6 4.4L10.6 8L7.6 11.6L4.6 8Z"/><path d="M11.6 4.8H14.8"/><path d="M11.9 8H14.8"/><path d="M11.6 11.2H14.8"/></svg>',
-  gravity: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="2.05" fill="currentColor" stroke="none"/><path d="M3.4 4.8A5.6 5.6 0 0 1 11.2 3.4"/><circle cx="11.6" cy="3.8" r="1.15" fill="currentColor" stroke="none"/><path d="M12.6 11.2A5.6 5.6 0 0 1 4.8 12.6"/><circle cx="4.4" cy="12.2" r="1.15" fill="currentColor" stroke="none"/></svg>',
-  semicircle: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="8" cy="12.2" r="1.8" fill="currentColor" stroke="none"/><circle cx="2.2" cy="8.7" r="1.12"/><circle cx="4.5" cy="5.8" r="1.12"/><circle cx="8" cy="4.7" r="1.12"/><circle cx="11.5" cy="5.8" r="1.12"/><circle cx="13.8" cy="8.7" r="1.12"/></svg>',
-  none: '',
-};
-
-const renderFxPickCard = (key, items, { sub = false, grid = false, id = '', hidden = false } = {}) => `
-  <div class="setting-card${sub ? ' is-sub' : ''}${grid ? ' is-grid' : ''}"${id ? ` id="${id}"` : ''} data-setting-card="${key}"${hidden ? ' hidden' : ''}>
-    <div class="setting-head"><span class="setting-label" data-i18n="${key}"></span>
-      <div class="pv-pick-inline fx-pick-wrap">
-        ${items.map(([val, labelKey, iconHtml = '']) => `<button type="button" class="pv-swatch fx-swatch" data-pick-setting="${key}" data-pick-value="${val}" data-pick-label="${labelKey}">${iconHtml}<span data-i18n="${labelKey}"></span></button>`).join('')}
-      </div>
-    </div>
-  </div>`;
-
 // Segmented option control styled like the settings switches.
 // Icon options are labelled for screen readers via data-pick-label.
 const renderSeg = (key, options) => `<div class="setting-seg" role="group">${options.map(([value, labelKey, icon]) => `<button type="button" class="setting-seg-opt" data-pick-setting="${key}" data-pick-value="${value}" data-pick-label="${labelKey}">${icon}</button>`).join('')}</div>`;
@@ -144,7 +126,7 @@ const PV_CONTEXT_ITEMS = [['turn0', '#d4940a', '14.6K', '3%'], ['read', '#388bfd
 const PV_TURN_ITEMS = [['elapsed', 'turnLabel', '42s'], ['requests', 'turnReqsLabel', '2'], ['thinking', 'turnThinking', '640'], ['write', 'turnWrite', '1.4K']];
 
 export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEASES_URL = '', versionRoute: VERSION_ROUTE = '/api/version',
-  updateRoute: UPDATE_ROUTE = '/api/update', diagnosticSystem = '', ide = null, desktopPet = false }) {
+  updateRoute: UPDATE_ROUTE = '/api/update', diagnosticSystem = '', ide = null }) {
   return `<!DOCTYPE html>
 <html translate="no">
 <head>
@@ -466,8 +448,8 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .settings { display: flex; flex-direction: column; gap: 0; width: 100%; }
     .sidebar-content { padding: 12px 14px; }
     .version-panel { max-width: 1120px; margin: 0 auto 10px; font-size: 12.5px; color: var(--foreground, #ebebeb); container: version / inline-size; --version-link: color-mix(in srgb, #2b7fff 48%, var(--foreground, #ebebeb)); }
-    .sidebar-nav:has(.sidebar-tabs:is([data-view="stats"], [data-view="fx"])) + .version-panel .version-line { display: none; }
-    .sidebar-nav:has(.sidebar-tabs:is([data-view="stats"], [data-view="fx"])) + .version-panel:not(:has(#version-notice:not([hidden]))) { display: none; }
+    .sidebar-nav:has(.sidebar-tabs[data-view="stats"]) + .version-panel .version-line { display: none; }
+    .sidebar-nav:has(.sidebar-tabs[data-view="stats"]) + .version-panel:not(:has(#version-notice:not([hidden]))) { display: none; }
     .version-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; }
     #version-number { color: var(--muted-foreground, #a2a2a9); font-variant-numeric: tabular-nums; }
     .version-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; }
@@ -525,15 +507,14 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     @media(pointer:coarse) { .version-controls > .pv-swatch, #version-update, #version-dismiss { min-height: 44px; } #version-dismiss { width: 44px; } .version-link:not([hidden]) { display: inline-flex; align-items: center; min-height: 24px; } }
     .sidebar-view[hidden] { display: none; }
     .sidebar-nav { position: sticky; top: 0; z-index: 20; margin: -12px -14px 10px; padding: 8px 14px; background: var(--background, #141414); border-bottom: 1px solid color-mix(in srgb, var(--border, rgba(142,142,147,.24)) 65%, transparent); }
-    .sidebar-tabs { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; max-width: 1120px; margin: 0 auto; padding: 2.5px; border-radius: 7px; background: color-mix(in srgb, var(--foreground, #ebebeb) 6%, var(--background, #141414)); border: 1px solid color-mix(in srgb, var(--foreground, #ebebeb) 10%, transparent); }
+    .sidebar-tabs { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; max-width: 1120px; margin: 0 auto; padding: 2.5px; border-radius: 7px; background: color-mix(in srgb, var(--foreground, #ebebeb) 6%, var(--background, #141414)); border: 1px solid color-mix(in srgb, var(--foreground, #ebebeb) 10%, transparent); }
     .sidebar-tabs button { position: relative; z-index: 1; min-width: 0; min-height: 26px; padding: 3px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--muted-foreground, #8e8e93); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: color .15s ease; }
     .sidebar-tabs button[aria-selected="true"] { color: var(--foreground, #ebebeb); font-weight: 600; }
     .sidebar-tabs button:hover { color: var(--foreground, #ebebeb); }
     .sidebar-tabs button:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
     .sidebar-toggle-track { position: absolute; inset: 2.5px; border-radius: 5px; pointer-events: none; }
-    .sidebar-toggle-thumb { display: block; width: calc(100% / 3); height: 100%; border-radius: 5px; background: color-mix(in srgb, var(--foreground, #ebebeb) 14%, var(--background, #141414)); box-shadow: 0 1px 2.5px rgba(0,0,0,.22), inset 0 0 0 1px color-mix(in srgb, var(--foreground, #ebebeb) 14%, transparent); transform: translateX(0); transition: transform .18s cubic-bezier(.22,1,.36,1); }
+    .sidebar-toggle-thumb { display: block; width: calc(100% / 2); height: 100%; border-radius: 5px; background: color-mix(in srgb, var(--foreground, #ebebeb) 14%, var(--background, #141414)); box-shadow: 0 1px 2.5px rgba(0,0,0,.22), inset 0 0 0 1px color-mix(in srgb, var(--foreground, #ebebeb) 14%, transparent); transform: translateX(0); transition: transform .18s cubic-bezier(.22,1,.36,1); }
     .sidebar-tabs[data-view="settings"] .sidebar-toggle-thumb { transform: translateX(100%); }
-    .sidebar-tabs[data-view="fx"] .sidebar-toggle-thumb { transform: translateX(200%); }
     @media(prefers-reduced-motion:reduce) { .sidebar-toggle-thumb { transition: none; } }
     @media(pointer:coarse) { .sidebar-tabs button { min-height: 44px; } }
     .nowrap { white-space: nowrap; }
@@ -564,7 +545,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .settings-scope-title { font-size: 13px; font-weight: 600; color: var(--foreground, #ebebeb); }
     .setting-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 7px 0; border-top: 1px solid color-mix(in srgb, var(--border, rgba(142,142,147,.24)) 55%, transparent); background: transparent; }
     .settings > .setting-card:first-child, .settings-scope + .setting-card { border-top: 0; }
-    [data-parent-off="true"], .settings-fx[data-native-capsule="true"] > :not(.fx-native-scope) { opacity: .45; }
+    [data-parent-off="true"] { opacity: .45; }
     [data-parent-off="true"] .setting-check,
     [data-parent-off="true"] input[type="checkbox"] { cursor: not-allowed; }
     .setting-head.setting-pair-head { justify-content: flex-start; gap: 14px; flex-wrap: nowrap; }
@@ -1014,24 +995,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .cdp-notice ol { margin: 5px 0 0; padding-left: 18px; display: grid; gap: 4px; }
     .cdp-notice code, .metric-help code { user-select: text; font-family: ui-monospace, Consolas, monospace; font-size: 11px; padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); color: var(--foreground, #ebebeb); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
     .cdp-notice code { word-break: break-all; }
-    .pv-mp-dot { width: 5px; height: 5px; border-radius: 50%; background: #e14d67; margin-right: 5px; flex-shrink: 0; transition: opacity .16s ease, width .16s ease, margin-right .16s ease; }
-    .setting-model-card[data-show-model-dots="false"] .pv-mp-dot { width: 0; opacity: 0; margin-right: 0; }
-    .setting-model-card .setting-preview { padding: 4px 2px; }
-    .pv-mp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; width: 100%; max-width: 100%; box-sizing: border-box; font-size: 11.5px; transition: opacity .18s ease; }
-    .pv-mp-row { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 6px 2px 7px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--border, rgba(142,142,147,.28)) 85%, transparent); background: var(--card, color-mix(in srgb, var(--foreground, #ebebeb) 4%, var(--background, #141414))); box-shadow: 0 1px 2.5px rgba(0, 0, 0, .08); color: var(--foreground, #ebebeb); white-space: nowrap; flex: 0 1 auto; min-width: 0; max-width: 100%; box-sizing: border-box; }
-    .pv-mp-row-main { display: inline-flex; align-items: center; min-width: 0; }
-    .pv-mp-row-name { color: var(--foreground, #ebebeb); overflow: hidden; text-overflow: ellipsis; }
-    .pv-mp-row-effort { display: inline-block; overflow: hidden; white-space: nowrap; max-width: 40px; margin-left: 5px; opacity: .75; color: var(--muted-foreground, #8e8e93); transition: max-width .2s ease, opacity .18s ease, margin-left .2s ease; }
-    .pv-mp-row-tag { display: inline-flex; align-items: center; overflow: hidden; white-space: nowrap; max-width: 44px; margin-left: 5px; padding: 0 5px; border-radius: 999px; background: var(--secondary, rgba(142,142,147,.16)); color: var(--muted-foreground, #8e8e93); font-size: 10px; line-height: 15px; transition: max-width .2s ease, opacity .18s ease, margin-left .2s ease, padding .2s ease; }
-    .pv-mp-row-chev { display: inline-flex; align-items: center; color: var(--muted-foreground, #8e8e93); opacity: .75; flex-shrink: 0; }
-    .pv-mp-row-chev svg { width: 12px; height: 12px; display: block; }
-    .setting-model-card[data-hide-default-effort="true"] .pv-mp-row-effort { max-width: 0; opacity: 0; margin-left: 0; }
-    .setting-model-card[data-hide-model-tags="true"] .pv-mp-row-tag { max-width: 0; opacity: 0; margin-left: 0; padding-left: 0; padding-right: 0; }
-    .pv-model-list { display: flex; flex-wrap: wrap; gap: 5px; padding-top: 4px; }
-    .pv-model-list[hidden], .pv-model-list:empty { display: none; }
-    .pv-model-item { width: auto; max-width: 100%; min-height: 22px; justify-content: center; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .pv-model-item[data-active="true"] { border-color: #4ea84e; background: color-mix(in srgb, #4ea84e 14%, var(--card, #222225)); }
-    .pv-model-empty { font-size: 11.5px; color: var(--muted-foreground, #8e8e93); padding: 2px 2px 0; }
     .pv-usage-cap-strip { display: inline-flex; align-items: center; gap: 4px; }
     .pv-pill-usage { transition: opacity .18s ease; }
     .pv-usage-heat { display: flex; gap: 2px; transition: opacity .18s ease; }
@@ -1040,79 +1003,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .pv-usage-bars i { display: block; }
     [data-setting-card="showUsageActivity"][data-checked="false"] .pv-usage-heat,
     [data-setting-card="showModelUsage"][data-checked="false"] .pv-usage-bars { opacity: .4; }
-    ${EFFORT_BAR_CSS}
-    .pv-effort-bar { flex: 1 1 76px; min-width: 68px; max-width: 132px; display: flex; align-items: center; }
-    .pv-effort-bar .ces-inline { width: 100%; padding-top: 0; }
-    .pv-effort-bar .ces-track { height: 14px; --ces-fill: calc(100% - 7px) !important; box-shadow: 0 0 8px rgba(228, 92, 118, 0.38), inset 0 1px 1.5px rgba(0, 0, 0, 0.24) !important; }
-    .pv-effort-bar .ces-fill { border-radius: 7px 0 0 7px; overflow: hidden; }
-    .pv-effort-bar .ces-knob { width: 14px; height: 14px; margin: -7px 0 0 -7px; }
-    .pv-nebula { position: absolute; inset: 0; pointer-events: none; }
-    .pv-nebula::after { content: ""; position: absolute; inset: 0 0 56% 0; background: linear-gradient(180deg, rgba(255,255,255,.18), transparent); }
-    .pv-nebula i { position: absolute; height: 1.6px; border-radius: 999px; background: linear-gradient(90deg, transparent, rgba(224,146,108,.48) 65%, rgba(248,198,192,.92)); }
-    .pv-nebula i:nth-child(1) { top: 24%; left: 10%; width: 22%; }
-    .pv-nebula i:nth-child(2) { top: 52%; left: 28%; width: 28%; height: 1.8px; }
-    .pv-nebula i:nth-child(3) { top: 76%; left: 16%; width: 20%; opacity: .78; }
-    .pv-nebula i:nth-child(4) { top: 30%; left: 58%; width: 24%; }
-    .pv-nebula i:nth-child(5) { top: 68%; left: 64%; width: 22%; height: 1.5px; }
-    .setting-model-card:not([data-effort-bar="true"]) .pv-effort-bar { display: none; }
     .setting-pair-item > .setting-head { display: inline-flex; align-items: center; gap: 6px; }
-    .settings-fx { container-type: inline-size; container-name: fx-panel; }
-    .settings-fx > .settings-scope:first-child { margin-top: 0; padding-top: 2px; border-top: 0; }
-    .fx-native-scope > .fx-toggle-head input[type="checkbox"] { margin-inline-start: auto; }
-    .settings-fx .fx-toggle-head .setting-label { white-space: normal; flex-shrink: 1; }
-    .settings-fx .setting-card[hidden], .settings-fx .setting-head[hidden] { display: none; }
-    .settings-fx .setting-card.is-sub { padding-left: 9px; border-top: 0; padding-top: 2px; }
-    .settings-fx .setting-card.is-sub::before { content: ""; position: absolute; left: 2px; top: 4px; bottom: 8px; width: 2px; border-radius: 99px; background: color-mix(in srgb, var(--border, rgba(142,142,147,.28)) 90%, transparent); }
-    .settings-fx .setting-card.is-sub .setting-label { font-size: 12px; color: var(--muted-foreground, #8e8e93); }
-    .settings-fx .setting-label { font-size: 12.5px; white-space: nowrap; flex-shrink: 0; }
-    .settings-fx .setting-card.is-grid .setting-head { flex-direction: column; align-items: stretch; gap: 5px; }
-    .settings-fx .setting-card.is-grid .fx-pick-wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; margin-left: 0; gap: 4px; }
-    .settings-fx .setting-card.is-grid .fx-swatch { width: 100%; padding: 3px 4px; }
-    .fx-pick-wrap { flex-wrap: nowrap; justify-content: flex-end; gap: 3px; min-width: 0; }
-    .fx-swatch { min-height: 24px; padding: 2px 5.5px; font-size: 11px; gap: 3px; white-space: nowrap; }
-    .fx-swatch svg { width: 11.5px; height: 11.5px; flex-shrink: 0; }
-    @container fx-panel (max-width: 242px) {
-      .settings-fx .setting-head:not(.fx-toggle-head) { flex-direction: column; align-items: stretch; gap: 5px; }
-      .fx-pick-wrap { flex-wrap: wrap; justify-content: flex-start; margin-left: 0; }
-    }
-    .fx-preview-card { margin-top: 4px; padding: 9px 10px; border-radius: 8px; }
-    .fx-orch-stage { position: relative; height: 30px; width: 100%; border-radius: 999px; overflow: hidden; border: 0; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; background: transparent; transition: transform .14s cubic-bezier(.22,1,.36,1), border-radius .2s ease, margin-bottom .2s ease; }
-    .fx-orch-stage[data-shape="claude"] { border-radius: 9px; }
-    .fx-orch-stage[data-shape="dock"] { border-radius: 8px 8px 0 0; margin-bottom: 0; }
-    .fx-orch-stage:active { transform: scale(.985); }
-    .fx-orch-stage:focus-visible { outline: 2px solid #388bfd; outline-offset: 2px; }
-    .fx-orch-label { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; transition: color .2s ease, text-shadow .2s ease; }
-    .fx-orch-label svg { width: 13px; height: 13px; flex-shrink: 0; }
-    .fx-orch-badge { font-size: 9.5px; line-height: 1; padding: 2px 5px; border-radius: 99px; font-weight: 600; background: rgba(255,255,255,.22); color: #ffffff; transition: background-color .2s ease, color .2s ease; }
-    .fx-orch-stage[aria-pressed="false"] .fx-orch-badge { background: rgba(var(--fx-dock-rgb, 139, 92, 246), .16); color: var(--fx-dock-accent, #8b5cf6); }
-    .fx-pv-rows { display: flex; flex-direction: column; gap: 4px; transition: padding .2s ease, background-color .2s ease, box-shadow .2s ease, border-radius .2s ease; }
-    .fx-preview-card[data-dock="true"] .fx-pv-rows { padding: 6px 6px 5px; border-radius: 0 0 8px 8px; background: rgba(var(--fx-dock-rgb, 139, 92, 246), .06); box-shadow: inset 1px 0 0 rgba(var(--fx-dock-rgb, 139, 92, 246), .42), inset -1px 0 0 rgba(var(--fx-dock-rgb, 139, 92, 246), .42), inset 0 -1px 0 rgba(var(--fx-dock-rgb, 139, 92, 246), .42), 0 6px 14px -4px rgba(var(--fx-dock-rgb, 139, 92, 246), .26); }
-    .fx-pv-row { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 8px; width: 100%; padding: 1px 2px; border-radius: 6px; transition: background .12s ease; }
-    .fx-preview-card[data-dots="false"] .fx-pv-row { grid-template-columns: 62px 1fr; }
-    .fx-pv-row:hover { background: color-mix(in srgb, var(--foreground, #ebebeb) 5%, transparent); }
-    .fx-pv-row-name { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; font: inherit; font-size: 11.5px; color: var(--muted-foreground, #8e8e93); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; text-align: left; }
-    .fx-pv-row-name:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; border-radius: 4px; }
-    .fx-pv-row[data-selected="true"] .fx-pv-row-name { color: var(--foreground, #ebebeb); font-weight: 600; }
-    .fx-pv-row-dot { width: 5.5px; height: 5.5px; border-radius: 50%; flex-shrink: 0; opacity: .72; transition: opacity .14s ease, transform .14s ease; }
-    .fx-pv-row[data-selected="true"] .fx-pv-row-dot { opacity: 1; transform: scale(1.22); }
-    .fx-preview-card[data-dots="false"] .fx-pv-row-dot { display: none; }
-    .fx-toggle-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; cursor: pointer; min-height: 24px; }
-    .fx-toggle-head input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative; margin: 0; flex-shrink: 0; width: 28px; height: 15px; border-radius: 99px; background: color-mix(in srgb, var(--foreground, #ebebeb) 13%, transparent); border: 1px solid color-mix(in srgb, var(--foreground, #ebebeb) 16%, transparent); cursor: pointer; transition: background .18s ease, border-color .18s ease; }
-    .fx-toggle-head input[type="checkbox"]::after { content: ""; position: absolute; top: 1.5px; left: 1.5px; width: 10px; height: 10px; border-radius: 50%; background: var(--muted-foreground, #8e8e93); transform: translateX(0); transition: transform .18s cubic-bezier(.22,1,.36,1), background .18s ease; }
-    .fx-toggle-head input[type="checkbox"]:checked { background: rgba(78, 168, 78, .24); border-color: rgba(78, 168, 78, .65); }
-    .fx-toggle-head input[type="checkbox"]:checked::after { transform: translateX(13px); background: #4ea84e; }
-    .fx-toggle-head input[type="checkbox"]:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
-    .settings-fx[data-native-capsule="true"] .fx-toggle-head:has(:disabled),
-    .settings-fx[data-native-capsule="true"] :disabled { cursor: not-allowed; }
-    .fx-pv-track { position: relative; height: 20px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--foreground, #ebebeb) 10%, transparent); box-shadow: inset 0 1px 2px rgba(0,0,0,.22); transition: border-radius .16s ease; cursor: grab; touch-action: none; }
-    .fx-pv-track[data-dragging="true"] { cursor: grabbing; }
-    .fx-pv-track:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
-    .fx-pv-track[data-shape="claude"] { border-radius: 6px; }
-    .fx-pv-knob { position: absolute; top: 1px; width: 18px; height: 18px; border-radius: 999px; background: #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,.32); pointer-events: none; transform: translateX(-50%); transition: border-radius .16s ease, width .16s ease; z-index: 3; }
-    .fx-pv-track[data-shape="claude"] .fx-pv-knob { width: 16px; border-radius: 5px; }
-    .fx-pv-ticks { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-    .fx-pv-tick { position: absolute; top: 50%; width: 3px; height: 3px; border-radius: 50%; transform: translate(-50%, -50%); transition: opacity .16s ease, background-color .16s ease; }
-    .fx-pv-track[data-shape="claude"] .fx-pv-tick { width: 2.5px; height: 5px; border-radius: 1px; }
     .pv-bubble-card { display: flex; flex-direction: column; gap: 8px; }
     .pv-bubble-card > .setting-head { justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
     .pv-bubble-left { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
@@ -1162,8 +1053,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .pv-wp-tile { position: relative; aspect-ratio: 16 / 10; border-radius: 6px; border: 1px solid var(--border, #444); background: var(--card, #222225); overflow: hidden; cursor: pointer; padding: 0; color: var(--foreground, #ebebeb); display: flex; align-items: center; justify-content: center; font: inherit; font-size: 11px; }
     .pv-wp-tile.active { border-color: var(--agy-theme-accent, #3b82f6); box-shadow: 0 0 0 1.5px var(--agy-theme-accent, #3b82f6); }
     .pv-wp-tile.is-none { border-style: dashed; color: var(--muted-foreground, #8e8e93); }
-    .pv-bg-presets { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-    .pv-bg-preset[data-active="true"] { background: var(--agy-theme-accent, #3b82f6); border-color: var(--agy-theme-accent, #3b82f6); color: #fff; }
     .pv-bg-val { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--muted-foreground, #8e8e93); }
     .pv-panel-bg-opts { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-left: auto; }
     .pv-bg-pair { display: inline-flex; align-items: center; gap: 2px; }
@@ -1241,7 +1130,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       <span class="sidebar-toggle-track" aria-hidden="true"><span class="sidebar-toggle-thumb"></span></span>
       <button type="button" id="sidebar-tab-stats" role="tab" aria-selected="true" aria-controls="sidebar-stats" tabindex="0">统计</button>
       <button type="button" id="sidebar-tab-settings" role="tab" aria-selected="false" aria-controls="sidebar-settings" tabindex="-1">设置</button>
-      <button type="button" id="sidebar-tab-fx" role="tab" aria-selected="false" aria-controls="sidebar-fx" tabindex="-1">模型</button>
     </div>
   </div>
   <div class="version-panel" id="version-panel">
@@ -1693,6 +1581,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     </div>
 
     <div class="settings-scope" data-settings-scope="chat" data-i18n="chatWindowSection"></div>
+    ${renderCheckCard({ id: 'setting-model-effort-picker', key: 'modelEffortPicker', checked: DEFAULT_SETTINGS.modelEffortPicker })}
     ${renderCheckCard({ id: 'setting-side-chat-capsules', helpId: 'side-chat-capsules', key: 'showSideChatCapsules', tip: 'sideChatCapsulesTip', checked: DEFAULT_SETTINGS.showSideChatCapsules })}
     ${renderCheckCard({ id: 'setting-timeline', helpId: 'timeline', key: 'showTimeline', tip: 'showTimelineTip', checked: DEFAULT_SETTINGS.showTimeline })}
     ${renderCheckCard({ id: 'setting-localize-host-ui', helpId: 'localize-host-ui', key: 'localizeHostUi', tip: 'localizeHostUiTip', checked: DEFAULT_SETTINGS.localizeHostUi })}
@@ -1794,62 +1683,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         </span>
       </div>
     </div>
-
-    <div class="settings-scope" data-settings-scope="wallpaper" data-i18n="bgWallpaperSection"></div>
-    ${renderCheckCard({ id: 'setting-bg-wallpaper', key: 'bgWallpaperEnabled', checked: DEFAULT_SETTINGS.bgWallpaperEnabled })}
-    <div class="setting-card pv-launch-card" id="setting-bg-wallpaper-options"${DEFAULT_SETTINGS.bgWallpaperEnabled ? '' : ' hidden'} data-input-setting="bgFocusX">
-      <div class="pv-launch-row metric-setting" data-setting-card="bgWallpaper" data-input-setting="bgFocusY">
-        <span class="setting-head pv-bubble-left"><span class="setting-label" data-i18n="bgWallpaper"></span><span class="setting-help-dot" aria-hidden="true">?</span></span>
-        <span class="pv-launch-note" id="setting-bg-wallpaper-note" role="status" hidden></span>
-        <span class="pv-launch-actions" data-input-setting="bgImageZoom">
-          <label class="pv-launch-btn"><input id="setting-bg-wallpaper-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="help-bg-wallpaper" /><span data-i18n="bgWallpaperPick"></span></label>
-          <button type="button" class="pv-launch-btn" id="setting-bg-wallpaper-crop" hidden><span data-i18n="bgWallpaperCrop"></span></button>
-        </span>
-        <div class="metric-help" id="help-bg-wallpaper" role="tooltip" data-i18n="bgWallpaperHint"></div>
-      </div>
-      <div class="pv-wp-grid" id="bg-wallpaper-grid" hidden></div>
-      <div class="pv-launch-row">
-        <span class="setting-label" data-i18n="bgWallpaperPreset"></span>
-        <div class="pv-bg-presets" role="group">
-          <button type="button" class="pv-launch-btn pv-bg-preset" data-bg-preset="inner" data-i18n="bgWallpaperPresetInner"></button>
-          <button type="button" class="pv-launch-btn pv-bg-preset" data-bg-preset="outer" data-i18n="bgWallpaperPresetOuter"></button>
-          <button type="button" class="pv-launch-btn pv-bg-preset" data-bg-preset="all" data-i18n="bgWallpaperPresetAll"></button>
-        </div>
-      </div>
-      <div class="pv-launch-sliders">
-        <label class="pv-launch-srow" data-setting-card="bgInnerOpacity"><span class="setting-label" data-i18n="bgInnerOpacity"></span>
-          <span class="pv-launch-end pv-launch-lo">0%</span><input name="bgInnerOpacity" type="range" min="0" max="100" step="1" /><span class="pv-bg-val" id="bg-inner-opacity-val">20%</span>
-        </label>
-        <label class="pv-launch-srow" data-setting-card="bgOuterOpacity"><span class="setting-label" data-i18n="bgOuterOpacity"></span>
-          <span class="pv-launch-end pv-launch-lo">0%</span><input name="bgOuterOpacity" type="range" min="0" max="100" step="1" /><span class="pv-bg-val" id="bg-outer-opacity-val">35%</span>
-        </label>
-        <label class="pv-launch-srow" data-setting-card="bgBlur"><span class="setting-label" data-i18n="bgBlur"></span>
-          <span class="pv-launch-end pv-launch-lo">0px</span><input name="bgBlur" type="range" min="0" max="24" step="1" /><span class="pv-bg-val" id="bg-blur-val">0px</span>
-        </label>
-      </div>
-    </div>
-
-    <div class="settings-scope" data-settings-scope="pet" data-i18n="inputPetSection"></div>
-    ${desktopPet ? renderCheckCard({ id: 'setting-desktop-pet', helpId: 'desktop-pet', key: 'showDesktopPet', tip: 'desktopPetTip', checked: DEFAULT_SETTINGS.showDesktopPet }) : ''}
-    ${renderCheckCard({ id: 'setting-input-pet', helpId: 'input-pet', key: 'inputPet', tip: 'inputPetTip', checked: DEFAULT_SETTINGS.inputPet })}
-    <div class="setting-card pv-launch-card" id="setting-pet-options"${DEFAULT_SETTINGS.inputPet ? '' : ' hidden'}>
-      <label class="pv-launch-row" data-setting-card="inputPetKind"><span class="setting-label" data-i18n="inputPetKind"></span>
-        <select name="inputPetKind"><option value="sprite" data-i18n="inputPetKindSprite"></option><option value="custom" data-i18n="inputPetKindCustom"></option></select>
-      </label>
-      <div class="pv-launch-sliders">
-        <label class="pv-launch-srow" data-setting-card="inputPetSize"><span class="setting-label" data-i18n="inputPetSize"></span>
-          <span class="pv-launch-end pv-launch-lo" data-i18n="launchImageSmall"></span><input name="inputPetSize" type="range" min="40" max="112" step="4" /><span class="pv-launch-end" data-i18n="launchImageLarge"></span>
-        </label>
-      </div>
-      <div class="pv-launch-card" id="setting-pet-custom" data-setting-card="inputPetImages" hidden>
-        <div class="pv-launch-row" data-pet-state="idle"><span class="setting-label" data-i18n="petState_idle"></span><span class="pv-launch-note" role="status" hidden></span><span class="pv-launch-actions"><label class="pv-launch-btn"><input type="file" accept="image/*" data-pet-file="idle" /><span data-i18n="launchWallpaperPick"></span></label><button type="button" class="pv-launch-btn" data-pet-remove="idle" hidden><span data-i18n="launchWallpaperRemove"></span></button></span></div>
-        <div class="pv-launch-row" data-pet-state="running"><span class="setting-label" data-i18n="petState_running"></span><span class="pv-launch-note" role="status" hidden></span><span class="pv-launch-actions"><label class="pv-launch-btn"><input type="file" accept="image/*" data-pet-file="running" /><span data-i18n="launchWallpaperPick"></span></label><button type="button" class="pv-launch-btn" data-pet-remove="running" hidden><span data-i18n="launchWallpaperRemove"></span></button></span></div>
-        <div class="pv-launch-row" data-pet-state="done"><span class="setting-label" data-i18n="petState_done"></span><span class="pv-launch-note" role="status" hidden></span><span class="pv-launch-actions"><label class="pv-launch-btn"><input type="file" accept="image/*" data-pet-file="done" /><span data-i18n="launchWallpaperPick"></span></label><button type="button" class="pv-launch-btn" data-pet-remove="done" hidden><span data-i18n="launchWallpaperRemove"></span></button></span></div>
-        <div class="pv-launch-row" data-pet-state="failed"><span class="setting-label" data-i18n="petState_failed"></span><span class="pv-launch-note" role="status" hidden></span><span class="pv-launch-actions"><label class="pv-launch-btn"><input type="file" accept="image/*" data-pet-file="failed" /><span data-i18n="launchWallpaperPick"></span></label><button type="button" class="pv-launch-btn" data-pet-remove="failed" hidden><span data-i18n="launchWallpaperRemove"></span></button></span></div>
-        <div class="pv-launch-row" data-pet-state="sleeping"><span class="setting-label" data-i18n="petState_sleeping"></span><span class="pv-launch-note" role="status" hidden></span><span class="pv-launch-actions"><label class="pv-launch-btn"><input type="file" accept="image/*" data-pet-file="sleeping" /><span data-i18n="launchWallpaperPick"></span></label><button type="button" class="pv-launch-btn" data-pet-remove="sleeping" hidden><span data-i18n="launchWallpaperRemove"></span></button></span></div>
-        <div class="pv-launch-note" data-i18n="inputPetCustomHint"></div>
-      </div>
-    </div>
     </div>
 
     ${!ide ? `<div class="settings-scope" data-settings-scope="ssh" data-i18n="sshSection"></div>
@@ -1866,137 +1699,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         </span>
       </div>
     </div>` : ''}
-  </section>
-
-  <section class="settings settings-fx sidebar-view" id="sidebar-fx" role="tabpanel" aria-labelledby="sidebar-tab-fx" tabindex="0" hidden>
-    <div class="settings-scope metric-setting fx-native-scope">
-      <label class="setting-head fx-toggle-head" data-setting-card="modelEffortPicker">
-        <span class="setting-label" data-i18n="nativeModelCapsule"></span>
-        <span class="setting-help-dot" aria-hidden="true">?</span>
-        <input id="setting-native-model-capsule" name="modelEffortPicker" type="checkbox" aria-describedby="help-native-model-capsule"${DEFAULT_SETTINGS.modelEffortPicker ? '' : ' checked'} />
-      </label>
-      <div class="metric-help" id="help-native-model-capsule" role="tooltip" data-i18n="nativeModelCapsuleTip"></div>
-    </div>
-    <div class="setting-card setting-model-card" data-hide-model-tags="${DEFAULT_SETTINGS.hideModelTags}" data-hide-default-effort="${DEFAULT_SETTINGS.hideDefaultEffort}" data-show-model-dots="${DEFAULT_SETTINGS.showModelDots}">
-      <label class="fx-toggle-head" data-setting-card="hoverModelMenu">
-        <span class="setting-label" data-i18n="hoverModelMenu"></span>
-        <input id="setting-hover-model-menu" name="hoverModelMenu" type="checkbox"${DEFAULT_SETTINGS.hoverModelMenu ? ' checked' : ''} />
-      </label>
-      <label class="fx-toggle-head" data-setting-card="hideModelTags">
-        <span class="setting-label" data-i18n="hideModelTags"></span>
-        <input id="setting-hide-model-tags" name="hideModelTags" type="checkbox"${DEFAULT_SETTINGS.hideModelTags ? ' checked' : ''} />
-      </label>
-      <label class="fx-toggle-head" data-setting-card="hideDefaultEffort">
-        <span class="setting-label" data-i18n="hideDefaultEffort"></span>
-        <input id="setting-hide-default-effort" name="hideDefaultEffort" type="checkbox"${DEFAULT_SETTINGS.hideDefaultEffort ? ' checked' : ''} />
-      </label>
-      <label class="fx-toggle-head" data-setting-card="showModelDots">
-        <span class="setting-label" data-i18n="showModelDots"></span>
-        <input id="setting-show-model-dots" name="showModelDots" type="checkbox"${DEFAULT_SETTINGS.showModelDots ? ' checked' : ''} />
-      </label>
-      <label class="fx-toggle-head" data-setting-card="customizeModelList">
-        <span class="setting-label" data-i18n="customizeModelList"></span>
-        <input id="setting-customize-model-list" name="customizeModelList" type="checkbox" aria-controls="setting-model-list"${DEFAULT_SETTINGS.customizeModelList ? ' checked' : ''} />
-      </label>
-      <div class="pv-model-list" id="setting-model-list" data-toggle-setting="hiddenModels" role="group" hidden></div>
-      <label class="fx-toggle-head" data-setting-card="showEffortBar">
-        <span class="setting-label" data-i18n="showEffortBar"></span>
-        <input name="showEffortBar" type="checkbox"${DEFAULT_SETTINGS.showEffortBar ? ' checked' : ''} />
-      </label>
-      <div class="setting-preview" aria-hidden="true">
-        <div class="pv-mp">
-          <span class="pv-mp-row">
-            <span class="pv-mp-row-main"><span class="pv-mp-dot"></span><span class="pv-mp-row-name">Gemini 4 Neon</span><span class="pv-mp-row-effort">High</span><span class="pv-mp-row-tag">New</span></span>
-            <span class="pv-mp-row-chev"><svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"/></svg></span>
-          </span>
-          <div class="pv-effort-bar">${EFFORT_TRACK_MARKUP}</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="settings-scope metric-setting" data-settings-scope="fx-slider">
-      <div class="setting-head" tabindex="0" aria-describedby="help-effort-bar">
-        <span class="settings-scope-title" data-i18n="fxSliderSection"></span>
-        <span class="setting-help-dot" aria-hidden="true">?</span>
-      </div>
-      <div class="metric-help" id="help-effort-bar" role="tooltip"><span data-i18n="effortBarCredit"></span><code>LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider</code><span data-i18n="effortBarCreditSuffix"></span></div>
-    </div>
-    ${renderFxPickCard('effortTheme', [
-      ['auto', 'themeAuto'],
-      ['gemini', 'themeGemini'],
-      ['claude', 'themeClaude'],
-      ['codex', 'themeCodex'],
-    ])}
-    <div class="setting-card is-sub" id="fx-slider-themes-card">
-      <div class="setting-head" id="fx-gemini-card" data-setting-card="geminiTheme"><span class="setting-label" data-i18n="geminiTheme"></span>
-        <div class="pv-pick-inline fx-pick-wrap">
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="geminiTheme" data-pick-value="physical" data-pick-label="geminiPhysical"><span data-i18n="geminiPhysical"></span></button>
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="geminiTheme" data-pick-value="ribbon" data-pick-label="geminiRibbon"><span data-i18n="geminiRibbon"></span></button>
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="geminiTheme" data-pick-value="nebula" data-pick-label="geminiNebula"><span data-i18n="geminiNebula"></span></button>
-        </div>
-      </div>
-      <div class="setting-head" id="fx-claude-card" data-setting-card="claudeTheme"><span class="setting-label" data-i18n="claudeTheme"></span>
-        <div class="pv-pick-inline fx-pick-wrap">
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="claudeTheme" data-pick-value="matrix" data-pick-label="claudeMatrix"><span data-i18n="claudeMatrix"></span></button>
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="claudeTheme" data-pick-value="bars" data-pick-label="claudeBars"><span data-i18n="claudeBars"></span></button>
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="claudeTheme" data-pick-value="spark" data-pick-label="claudeSpark"><span data-i18n="claudeSpark"></span></button>
-        </div>
-      </div>
-    </div>
-    ${renderFxPickCard('effortMotion', [
-      ['fast', 'motionFast'],
-      ['full', 'motionFull'],
-    ])}
-    ${renderFxPickCard('effortTicks', [
-      ['highlight', 'ticksHighlight'],
-      ['dim', 'ticksDim'],
-      ['hidden', 'ticksHidden'],
-    ])}
-
-    <div class="settings-scope" data-i18n="fxOrchestratorSection"></div>
-    ${renderFxPickCard('orchestratorMode', [
-      ['follow', 'orchModeFollow'],
-      ['dock', 'orchModeDock'],
-      ['custom3d', 'orchModeCustom3d'],
-    ])}
-    <div class="setting-card is-sub" id="fx-orch-custom3d-card" data-setting-card="orchestrator3dStyle" hidden>
-      <div class="setting-head"><span class="setting-label" data-i18n="geminiTheme"></span>
-        <div class="pv-pick-inline fx-pick-wrap">
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="orchestrator3dStyle" data-pick-value="chamber" data-pick-label="orch3dChamber"><span data-i18n="orch3dChamber"></span></button>
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="orchestrator3dStyle" data-pick-value="helix" data-pick-label="orch3dHelix"><span data-i18n="orch3dHelix"></span></button>
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="orchestrator3dStyle" data-pick-value="orbital" data-pick-label="orch3dOrbital"><span data-i18n="orch3dOrbital"></span></button>
-        </div>
-      </div>
-      <div class="setting-head"><span class="setting-label" data-i18n="claudeTheme"></span>
-        <div class="pv-pick-inline fx-pick-wrap">
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="orchestrator3dStyle" data-pick-value="c-matrix" data-pick-label="orch3dMatrix"><span data-i18n="orch3dMatrix"></span></button>
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="orchestrator3dStyle" data-pick-value="c-louver" data-pick-label="orch3dLouver"><span data-i18n="orch3dLouver"></span></button>
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="orchestrator3dStyle" data-pick-value="c-spark" data-pick-label="orch3dSpark"><span data-i18n="orch3dSpark"></span></button>
-        </div>
-      </div>
-      <div class="setting-head"><span class="setting-label" data-i18n="codexTheme"></span>
-        <div class="pv-pick-inline fx-pick-wrap">
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="orchestrator3dStyle" data-pick-value="nebula" data-pick-label="codexNebula"><span data-i18n="codexNebula"></span></button>
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="orchestrator3dStyle" data-pick-value="beam" data-pick-label="codexBeam"><span data-i18n="codexBeam"></span></button>
-          <button type="button" class="pv-swatch fx-swatch" data-pick-setting="orchestrator3dStyle" data-pick-value="orb" data-pick-label="codexOrb"><span data-i18n="codexOrb"></span></button>
-        </div>
-      </div>
-    </div>
-    ${renderFxPickCard('orchestratorIcon', [
-      ['prism', 'orchIconPrism', FX_ICON_SVG.prism],
-      ['gravity', 'orchIconGravity', FX_ICON_SVG.gravity],
-      ['semicircle', 'orchIconSemicircle', FX_ICON_SVG.semicircle],
-      ['none', 'orchIconNone'],
-    ])}
-
-    <div class="settings-scope" data-i18n="fxPreviewSection"></div>
-    <div class="pv-detail-card fx-preview-card">
-      <button type="button" id="fx-orch-stage" class="fx-orch-stage" data-fx-preview="orch" aria-pressed="true" data-shape="pill">
-        <canvas id="fx-orch-canvas" style="position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;"></canvas>
-        <span id="fx-orch-label" class="fx-orch-label"></span>
-      </button>
-      <div id="fx-preview-rows" class="fx-pv-rows"></div>
-    </div>
   </section>
 
   <section id="pulse-card" class="pv-detail-card" style="margin:12px 14px;padding:10px 12px;border-radius:10px;border:1px solid rgba(128,128,128,0.22);">
@@ -2016,8 +1718,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     ${getPresentationScript()}
     const presentation = globalThis.__agyMonitorZhPresentation;
     const usageUi = (${createUsagePresentation.toString()})(presentation.formatTokens, presentation.escapeHtml);
-    const motionThemesApi = (${createMotionThemes.toString()})();
-    const FX_ICONS = ${JSON.stringify(FX_ICON_SVG)};
     ${renderFieldEditor.toString()}
     let prefs = ${JSON.stringify(DEFAULT_SETTINGS)};
     let prefsSig = JSON.stringify(prefs);
@@ -2404,13 +2104,12 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       hideUsageTip();
       if (usageCalendarOpen) positionUsageCalendar();
     });
-    const SIDEBAR_VIEWS = ['stats', 'settings', 'fx'];
+    const SIDEBAR_VIEWS = ['stats', 'settings'];
     const sidebarTabs = document.querySelector('.sidebar-tabs');
-    const fxSection = document.getElementById('sidebar-fx');
     const panel = document.querySelector('.panel');
     let statsSig, cacheSig, quotaSig;
     let sidebarView = 'stats';
-    const sidebarScroll = { stats: 0, settings: 0, fx: 0 };
+    const sidebarScroll = { stats: 0, settings: 0 };
     function syncConversation() {
       const id = window.sidecar?.conversationId ?? new URLSearchParams(location.search).get('conversationId') ?? '';
       if (id !== conversationId) {
@@ -2449,7 +2148,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
           hideUsageTip();
           closeUsageCalendar({ redraw: false });
         }
-        fxPreview.setActive(view === 'fx');
         renderHealthNotice();
         window.scrollTo({ top: sidebarScroll[view], behavior: 'instant' });
       }
@@ -2467,485 +2165,11 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       event.preventDefault();
       const idx = SIDEBAR_VIEWS.indexOf(sidebarView);
       const view = event.key === 'Home' ? 'stats'
-        : event.key === 'End' ? 'fx'
+        : event.key === 'End' ? 'settings'
         : event.key === 'ArrowRight' ? SIDEBAR_VIEWS[(idx + 1) % SIDEBAR_VIEWS.length]
         : SIDEBAR_VIEWS[(idx - 1 + SIDEBAR_VIEWS.length) % SIDEBAR_VIEWS.length];
       selectSidebarView(view, true);
     });
-
-    const fxPreview = (() => {
-      const mt = motionThemesApi;
-      const stageBtn = document.getElementById('fx-orch-stage');
-      const previewCard = stageBtn?.closest('.fx-preview-card');
-      const orchCanvas = document.getElementById('fx-orch-canvas');
-      const orchLabel = document.getElementById('fx-orch-label');
-      const rowsHost = document.getElementById('fx-preview-rows');
-      if (!previewCard || !orchCanvas || !rowsHost) return { setActive() {}, syncPrefs() {} };
-
-      const CLAUDE_MODELS = ['Claude Opus 4.6', 'Claude Sonnet 4.6', 'Claude Haiku 4.5'];
-      const ROWS = [
-        { id: 'neon', label: 'Neon', baseName: 'Gemini 4 Neon' },
-        { id: 'argon', label: 'Argon', baseName: 'Gemini 4 Argon' },
-        { id: 'hydrogen', label: 'Hydrogen', baseName: 'Gemini 4 Hydrogen' },
-        { id: 'carbon', label: 'Carbon', baseName: 'Gemini 4 Carbon' },
-        { id: 'flash', label: 'Flash', baseName: 'Gemini 3 Flash' },
-        { id: 'claude', label: 'Claude', baseName: CLAUDE_MODELS[0] },
-        { id: 'codex', label: 'Codex', baseName: 'GPT-5.4 Codex' },
-      ];
-      const TICK_STOPS = [0, 1 / 3, 2 / 3, 1];
-      const TIER_NAMES = ['Low', 'Medium', 'High', 'Max'];
-      const energyForPct = p => 0.14 + 0.86 * mt.clamp01(p);
-
-      let active = false;
-      let rafId = 0;
-      let lastNow = 0;
-      let targetPct = TICK_STOPS[2];
-      let smoothPct = targetPct;
-      let smoothEnergy = energyForPct(targetPct);
-      let dragging = false;
-      let selectedId = 'neon';
-      let claudeSubIdx = 0;
-      let orchOn = true;
-      let orchAnimP = 1;
-      let orchFrom = 1;
-      let orchStart = 0;
-      let orchPhase = 0;
-      let fxClock = 0;
-      let fxPrefsSig = '';
-      const flows = {};
-      const rowNodes = {};
-
-      const isReduced = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-      const isLightSurface = () => {
-        try {
-          const bg = getComputedStyle(document.body).backgroundColor || '';
-          const p = bg.match(/[\\d.]+/g);
-          if (!p || p.length < 3 || (p.length > 3 && Number(p[3]) < 0.5)) return false;
-          return (0.2126 * Number(p[0]) + 0.7152 * Number(p[1]) + 0.0722 * Number(p[2])) / 255 >= 0.5;
-        } catch {
-          return false;
-        }
-      };
-
-      const rowModelName = row => row.id === 'claude' ? CLAUDE_MODELS[claudeSubIdx] : row.baseName;
-      const selectedRow = () => ROWS.find(r => r.id === selectedId) || ROWS[0];
-
-      const replayOrch = () => {
-        if (!orchOn) return;
-        if (isReduced()) {
-          orchAnimP = 1;
-          orchFrom = 1;
-          paintOnce(performance.now());
-          return;
-        }
-        orchFrom = 0.06;
-        orchAnimP = 0.06;
-        orchStart = performance.now();
-      };
-
-      const syncDomMeta = () => {
-        const curPrefs = prefs;
-        const themePref = curPrefs.effortTheme || 'auto';
-        const ticksMode = curPrefs.effortTicks || 'highlight';
-        const sel = selectedRow();
-        const selBase = rowModelName(sel);
-        const eng = mt.resolveOrchestratorEngine(curPrefs, selBase);
-        const pal = mt.resolvePalette(selBase);
-        const isDock = eng.kind === 'classic' && eng.style === 'dock';
-        const stageShape = isDock ? 'dock' : eng.shape;
-        const coreRgb = pal.core[0] + ',' + pal.core[1] + ',' + pal.core[2];
-        const previewCard = stageBtn.closest('.fx-preview-card');
-        if (previewCard) {
-          previewCard.dataset.dock = String(isDock);
-          previewCard.dataset.dots = String(curPrefs.showModelDots !== false);
-          previewCard.style.setProperty('--fx-dock-rgb', coreRgb);
-          previewCard.style.setProperty('--fx-dock-accent', pal.accent);
-        }
-        stageBtn.dataset.shape = stageShape;
-        stageBtn.setAttribute('aria-pressed', String(orchOn));
-        const iconSvg = FX_ICONS[curPrefs.orchestratorIcon || 'prism'] || '';
-        const dockBadge = isDock ? '<span class="fx-orch-badge" aria-hidden="true">' + (orchOn ? 'ON' : 'OFF') + '</span>' : '';
-        orchLabel.innerHTML = iconSvg + '<span>Orchestrator</span>' + dockBadge;
-        const onTextColor = eng.kind === 'classic' && eng.style === 'beam' ? pal.accent : '#ffffff';
-        orchLabel.style.color = orchOn ? onTextColor : 'color-mix(in srgb, var(--foreground, CanvasText) 74%, var(--fx-dock-accent))';
-        orchLabel.style.textShadow = orchOn && !(eng.kind === 'classic' && eng.style === 'beam')
-          ? '0 1px 6px rgba(0, 0, 0, 0.55)'
-          : 'none';
-        stageBtn.style.boxShadow = isDock
-          ? 'inset 1px 0 0 rgba(' + coreRgb + ',0.42), inset -1px 0 0 rgba(' + coreRgb + ',0.42), inset 0 1px 0 rgba(' + coreRgb + ',0.42), inset 0 -1px 0 rgba(' + coreRgb + ',0.18), 0 -2px 12px -4px rgba(' + coreRgb + ',0.32)'
-          : orchOn
-            ? '0 2px 12px -2px rgba(' + coreRgb + ',0.45), inset 0 0 0 1px rgba(255,255,255,0.16)'
-            : 'inset 0 0 0 1px rgba(' + coreRgb + ',0.24)';
-
-        const syncTicks = pctNow => {
-          const mode = prefs.effortTicks || 'highlight';
-          const tierIdx = Math.max(0, Math.min(3, Math.round(pctNow * 3)));
-          for (const r of ROWS) {
-            const node = rowNodes[r.id];
-            if (!node) continue;
-            node.ticksWrap.hidden = mode === 'hidden';
-            node.track.setAttribute('aria-valuenow', String(Math.round(pctNow * 100)));
-            node.track.setAttribute('aria-valuetext', TIER_NAMES[tierIdx]);
-            node.ticks.forEach((tk, idx) => {
-              const reached = pctNow + 0.02 >= TICK_STOPS[idx];
-              tk.style.background = mode === 'highlight' && reached
-                ? 'rgba(255, 255, 255, 0.92)'
-                : 'rgba(255, 255, 255, 0.34)';
-              tk.style.opacity = mode === 'highlight' && reached ? '1' : '0.6';
-            });
-          }
-        };
-
-        for (const r of ROWS) {
-          const node = rowNodes[r.id];
-          if (!node) continue;
-          const base = rowModelName(r);
-          const fam = mt.resolveThemeFamily(base, themePref);
-          node.row.dataset.selected = String(r.id === selectedId);
-          node.dot.style.background = mt.dotColorFor(base);
-          node.track.dataset.shape = fam === 'claude' ? 'claude' : 'pill';
-        }
-        syncTicks(smoothPct);
-      };
-
-      const updateTicksVisual = pctNow => {
-        const mode = prefs.effortTicks || 'highlight';
-        const tierIdx = Math.max(0, Math.min(3, Math.round(pctNow * 3)));
-        for (const r of ROWS) {
-          const node = rowNodes[r.id];
-          if (!node) continue;
-          node.track.setAttribute('aria-valuenow', String(Math.round(pctNow * 100)));
-          node.track.setAttribute('aria-valuetext', TIER_NAMES[tierIdx]);
-          if (mode === 'hidden') continue;
-          node.ticks.forEach((tk, idx) => {
-            const reached = pctNow + 0.02 >= TICK_STOPS[idx];
-            tk.style.background = mode === 'highlight' && reached
-              ? 'rgba(255, 255, 255, 0.92)'
-              : 'rgba(255, 255, 255, 0.34)';
-            tk.style.opacity = mode === 'highlight' && reached ? '1' : '0.6';
-          });
-        }
-      };
-
-      const fitCanvas = (cvs, w, h) => {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const pw = Math.max(1, Math.round(w * dpr));
-        const ph = Math.max(1, Math.round(h * dpr));
-        if (cvs.width !== pw || cvs.height !== ph) {
-          cvs.width = pw;
-          cvs.height = ph;
-        }
-        const ctx = cvs.getContext('2d');
-        if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        return ctx;
-      };
-
-      const paintOnce = now => {
-        if (!isSidebarVisible()) return;
-        const curPrefs = prefs;
-        const themePref = curPrefs.effortTheme || 'auto';
-        const gTheme = curPrefs.geminiTheme || 'physical';
-        const cTheme = curPrefs.claudeTheme || 'matrix';
-        const isFull = curPrefs.effortMotion === 'full';
-        const isLight = isLightSurface();
-        const loopMul = isFull ? 0.74 : 1.25;
-
-        const targetEnergy = energyForPct(targetPct);
-        const dt = lastNow ? Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000)) : 0.016;
-        lastNow = now;
-        if (isReduced()) {
-          smoothPct = targetPct;
-          smoothEnergy = targetEnergy;
-          orchAnimP = orchOn ? 1 : 0;
-        } else {
-          if (!dragging) {
-            const lerpRate = isFull ? 4.2 : 15;
-            const k = 1 - Math.exp(-lerpRate * dt);
-            smoothPct += (targetPct - smoothPct) * k;
-            if (Math.abs(targetPct - smoothPct) < 0.0015) smoothPct = targetPct;
-            smoothEnergy += (targetEnergy - smoothEnergy) * k;
-          }
-          const dur = orchOn ? (isFull ? 720 : 260) : (isFull ? 500 : 185);
-          if (orchStart > 0) {
-            const u = mt.clamp01((now - orchStart) / dur);
-            const eased = mt.easeInOutCubic(u);
-            orchAnimP = orchOn ? orchFrom + (1 - orchFrom) * eased : orchFrom * (1 - eased);
-            if (u >= 1) {
-              orchAnimP = orchOn ? 1 : 0;
-              orchStart = 0;
-            }
-          }
-        }
-        updateTicksVisual(smoothPct);
-        orchPhase += dt * 1.2 * loopMul;
-        fxClock += dt * loopMul;
-        const clock = fxClock;
-
-        const sel = selectedRow();
-        const selBase = rowModelName(sel);
-        const eng = mt.resolveOrchestratorEngine(curPrefs, selBase);
-        const selPal = mt.resolvePalette(selBase);
-        const oRect = stageBtn.getBoundingClientRect();
-        const ow = Math.max(120, Math.round(oRect.width || 240));
-        const oh = 30;
-        const oCtx = fitCanvas(orchCanvas, ow, oh);
-        if (oCtx) {
-          const reach = mt.easeOutCubic(mt.clamp01(orchAnimP * 1.18));
-          const bgReveal = mt.clamp01(orchAnimP * 1.45);
-          const impRaw = orchOn && orchAnimP > 0.62 && orchAnimP < 0.995 ? Math.sin(((orchAnimP - 0.62) / 0.375) * Math.PI) : 0;
-          const impU = mt.clamp01((orchAnimP - 0.62) / 0.38);
-          if (eng.kind === 'classic') {
-            mt.paintOrchestratorClassic(oCtx, {
-              style: eng.style, primaryPal: selPal, w: ow, h: oh, reach, bgReveal, oPhase: orchPhase, clock, energy: smoothEnergy, isLight, motion: curPrefs.effortMotion,
-            });
-          } else {
-            mt.paintOrchestrator3D(oCtx, {
-              engineKey: eng.style,
-              primaryPal: selPal,
-              elementId: selPal.id,
-              w: ow,
-              h: oh,
-              reach,
-              bgReveal,
-              impact: impRaw,
-              impactU: impU,
-              oPhase: orchPhase,
-              clock,
-              energy: smoothEnergy,
-              isLight,
-              motion: curPrefs.effortMotion,
-            });
-          }
-        }
-
-        for (const r of ROWS) {
-          const node = rowNodes[r.id];
-          if (!node) continue;
-          const base = rowModelName(r);
-          const fam = mt.resolveThemeFamily(base, themePref);
-          const pal = mt.resolvePalette(base, themePref);
-          const spd = mt.speedForElement(pal, smoothEnergy) * loopMul;
-          flows[r.id] = (flows[r.id] || 0) + dt * spd;
-          const tRect = node.track.getBoundingClientRect();
-          const tw = Math.max(96, Math.round(tRect.width || 180));
-          const th = 20;
-          const knobW = fam === 'claude' ? 16 : 18;
-          const knobX = knobW * 0.5 + 1 + (tw - knobW - 2) * smoothPct;
-          const fillW = Math.max(10, Math.min(tw, knobX + knobW * 0.35));
-          node.knob.style.left = knobX.toFixed(1) + 'px';
-          const rCtx = fitCanvas(node.canvas, tw, th);
-          if (rCtx) {
-            rCtx.clearRect(0, 0, tw, th);
-            rCtx.save();
-            mt.roundRectPath(rCtx, 0, 0, fillW, th, fam === 'claude' ? 6 : th * 0.5);
-            rCtx.clip();
-            if (fam === 'gemini') {
-              mt.paintGeminiSlider(rCtx, pal, gTheme, tw, th, flows[r.id], clock, smoothEnergy, { glass: true, glassStrength: 0.56 });
-            } else if (fam === 'claude') {
-              mt.paintClaudeSlider(rCtx, pal, cTheme, tw, th, flows[r.id] * 0.72, clock, smoothEnergy, { fillBase: true, glass: true, glassStrength: 0.52 });
-            } else {
-              mt.paintCodexSlider(rCtx, tw, th, flows[r.id], clock, smoothEnergy);
-            }
-            rCtx.restore();
-          }
-        }
-      };
-
-      const loop = now => {
-        if (!active || !isSidebarVisible() || isReduced()) {
-          rafId = 0;
-          return;
-        }
-        paintOnce(now);
-        rafId = requestAnimationFrame(loop);
-      };
-
-      const start = () => {
-        if (!active || !isSidebarVisible() || rafId) return;
-        syncDomMeta();
-        if (isReduced()) {
-          paintOnce(performance.now());
-          return;
-        }
-        lastNow = performance.now();
-        rafId = requestAnimationFrame(loop);
-      };
-
-      const stop = () => {
-        if (rafId) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
-      };
-
-      const pctFromClientX = (trackEl, clientX) => {
-        const rect = trackEl.getBoundingClientRect();
-        const pad = 10;
-        return mt.clamp01((clientX - (rect.left + pad)) / Math.max(1, rect.width - pad * 2));
-      };
-
-      const selectRow = (id, allowCycle) => {
-        const changed = selectedId !== id;
-        if (allowCycle && id === 'claude' && selectedId === 'claude') {
-          claudeSubIdx = (claudeSubIdx + 1) % CLAUDE_MODELS.length;
-        }
-        selectedId = id;
-        syncDomMeta();
-        if (changed || allowCycle) replayOrch();
-        if (isReduced()) paintOnce(performance.now());
-      };
-
-      for (const r of ROWS) {
-        flows[r.id] = 0;
-        const row = document.createElement('div');
-        row.className = 'fx-pv-row';
-        row.dataset.rowId = r.id;
-        row.dataset.selected = String(r.id === selectedId);
-        const nameBtn = document.createElement('button');
-        nameBtn.type = 'button';
-        nameBtn.className = 'fx-pv-row-name';
-        nameBtn.dataset.fxPreview = 'row';
-        const dot = document.createElement('span');
-        dot.className = 'fx-pv-row-dot';
-        const lbl = document.createElement('span');
-        lbl.textContent = r.label;
-        nameBtn.append(dot, lbl);
-        nameBtn.addEventListener('click', () => selectRow(r.id, true));
-
-        const track = document.createElement('div');
-        track.className = 'fx-pv-track';
-        track.setAttribute('role', 'slider');
-        track.setAttribute('tabindex', '0');
-        track.setAttribute('aria-label', r.label);
-        track.setAttribute('aria-valuemin', '0');
-        track.setAttribute('aria-valuemax', '100');
-        const canvas = document.createElement('canvas');
-        canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;';
-        const ticksWrap = document.createElement('span');
-        ticksWrap.className = 'fx-pv-ticks';
-        const ticks = TICK_STOPS.map(pos => {
-          const tk = document.createElement('span');
-          tk.className = 'fx-pv-tick';
-          tk.style.left = 'calc(10px + (100% - 20px) * ' + pos.toFixed(4) + ')';
-          ticksWrap.append(tk);
-          return tk;
-        });
-        const knob = document.createElement('span');
-        knob.className = 'fx-pv-knob';
-        track.append(canvas, ticksWrap, knob);
-
-        let downX = 0;
-        let downPct = targetPct;
-        let moved = false;
-        let activePointer = null;
-        track.addEventListener('pointerdown', event => {
-          if (event.button !== 0) return;
-          event.preventDefault();
-          activePointer = event.pointerId;
-          track.setPointerCapture?.(event.pointerId);
-          dragging = true;
-          moved = false;
-          downX = event.clientX;
-          downPct = pctFromClientX(track, event.clientX);
-          track.dataset.dragging = 'true';
-          if (selectedId !== r.id) selectRow(r.id, false);
-        });
-        track.addEventListener('pointermove', event => {
-          if (activePointer !== event.pointerId) return;
-          if (!moved && Math.abs(event.clientX - downX) > 3) moved = true;
-          if (!moved) return;
-          const p = pctFromClientX(track, event.clientX);
-          targetPct = p;
-          smoothPct = p;
-          smoothEnergy = energyForPct(p);
-          if (isReduced()) paintOnce(performance.now());
-        });
-        const endDrag = event => {
-          if (activePointer !== event.pointerId) return;
-          activePointer = null;
-          dragging = false;
-          delete track.dataset.dragging;
-          const rawPct = moved ? smoothPct : downPct;
-          if (event.type === 'pointerup') {
-            targetPct = Math.round(rawPct * 3) / 3;
-          }
-          if (isReduced()) {
-            smoothPct = targetPct;
-            smoothEnergy = energyForPct(targetPct);
-            paintOnce(performance.now());
-          }
-        };
-        track.addEventListener('pointerup', endDrag);
-        track.addEventListener('pointercancel', endDrag);
-        track.addEventListener('keydown', event => {
-          const curIdx = Math.max(0, Math.min(3, Math.round(targetPct * 3)));
-          let nextIdx = curIdx;
-          if (event.key === 'ArrowRight' || event.key === 'ArrowUp') nextIdx = Math.min(3, curIdx + 1);
-          else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') nextIdx = Math.max(0, curIdx - 1);
-          else if (event.key === 'Home') nextIdx = 0;
-          else if (event.key === 'End') nextIdx = 3;
-          else return;
-          event.preventDefault();
-          targetPct = TICK_STOPS[nextIdx];
-          if (isReduced()) {
-            smoothPct = targetPct;
-            smoothEnergy = energyForPct(targetPct);
-            paintOnce(performance.now());
-          }
-        });
-
-        row.append(nameBtn, track);
-        rowsHost.append(row);
-        rowNodes[r.id] = { row, nameBtn, dot, track, canvas, ticksWrap, ticks, knob };
-      }
-
-      stageBtn.addEventListener('click', () => {
-        orchOn = !orchOn;
-        orchFrom = orchAnimP;
-        orchStart = performance.now();
-        syncDomMeta();
-        if (isReduced()) {
-          orchAnimP = orchOn ? 1 : 0;
-          orchStart = 0;
-          paintOnce(performance.now());
-        }
-      });
-
-      const syncPreviewVisibility = () => {
-        if (isSidebarVisible()) start();
-        else stop();
-      };
-      window.addEventListener('resize', syncPreviewVisibility);
-      document.addEventListener('visibilitychange', syncPreviewVisibility);
-
-      return {
-        setActive(next) {
-          const flag = next && prefs.modelEffortPicker === true;
-          previewCard.inert = prefs.modelEffortPicker !== true;
-          if (next && !flag) paintOnce(performance.now());
-          if (flag === active) return;
-          active = flag;
-          if (active) start();
-          else stop();
-        },
-        syncPrefs(nextPrefs) {
-          const sig = JSON.stringify([
-            nextPrefs.effortMotion,
-            nextPrefs.effortTheme,
-            nextPrefs.geminiTheme,
-            nextPrefs.claudeTheme,
-            nextPrefs.codexTheme,
-            nextPrefs.orchestratorMode,
-            nextPrefs.orchestrator3dStyle,
-          ]);
-          const changed = fxPrefsSig !== '' && fxPrefsSig !== sig;
-          fxPrefsSig = sig;
-          syncDomMeta();
-          if (active && changed) replayOrch();
-          if (active && isReduced()) paintOnce(performance.now());
-        },
-      };
-    })();
     document.getElementById('row-cached').addEventListener('mouseenter', () => {
       if (lastData) document.getElementById('row-cached').title = presentation.cacheTooltip(lastData, labels, Date.now(), prefs);
     });
@@ -2978,14 +2202,11 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       sidebarTabs.setAttribute('aria-label', settingsLabels.sidebarNavigation);
       document.getElementById('sidebar-tab-stats').textContent = settingsLabels.sidebarStats;
       document.getElementById('sidebar-tab-settings').textContent = settingsLabels.sidebarSettings;
-      document.getElementById('sidebar-tab-fx').textContent = settingsLabels.sidebarFx;
       document.getElementById('sidebar-stats').lang = document.body.dataset.language;
       document.getElementById('sidebar-settings').lang = prefs.settingsLanguage;
-      fxSection.lang = prefs.settingsLanguage;
-      fxSection.dataset.nativeCapsule = String(prefs.modelEffortPicker !== true);
       for (const select of document.querySelectorAll('.settings select[name]')) select.value = prefs[select.name];
       for (const checkbox of document.querySelectorAll('.settings input[type="checkbox"][name]')) {
-        const checked = (prefs[checkbox.name] === true) !== (checkbox.name === 'modelEffortPicker');
+        const checked = prefs[checkbox.name] === true;
         checkbox.checked = checked;
         const card = checkbox.closest('[data-setting-card]');
         if (card) card.dataset.checked = String(checked);
@@ -3098,11 +2319,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       const launchInfoTrPct = Number.isFinite(Number(prefs.launchInfoTransparency)) ? Number(prefs.launchInfoTransparency) : 40;
       const launchInfoTrVal = document.getElementById('launch-info-transparency-val');
       if (launchInfoTrVal) launchInfoTrVal.textContent = launchInfoTrPct + '%';
-      const petOptions = document.getElementById('setting-pet-options');
-      if (petOptions) petOptions.hidden = prefs.inputPet !== true;
-      const petCustom = document.getElementById('setting-pet-custom');
-      if (petCustom) petCustom.hidden = prefs.inputPetKind !== 'custom';
-      for (const button of document.querySelectorAll('[data-pet-remove]')) button.hidden = !(prefs.inputPetImages || []).includes(button.dataset.petRemove);
       const launchOptions = document.getElementById('setting-launch-options');
       if (launchOptions) launchOptions.hidden = prefs.launchPanel !== true;
       const launchInfoRow = document.querySelector('[data-setting-card="launchInfoWidth"]');
@@ -3155,41 +2371,10 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       if (launchCropBtn) launchCropBtn.hidden = !prefs.launchWallpaper || prefs.launchWallpaper === 'none' || activeGalleryItem?.kind === 'html';
       renderLaunchGallery();
       if (prefs.launchPanel === true && !launchGalleryLoaded && typeof postApi === 'function') void loadLaunchGallery();
-      const bgOptions = document.getElementById('setting-bg-wallpaper-options');
-      if (bgOptions) bgOptions.hidden = prefs.bgWallpaperEnabled !== true;
-      const bgNote = document.getElementById('setting-bg-wallpaper-note');
-      if (bgNote) bgNote.hidden = bgNote.dataset.error !== 'true';
-      const bgCropBtn = document.getElementById('setting-bg-wallpaper-crop');
-      if (bgCropBtn) bgCropBtn.hidden = !prefs.bgWallpaper || prefs.bgWallpaper === 'none';
-      const innerPct = Number.isFinite(Number(prefs.bgInnerOpacity)) ? Number(prefs.bgInnerOpacity) : 20;
-      const outerPct = Number.isFinite(Number(prefs.bgOuterOpacity)) ? Number(prefs.bgOuterOpacity) : 35;
-      const blurPx = Number.isFinite(Number(prefs.bgBlur)) ? Number(prefs.bgBlur) : 0;
-      const bgInnerVal = document.getElementById('bg-inner-opacity-val');
-      if (bgInnerVal) bgInnerVal.textContent = innerPct + '%';
-      const bgOuterVal = document.getElementById('bg-outer-opacity-val');
-      if (bgOuterVal) bgOuterVal.textContent = outerPct + '%';
-      const bgBlurVal = document.getElementById('bg-blur-val');
-      if (bgBlurVal) bgBlurVal.textContent = blurPx + 'px';
-      const activeBgPreset = innerPct > 0 && outerPct === 0 ? 'inner'
-        : (innerPct === 0 && outerPct > 0 ? 'outer'
-        : (innerPct > 0 && outerPct > 0 ? 'all' : ''));
-      for (const btn of document.querySelectorAll('[data-bg-preset]')) {
-        btn.dataset.active = String(btn.dataset.bgPreset === activeBgPreset);
-      }
-      renderBgGallery();
-      if (prefs.bgWallpaperEnabled === true && !bgGalleryLoaded && typeof postApi === 'function') void loadBgGallery();
       const speedCard = document.querySelector('[data-setting-card="showSpeed"]');
       if (speedCard) speedCard.dataset.speedFx = String(prefs.showSpeed !== false && prefs.speedAnimation === true);
       const speedAnimCard = document.querySelector('[data-setting-card="speedAnimation"]');
       if (speedAnimCard) speedAnimCard.dataset.parentOff = String(prefs.showSpeed === false);
-      const modelPickerCard = fxSection.querySelector('.setting-model-card');
-      if (modelPickerCard) {
-        modelPickerCard.dataset.hideModelTags = String(prefs.hideModelTags === true);
-        modelPickerCard.dataset.hideDefaultEffort = String(prefs.hideDefaultEffort === true);
-        modelPickerCard.dataset.showModelDots = String(prefs.showModelDots !== false);
-        modelPickerCard.dataset.effortBar = String(prefs.showEffortBar === true);
-      }
-      renderModelList();
       for (const card of document.querySelectorAll('.setting-option-card')) card.dataset.layout = prefs[card.dataset.layoutKey] === 'rows' ? 'rows' : 'columns';
       const contextPreview = document.querySelector('[data-preview-group="context"]');
       if (contextPreview) {
@@ -3199,16 +2384,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       renderFields();
       const turnPreview = document.querySelector('[data-preview-group="turn"]');
       if (turnPreview) turnPreview.dataset.open = String(prefs.showTurnMetrics !== false);
-      const fxGeminiCard = document.getElementById('fx-gemini-card');
-      if (fxGeminiCard) fxGeminiCard.hidden = !(prefs.effortTheme === 'auto' || prefs.effortTheme === 'gemini');
-      const fxClaudeCard = document.getElementById('fx-claude-card');
-      if (fxClaudeCard) fxClaudeCard.hidden = !(prefs.effortTheme === 'auto' || prefs.effortTheme === 'claude');
-      const fxSliderThemes = document.getElementById('fx-slider-themes-card');
-      if (fxSliderThemes) fxSliderThemes.hidden = prefs.effortTheme === 'codex';
-      const fxOrchCustom3dCard = document.getElementById('fx-orch-custom3d-card');
-      if (fxOrchCustom3dCard) fxOrchCustom3dCard.hidden = prefs.orchestratorMode !== 'custom3d';
-      fxPreview.syncPrefs(prefs);
-      fxPreview.setActive(sidebarView === 'fx');
       updateControlState();
       for (const swatch of document.querySelectorAll('[data-pick-setting]')) {
         const active = String(prefs[swatch.dataset.pickSetting] === swatch.dataset.pickValue);
@@ -3464,7 +2639,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
           if (Number.isFinite(picked) && picked !== prefs[select.name]) void saveSettings({ [select.name]: picked });
           return;
         }
-        const value = select.type === 'checkbox' ? select.checked !== (select.name === 'modelEffortPicker') : select.value;
+        const value = select.type === 'checkbox' ? select.checked : select.value;
         const patch = { [select.name]: value };
         if (select.name === 'showSpeed' && !value) patch.speedAnimation = false;
         if (select.name === 'showUsageActivity' || select.name === 'showModelUsage') {
@@ -3612,136 +2787,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         .then(([dataUrl, thumb]) => postLaunchWallpaper({ action: 'add', dataUrl, thumb, name: file.name }, true), () => showLaunchError('launchWallpaperUnreadable'));
     });
 
-    // Background wallpaper gallery: separate image-only gallery (PNG/JPG/WebP/GIF) with independent inner/outer veils.
-    const bgFile = document.getElementById('setting-bg-wallpaper-file');
-    const bgNoteEl = document.getElementById('setting-bg-wallpaper-note');
-    const bgGridEl = document.getElementById('bg-wallpaper-grid');
-    var bgGalleryItems;
-    if (!Array.isArray(bgGalleryItems)) bgGalleryItems = [];
-    var bgGalleryLoaded;
-    const showBgError = key => {
-      if (!bgNoteEl) return;
-      bgNoteEl.dataset.error = 'true';
-      bgNoteEl.textContent = settingsLabels[key] || key;
-      bgNoteEl.title = bgNoteEl.textContent;
-      bgNoteEl.hidden = false;
-    };
-    const clearBgError = () => {
-      if (!bgNoteEl) return;
-      delete bgNoteEl.dataset.error;
-      bgNoteEl.hidden = true;
-    };
-    function renderBgGallery() {
-      const gridEl = document.getElementById('bg-wallpaper-grid');
-      const itemsList = Array.isArray(bgGalleryItems) ? bgGalleryItems : [];
-      if (!gridEl) return;
-      if (!itemsList.length) {
-        gridEl.hidden = true;
-        gridEl.innerHTML = '';
-        return;
-      }
-      gridEl.hidden = false;
-      const activeId = prefs.bgWallpaper || 'none';
-      const noneLabel = escWp(settingsLabels.launchWallpaperNone || 'None');
-      const removeLabel = escWp(settingsLabels.launchWallpaperRemove || 'Remove');
-      let html = '<button type="button" class="pv-wp-tile is-none' + (activeId === 'none' ? ' active' : '') + '" data-bg-wp-select="none">' + noneLabel + '</button>';
-      for (const item of itemsList) {
-        const isActive = item.id === activeId;
-        const safeId = escWp(item.id);
-        const safeName = escWp(item.name || item.id);
-        const body = item.thumb
-          ? '<img class="pv-wp-thumb" src="' + item.thumb + '" alt="' + safeName + '" />'
-          : '<span class="pv-wp-name">' + safeName + '</span>';
-        html += '<div class="pv-wp-tile' + (isActive ? ' active' : '') + '" role="button" tabindex="0" title="' + safeName + '" data-bg-wp-select="' + safeId + '">'
-          + body
-          + '<button type="button" class="pv-wp-del" data-bg-wp-remove="' + safeId + '" aria-label="' + removeLabel + '">×</button>'
-          + '</div>';
-      }
-      gridEl.innerHTML = html;
-      const bgCropBtn = document.getElementById('setting-bg-wallpaper-crop');
-      const activeItem = itemsList.find(item => item.id === activeId);
-      if (bgCropBtn) bgCropBtn.hidden = activeId === 'none' || !activeItem;
-    }
-    async function loadBgGallery() {
-      bgGalleryLoaded = true;
-      try {
-        const res = await postApi('/api/bg-wallpaper', { action: 'list' });
-        const data = await res?.json();
-        if (Array.isArray(data?.items)) {
-          bgGalleryItems = data.items;
-          renderBgGallery();
-        }
-      } catch { bgGalleryLoaded = false; }
-    }
-    if (prefs.bgWallpaperEnabled === true && !bgGalleryLoaded) void loadBgGallery();
-    async function postBgWallpaper(body, openCropAfter = false) {
-      try {
-        const res = await postApi('/api/bg-wallpaper', body);
-        const data = await res?.json();
-        if (!res?.ok || data?.error) {
-          const errKey = data?.error === 'limit' ? 'launchWallpaperLimit' : (data?.error === 'size' || data?.error === 'type' ? 'launchWallpaperUnreadable' : 'launchWallpaperFailed');
-          showBgError(errKey);
-          return;
-        }
-        clearBgError();
-        if (Array.isArray(data.items)) {
-          bgGalleryItems = data.items;
-          bgGalleryLoaded = true;
-        }
-        applySettings(data, true);
-        if (openCropAfter && body?.dataUrl && data?.item?.id) openCropModal(body.dataUrl, data.item.id, 'bg');
-      } catch { showBgError('launchWallpaperFailed'); }
-    }
-    bgGridEl?.addEventListener('click', event => {
-      const del = event.target.closest?.('[data-bg-wp-remove]');
-      if (del) {
-        event.stopPropagation();
-        void postBgWallpaper({ action: 'remove', id: del.dataset.bgWpRemove });
-        return;
-      }
-      const tile = event.target.closest?.('[data-bg-wp-select]');
-      if (tile) void postBgWallpaper({ action: 'select', id: tile.dataset.bgWpSelect });
-    });
-    bgGridEl?.addEventListener('keydown', event => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      const tile = event.target.closest?.('[data-bg-wp-select]');
-      if (!tile || event.target.closest?.('[data-bg-wp-remove]')) return;
-      event.preventDefault();
-      void postBgWallpaper({ action: 'select', id: tile.dataset.bgWpSelect });
-    });
-    bgFile?.addEventListener('change', () => {
-      const file = bgFile.files?.[0];
-      bgFile.value = '';
-      if (!file) return;
-      const isHtmlFile = /\\.html?$/i.test(file.name || '') || file.type === 'text/html';
-      const allowedBgTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
-      if (isHtmlFile || !allowedBgTypes.includes(String(file.type || '').toLowerCase())) {
-        showBgError('launchWallpaperUnreadable');
-        return;
-      }
-      const keepOriginal = (file.type === 'image/gif' && file.size <= 8 * 1024 * 1024)
-        || ((file.type === 'image/png' || file.type === 'image/webp') && file.size <= 6 * 1024 * 1024);
-      const readData = keepOriginal ? readAsDataUrl(file) : shrinkWallpaper(file, 2560);
-      const readThumb = shrinkWallpaper(file, 200).catch(() => '');
-      void Promise.all([readData, readThumb])
-        .then(([dataUrl, thumb]) => postBgWallpaper({ action: 'add', dataUrl, thumb, name: file.name }, true), () => showBgError('launchWallpaperUnreadable'));
-    });
-    for (const btn of document.querySelectorAll('[data-bg-preset]')) {
-      btn.addEventListener('click', () => {
-        const preset = btn.dataset.bgPreset;
-        if (preset === 'inner') void saveSettings({ bgInnerOpacity: 25, bgOuterOpacity: 0 });
-        else if (preset === 'outer') void saveSettings({ bgInnerOpacity: 0, bgOuterOpacity: 35 });
-        else void saveSettings({ bgInnerOpacity: 20, bgOuterOpacity: 35 });
-      });
-    }
-    const bgLiveReadout = (name, id, suffix) => {
-      const el = document.querySelector('#setting-bg-wallpaper-options input[name="' + name + '"]');
-      const out = document.getElementById(id);
-      el?.addEventListener('input', () => { if (out) out.textContent = el.value + suffix; });
-    };
-    bgLiveReadout('bgInnerOpacity', 'bg-inner-opacity-val', '%');
-    bgLiveReadout('bgOuterOpacity', 'bg-outer-opacity-val', '%');
-    bgLiveReadout('bgBlur', 'bg-blur-val', 'px');
     const panelTrSlider = document.getElementById('setting-panel-transparency');
     const panelTrOut = document.getElementById('panel-transparency-val');
     panelTrSlider?.addEventListener('input', () => { if (panelTrOut) panelTrOut.textContent = panelTrSlider.value + '%'; });
@@ -3913,7 +2958,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     const cropSafe = document.getElementById('launch-crop-safe');
     const cropZoom = document.getElementById('launch-crop-zoom');
     const cropPct = document.getElementById('launch-crop-pct');
-    let cropState = { target: 'launch', id: '', fx: 50, fy: 20, zoom: 100, natW: 16, natH: 9, dragging: false, startX: 0, startY: 0, startFx: 50, startFy: 20 };
+    let cropState = { id: '', fx: 50, fy: 20, zoom: 100, natW: 16, natH: 9, dragging: false, startX: 0, startY: 0, startFx: 50, startFy: 20 };
     function updateCropPreview() {
       if (!cropPic) return;
       const z = cropState.zoom / 100;
@@ -3923,52 +2968,41 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       if (cropZoom) cropZoom.value = String(Math.round(cropState.zoom));
       if (cropPct) cropPct.textContent = Math.round(cropState.zoom) + '%';
     }
-    function openCropModal(dataUrl, id = '', target = 'launch') {
+    function openCropModal(dataUrl, id = '') {
       if (!cropModal || !cropFrame || !cropPic || !dataUrl) return;
-      cropState.target = target === 'bg' ? 'bg' : 'launch';
-      if (cropState.target === 'bg') {
-        cropFrame.style.aspectRatio = '1.600';
-        cropFrame.style.width = '100%';
-        if (cropSafe) cropSafe.hidden = true;
-        cropState.id = id || prefs.bgWallpaper || '';
-        cropState.fx = Number.isFinite(prefs.bgFocusX) ? prefs.bgFocusX : 50;
-        cropState.fy = Number.isFinite(prefs.bgFocusY) ? prefs.bgFocusY : 50;
-        cropState.zoom = Number.isFinite(prefs.bgImageZoom) ? prefs.bgImageZoom : 100;
-      } else {
-        const cardW = Number(prefs.launchPanelWidth) || 780;
-        const cardH = Number(prefs.launchPanelHeight) || 380;
-        const infoShare = (Number(prefs.launchInfoWidth) || 60) / 100;
-        const imgShare = 1 - infoShare;
-        const isOverlay = prefs.launchStyle !== 'split';
-        const layout = prefs.launchLayout || 'bottom-right';
-        const arr = prefs.launchArrangement || 'horizontal-fill';
-        const isLeft = layout === 'top-left' || layout === 'bottom-left';
-        const isTop = layout === 'top-left' || layout === 'top-right';
-        let aspect = cardW / cardH;
-        if (!isOverlay) {
-          aspect = arr === 'horizontal-fill' ? (cardW / Math.max(150, cardH * 0.45)) : ((cardW * imgShare) / cardH);
-        }
-        cropFrame.style.aspectRatio = aspect.toFixed(3);
-        cropFrame.style.width = aspect < 1 ? Math.round(Math.min(330, 240 * aspect)) + 'px' : '100%';
-        if (cropSafe) {
-          if (isOverlay) {
-            cropSafe.hidden = false;
-            if (arr === 'horizontal-fill') {
-              cropSafe.style.cssText = isTop ? 'left:8px;right:8px;top:8px;height:38%;bottom:auto;width:auto' : 'left:8px;right:8px;bottom:8px;height:38%;top:auto;width:auto';
-            } else if (arr === 'horizontal-compact') {
-              cropSafe.style.cssText = (isLeft ? 'left:8px;right:auto;' : 'right:8px;left:auto;') + (isTop ? 'top:8px;bottom:auto;' : 'bottom:8px;top:auto;') + 'width:62%;height:36%';
-            } else {
-              cropSafe.style.cssText = (isLeft ? 'left:8px;right:auto;' : 'right:8px;left:auto;') + (isTop ? 'top:8px;bottom:auto;' : 'bottom:8px;top:auto;') + 'width:' + Math.round(infoShare * 92) + '%;height:56%';
-            }
-          } else {
-            cropSafe.hidden = true;
-          }
-        }
-        cropState.id = id || prefs.launchWallpaper || '';
-        cropState.fx = Number.isFinite(prefs.launchFocusX) ? prefs.launchFocusX : 50;
-        cropState.fy = Number.isFinite(prefs.launchFocusY) ? prefs.launchFocusY : 20;
-        cropState.zoom = Number.isFinite(prefs.launchImageZoom) ? prefs.launchImageZoom : 100;
+      const cardW = Number(prefs.launchPanelWidth) || 780;
+      const cardH = Number(prefs.launchPanelHeight) || 380;
+      const infoShare = (Number(prefs.launchInfoWidth) || 60) / 100;
+      const imgShare = 1 - infoShare;
+      const isOverlay = prefs.launchStyle !== 'split';
+      const layout = prefs.launchLayout || 'bottom-right';
+      const arr = prefs.launchArrangement || 'horizontal-fill';
+      const isLeft = layout === 'top-left' || layout === 'bottom-left';
+      const isTop = layout === 'top-left' || layout === 'top-right';
+      let aspect = cardW / cardH;
+      if (!isOverlay) {
+        aspect = arr === 'horizontal-fill' ? (cardW / Math.max(150, cardH * 0.45)) : ((cardW * imgShare) / cardH);
       }
+      cropFrame.style.aspectRatio = aspect.toFixed(3);
+      cropFrame.style.width = aspect < 1 ? Math.round(Math.min(330, 240 * aspect)) + 'px' : '100%';
+      if (cropSafe) {
+        if (isOverlay) {
+          cropSafe.hidden = false;
+          if (arr === 'horizontal-fill') {
+            cropSafe.style.cssText = isTop ? 'left:8px;right:8px;top:8px;height:38%;bottom:auto;width:auto' : 'left:8px;right:8px;bottom:8px;height:38%;top:auto;width:auto';
+          } else if (arr === 'horizontal-compact') {
+            cropSafe.style.cssText = (isLeft ? 'left:8px;right:auto;' : 'right:8px;left:auto;') + (isTop ? 'top:8px;bottom:auto;' : 'bottom:8px;top:auto;') + 'width:62%;height:36%';
+          } else {
+            cropSafe.style.cssText = (isLeft ? 'left:8px;right:auto;' : 'right:8px;left:auto;') + (isTop ? 'top:8px;bottom:auto;' : 'bottom:8px;top:auto;') + 'width:' + Math.round(infoShare * 92) + '%;height:56%';
+          }
+        } else {
+          cropSafe.hidden = true;
+        }
+      }
+      cropState.id = id || prefs.launchWallpaper || '';
+      cropState.fx = Number.isFinite(prefs.launchFocusX) ? prefs.launchFocusX : 50;
+      cropState.fy = Number.isFinite(prefs.launchFocusY) ? prefs.launchFocusY : 20;
+      cropState.zoom = Number.isFinite(prefs.launchImageZoom) ? prefs.launchImageZoom : 100;
       cropPic.style.backgroundImage = 'url(' + dataUrl + ')';
       const probe = new Image();
       probe.onload = () => { cropState.natW = probe.naturalWidth || 16; cropState.natH = probe.naturalHeight || 9; };
@@ -3981,14 +3015,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       try {
         const res = await postApi('/api/launch-wallpaper', { action: 'read' });
         const data = await res?.json();
-        if (data?.dataUrl && data?.kind === 'image') openCropModal(data.dataUrl, data.id, 'launch');
-      } catch {}
-    });
-    document.getElementById('setting-bg-wallpaper-crop')?.addEventListener('click', async () => {
-      try {
-        const res = await postApi('/api/bg-wallpaper', { action: 'read' });
-        const data = await res?.json();
-        if (data?.dataUrl && data?.kind === 'image') openCropModal(data.dataUrl, data.id, 'bg');
+        if (data?.dataUrl && data?.kind === 'image') openCropModal(data.dataUrl, data.id);
       } catch {}
     });
     cropFrame?.addEventListener('pointerdown', event => {
@@ -4030,7 +3057,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       updateCropPreview();
     });
     document.getElementById('launch-crop-reset')?.addEventListener('click', () => {
-      cropState.fx = 50; cropState.fy = cropState.target === 'bg' ? 50 : 20; cropState.zoom = 100;
+      cropState.fx = 50; cropState.fy = 20; cropState.zoom = 100;
       updateCropPreview();
     });
     document.getElementById('launch-crop-cancel')?.addEventListener('click', closeCropModal);
@@ -4038,8 +3065,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     document.addEventListener('keydown', event => { if (event.key === 'Escape' && cropModal && cropModal.hidden === false) { event.preventDefault?.(); event.stopImmediatePropagation?.(); closeCropModal(); } });
     document.getElementById('launch-crop-save')?.addEventListener('click', () => {
       closeCropModal();
-      const post = cropState.target === 'bg' ? postBgWallpaper : postLaunchWallpaper;
-      void post({
+      void postLaunchWallpaper({
         action: 'crop',
         id: cropState.id,
         focusX: Math.round(cropState.fx),
@@ -4065,83 +3091,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         }
         return canvas.toDataURL('image/png');
       } finally { bitmap.close?.(); }
-    }
-    // Pet pictures: small animated files are sent untouched so they keep playing; anything else is
-    // scaled to 256px and saved as WebP.
-    async function postPetImage(state, body) {
-      const note = document.querySelector('[data-pet-state="' + state + '"] .pv-launch-note');
-      const fail = key => { if (note) { note.dataset.error = 'true'; note.textContent = settingsLabels[key] || key; note.title = note.textContent; note.hidden = false; } };
-      try {
-        const res = await postApi('/api/pet-image', { state, ...body });
-        const data = await res.json();
-        if (!res.ok || data.error) { fail(data.error === 'size' || data.error === 'type' ? 'launchWallpaperUnreadable' : 'launchWallpaperFailed'); return; }
-        if (note) { delete note.dataset.error; note.hidden = true; }
-        applySettings(data, true);
-      } catch { fail('launchWallpaperFailed'); }
-    }
-    const readAsDataUrl = file => new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result || '')); reader.onerror = reject; reader.readAsDataURL(file); });
-    for (const input of document.querySelectorAll('[data-pet-file]')) {
-      input.addEventListener('change', () => {
-        const file = input.files?.[0];
-        input.value = '';
-        if (!file) return;
-        const state = input.dataset.petFile;
-        const keep = ['image/gif', 'image/png', 'image/webp'].includes(file.type) && file.size <= 1.5 * 1024 * 1024;
-        void (keep ? readAsDataUrl(file) : shrinkWallpaper(file, 256)).then(dataUrl => postPetImage(state, { dataUrl }),
-          () => postPetImage(state, { dataUrl: '' }));
-      });
-    }
-    for (const button of document.querySelectorAll('[data-pet-remove]')) button.addEventListener('click', () => void postPetImage(button.dataset.petRemove, { remove: true }));
-    var modelListSig = '';
-    function formatModelListName(name) {
-      const short = String(name || '').replace(/^(?:Gemini|Claude)\\s+/i, '').trim();
-      return short || String(name || '');
-    }
-    function renderModelList() {
-      const box = document.getElementById('setting-model-list');
-      if (!box) return;
-      box.hidden = prefs.customizeModelList !== true;
-      const hidden = Array.isArray(prefs.hiddenModels) ? prefs.hiddenModels : [];
-      const all = [...new Set(lastData?.availableModels || [])];
-      const emptyLabel = settingsLabels?.modelPickerEmpty || 'Enable the footer capsule and open an existing conversation to list its models.';
-      const sig = JSON.stringify([all, hidden, emptyLabel]);
-      if (sig === modelListSig) return;
-      modelListSig = sig;
-      box.replaceChildren();
-      if (!all.length) {
-        const note = document.createElement('div');
-        note.className = 'pv-model-empty';
-        note.textContent = emptyLabel;
-        box.append(note);
-        return;
-      }
-      const hiddenSet = new Set(hidden);
-      for (const name of all) {
-        const active = !hiddenSet.has(name);
-        const short = formatModelListName(name);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.disabled = savingSettings || prefs.modelEffortPicker !== true;
-        btn.className = 'pv-swatch pv-model-item';
-        btn.dataset.modelToggle = name;
-        btn.dataset.active = String(active);
-        btn.setAttribute('aria-pressed', String(active));
-        btn.textContent = short;
-        if (short !== name) btn.title = name;
-        box.append(btn);
-      }
-    }
-    const modelListEl = document.getElementById('setting-model-list');
-    if (modelListEl) {
-      modelListEl.addEventListener('click', event => {
-        const btn = event.target.closest('button[data-model-toggle]');
-        if (!btn || btn.disabled) return;
-        const name = btn.dataset.modelToggle;
-        const cur = new Set(Array.isArray(prefs.hiddenModels) ? prefs.hiddenModels : []);
-        if (cur.has(name)) cur.delete(name);
-        else cur.add(name);
-        void saveSettings({ hiddenModels: [...cur] });
-      });
     }
     const fieldEditor = document.querySelector('[data-field-editor]');
     const FIELD_KEYS = { label: 'columnLabel', value: 'columnValue', percent: 'columnPercent' };
@@ -4436,8 +3385,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         if (!savingSettings && requestedSettingsEpoch === settingsEpoch && JSON.stringify(nextPrefs) !== prefsSig) {
           applySettings(nextPrefs);
         } else {
-          // The settings tab still needs the model catalog and health updates.
-          renderModelList();
           if (sidebarView === 'stats') replayStats();
           renderHealthNotice();
           renderSshBridgeStatus();
@@ -4719,14 +3666,13 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     }
 
     function updateControlState() {
-      for (const control of document.querySelectorAll('.settings select, .settings input, .settings button:not(.setting-help-dot):not([data-fx-preview])')) {
+      for (const control of document.querySelectorAll('.settings select, .settings input, .settings button:not(.setting-help-dot)')) {
         const optionCard = control.closest('.setting-option-card');
         const thresholdCard = control.closest('.setting-threshold-card');
         const detailPop = control.closest('.pv-detail-pop');
         const parentDisabled = (control.name === 'speedAnimation' && prefs.showSpeed === false)
           || (control.name === 'showAvgTps' && prefs.showRequestMetrics === false)
           || (control.name === 'launchModelsStyle' && prefs.launchShowModels === false)
-          || (prefs.modelEffortPicker !== true && control.name !== 'modelEffortPicker' && fxSection.contains(control))
           || (!!optionCard && !control.closest('.setting-head > .setting-check, .setting-pair-item') && optionCard.dataset.checked === 'false')
           || (!!thresholdCard && !control.closest('.setting-head > .setting-check, .setting-pair-item') && thresholdCard.dataset.checked === 'false')
           || (!!detailPop && detailPop.dataset.open === 'false');

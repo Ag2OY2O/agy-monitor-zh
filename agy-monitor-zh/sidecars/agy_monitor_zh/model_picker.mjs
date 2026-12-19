@@ -215,15 +215,8 @@ export function readPickerState(trigger) {
   };
 }
 
-export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooterLeft, settingsLabels = labels) {
+export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooterLeft) {
   const enabled = typeof prefsOrEnabled === 'boolean' ? prefsOrEnabled : prefsOrEnabled?.modelEffortPicker === true;
-  const hideTags = typeof prefsOrEnabled === 'object' ? prefsOrEnabled?.hideModelTags === true : false;
-  const hideDefaultEffort = typeof prefsOrEnabled === 'object' ? prefsOrEnabled?.hideDefaultEffort === true : false;
-  const showModelDots = typeof prefsOrEnabled === 'object' ? prefsOrEnabled?.showModelDots !== false : true;
-  const effortCaption = prefsOrEnabled?.showEffortBar === true ? (labels?.effortLevel || 'Effort level') : '';
-  const effortOptions = effortCaption ? settingsLabels?.effortBarOptions : null;
-  const customizeList = typeof prefsOrEnabled === 'object' ? prefsOrEnabled?.customizeModelList === true : false;
-  const hiddenList = customizeList && Array.isArray(prefsOrEnabled?.hiddenModels) ? prefsOrEnabled.hiddenModels : [];
   const previous = root._modelPicker;
   if (!enabled && !previous) return;
   const trigger = enabled && footer.querySelector('button[data-testid="model-selector-trigger"]');
@@ -242,13 +235,12 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
   if (!state) return;
 
   const resolveCaption = src => (typeof src === 'string' ? src : src?.modelEffortPicker) || 'Enhanced model capsule';
+  const resolveEffortCaption = src => (typeof src === 'object' && src?.effortLevel) || 'Effort level';
   const resolveUnconfirmed = src => (typeof src === 'object' && src?.modelPickerUnconfirmed) ||
     (document.documentElement.lang.startsWith('zh') ? '尚未确认切换，请查看原生菜单。' : 'Selection unconfirmed. Check the native menu.');
 
-  const hoverModelMenu = typeof prefsOrEnabled === 'object' ? prefsOrEnabled?.hoverModelMenu === true : false;
   if (root._modelPicker) {
-    root._modelPicker.setConfig(hiddenList, hideTags, hideDefaultEffort, effortCaption, effortOptions, showModelDots, hoverModelMenu);
-    root._modelPicker.refresh(state, resolveCaption(labels), resolveUnconfirmed(labels));
+    root._modelPicker.refresh(state, resolveCaption(labels), resolveUnconfirmed(labels), resolveEffortCaption(labels));
     return;
   }
 
@@ -256,6 +248,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
   const SVG_CHECK = '<svg class="dk-mp-check" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg>';
   const SVG_CHEV = '<svg class="dk-mp-chev" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"/></svg>';
   const SVG_DOWN = '<svg class="dk-mp-down" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-357.85L253.85-584L296-626.15l184,184l184-184L706.15-584L480-357.85Z"/></svg>';
+  const SVG_GRAVITY = '<svg class="dk-mp-orch-ico" data-orch-icon="gravity" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="2.05" fill="currentColor" stroke="none"/><path d="M3.4 4.8A5.6 5.6 0 0 1 11.2 3.4"/><circle cx="11.6" cy="3.8" r="1.1" fill="currentColor" stroke="none"/><path d="M12.6 11.2A5.6 5.6 0 0 1 4.8 12.6"/><circle cx="4.4" cy="12.2" r="1.1" fill="currentColor" stroke="none"/></svg>';
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -264,24 +257,15 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
   const panel = document.createElement('div');
   panel.className = 'dk-model-options';
   panel.popover = 'auto';
-  panel.setAttribute('role', 'menu');
+  panel.dataset.effortMode = 'true';
+  panel.setAttribute('role', 'dialog');
   const options = document.createElement('div');
   options.className = 'dk-model-list';
+  options.setAttribute('role', 'menu');
   let effortBar = null;
-  const orchestratorControl = mountOrchestratorSwitch(
-    () => void commitSelection(null, 'switch'),
-    (x, y, target, tab = 'orch') => effortBar?.openSettings?.(x, y, target, tab),
-  );
+  const orchestratorControl = mountOrchestratorSwitch(() => void commitSelection(null, 'switch'));
   const status = document.createElement('div');
   status.setAttribute('role', 'status');
-  const sub = document.createElement('div');
-  sub.className = 'dk-model-sub';
-  sub.popover = 'manual';
-  sub.setAttribute('role', 'menu');
-  const tiers = document.createElement('div');
-  tiers.className = 'dk-model-tiers';
-  tiers.popover = 'manual';
-  tiers.setAttribute('role', 'menu');
   const tip = document.createElement('div');
   tip.className = 'dk-model-tip';
   tip.popover = 'manual';
@@ -289,39 +273,28 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
   const agentSlot = document.createElement('div');
   agentSlot.className = 'dk-agent-slot';
   agentSlot.hidden = true;
-  panel.append(agentSlot, options, orchestratorControl.element, status, sub, tiers, tip);
+  panel.append(agentSlot, options, orchestratorControl.element, status, tip);
   root.prepend(button, panel);
   button.popoverTargetElement = panel;
+  button.setAttribute('aria-haspopup', 'dialog');
 
   const tierOrder = { off: 0, minimal: 1, low: 2, medium: 3, high: 4, xhigh: 5, extra: 6, max: 7 };
   const tierRe = /^(.*?)\s*\((off|low|medium|high|extra|xhigh|max|minimal)(?:\s+thinking)?\)$/i;
   const displayTier = tier => tier?.toLowerCase() === 'xhigh' ? 'Extra High' : tier;
-  const plannerText = (label, showEffort = true) => {
+  const plannerText = label => {
     const name = label?.replace(/^Orchestrator → /, '') ?? '';
     const match = tierRe.exec(name);
-    return match ? match[1].trim() + (showEffort ? ' ' + displayTier(match[2]) : '') : name;
+    return match ? match[1].trim() + ' ' + displayTier(match[2]) : name;
   };
   const switchTarget = ({ orchestrator, selected }) => orchestrator?.active
     ? orchestrator.standalone : orchestrator?.targets[selected];
-  const resolveOrchPillIcon = type => (type === 'gravity' || type === 'semicircle') ? type : 'prism';
-  const orchPillIconSvg = type => {
-    const kind = resolveOrchPillIcon(type);
-    if (kind === 'gravity') {
-      return '<svg class="dk-mp-orch-ico" data-orch-icon="gravity" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="2.05" fill="currentColor" stroke="none"/><path d="M3.4 4.8A5.6 5.6 0 0 1 11.2 3.4"/><circle cx="11.6" cy="3.8" r="1.1" fill="currentColor" stroke="none"/><path d="M12.6 11.2A5.6 5.6 0 0 1 4.8 12.6"/><circle cx="4.4" cy="12.2" r="1.1" fill="currentColor" stroke="none"/></svg>';
-    }
-    if (kind === 'semicircle') {
-      return '<svg class="dk-mp-orch-ico" data-orch-icon="semicircle" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="8" cy="12.2" r="1.8" fill="currentColor" stroke="none"/><circle cx="2.2" cy="8.7" r="1.12" fill="currentColor"/><circle cx="4.5" cy="5.8" r="1.12" fill="currentColor"/><circle cx="8" cy="4.7" r="1.12" fill="currentColor"/><circle cx="11.5" cy="5.8" r="1.12" fill="currentColor"/><circle cx="13.8" cy="8.7" r="1.12" fill="currentColor"/></svg>';
-    }
-    return '<svg class="dk-mp-orch-ico" data-orch-icon="prism" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.2 8H4.6"/><path d="M7.6 4.4L10.6 8L7.6 11.6L4.6 8Z"/><path d="M11.6 4.8H14.8M11.9 8H14.8M11.6 11.2H14.8"/></svg>';
-  };
-  let currentOrchIcon = resolveOrchPillIcon(effortEffects().readSettings(window).orchestratorIcon);
   const setFormattedLabel = (el, label, orchestrator) => {
     const match = tierRe.exec(label);
     const textWrap = document.createElement('span');
     textWrap.className = 'dk-mp-text';
     let leadingIcon = '';
     if (orchestrator?.active && orchestrator.current) {
-      leadingIcon = orchPillIconSvg(currentOrchIcon);
+      leadingIcon = SVG_GRAVITY;
       const rawPlanner = orchestrator.current.replace(/^Orchestrator → /, '');
       const plannerMatch = tierRe.exec(rawPlanner);
       if (!plannerMatch) {
@@ -357,71 +330,11 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
   let signature, pending = null, expiry;
   let queuedEffort = null;
   let currentCaption = resolveCaption(labels);
+  let currentEffortCaption = resolveEffortCaption(labels);
   let currentUnconfirmed = resolveUnconfirmed(labels);
-  let currentHidden = [...hiddenList];
-  let currentHideTags = hideTags;
-  let currentHideDefaultEffort = hideDefaultEffort;
-  let currentShowModelDots = showModelDots;
-  let currentEffortCaption = effortCaption;
-  let currentEffortOptions = effortOptions;
   let currentEffortLabels = [];
   const rememberedEffort = new Map();
-  let renderedGroups = new Map();
-  let currentSelected = state.selected;
-  let openSubRow = null;
-  let openPlannerRow = null;
-  let subCloseTimer = null;
-
-  // Give a diagonal move from the active row to its submenu a short head start
-  // over sibling rows. Straight up/down movement still changes rows immediately.
-  const menuAim = menu => {
-    let origin, hovered, deferred, timer;
-    const cancel = () => {
-      clearTimeout(timer);
-      timer = null;
-    };
-    return {
-      reset() {
-        cancel();
-        origin = hovered = deferred = null;
-      },
-      update(event, row, active, activate) {
-        const x = event.clientX, y = event.clientY;
-        if (row && row === active) {
-          cancel();
-          origin = { x, y };
-          hovered = row;
-          return;
-        }
-        if (active && origin && event.pointerType !== 'touch' && menu.matches(':popover-open')) {
-          const box = menu.getBoundingClientRect();
-          const anchor = active.getBoundingClientRect();
-          const edge = box.left >= anchor.right ? box.left : box.right;
-          const progress = (x - origin.x) / (edge - origin.x);
-          const minY = origin.y + (box.top - 6 - origin.y) * progress - 4;
-          const maxY = origin.y + (box.bottom + 6 - origin.y) * progress + 4;
-          if (progress > 0 && progress < 1 && y >= minY && y <= maxY) {
-            deferred = row;
-            timer ??= setTimeout(() => {
-              timer = null;
-              const next = deferred;
-              activate(next);
-              hovered = next;
-              origin = null;
-            }, 320);
-            return;
-          }
-        }
-        cancel();
-        if (row === hovered) return;
-        activate(row);
-        hovered = row;
-        origin = { x, y };
-      },
-    };
-  };
-  const modelAim = menuAim(sub);
-  const plannerAim = menuAim(tiers);
+  let lastEffortGroup = null;
 
   const hideTip = () => {
     if (tip.matches(':popover-open')) tip.hidePopover();
@@ -440,142 +353,6 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     tip.style.top = Math.round(top) + 'px';
   };
 
-  const markBranch = (row, open) => {
-    if (open) row.setAttribute('data-sub-open', 'true');
-    else row.removeAttribute('data-sub-open');
-    if (row.hasAttribute('aria-haspopup')) row.setAttribute('aria-expanded', String(open));
-  };
-  const hideTiers = () => {
-    plannerAim.reset();
-    if (openPlannerRow) markBranch(openPlannerRow, false);
-    openPlannerRow = null;
-    if (tiers.matches(':popover-open')) tiers.hidePopover();
-  };
-  const hideSub = () => {
-    clearTimeout(subCloseTimer);
-    subCloseTimer = null;
-    modelAim.reset();
-    hideTiers();
-    if (openSubRow) {
-      markBranch(openSubRow, false);
-      openSubRow = null;
-    }
-    if (sub.matches(':popover-open')) sub.hidePopover();
-  };
-  const scheduleHideSub = () => {
-    clearTimeout(subCloseTimer);
-    subCloseTimer = setTimeout(hideSub, 260);
-  };
-  const cancelHideSub = () => {
-    clearTimeout(subCloseTimer);
-    subCloseTimer = null;
-  };
-  const showBeside = (menu, parent, row, preferLeft = false) => {
-    if (!menu.matches(':popover-open')) menu.showPopover();
-    const box = parent.getBoundingClientRect();
-    const anchor = row.getBoundingClientRect();
-    const size = menu.getBoundingClientRect();
-    const right = box.right - 1;
-    const left = box.left - size.width + 1;
-    const fitsRight = right + size.width <= innerWidth - 6;
-    const fitsLeft = left >= 6;
-    const x = fitsLeft && (preferLeft || !fitsRight) ? left : fitsRight ? right
-      : Math.max(6, Math.min(right, innerWidth - size.width - 6));
-    const top = Math.max(6, Math.min(anchor.top - 5, innerHeight - size.height - 6));
-    menu.style.left = x + 'px';
-    menu.style.top = top + 'px';
-  };
-  const renderTiers = (menu, group, nativeLabels = false) => {
-    menu.replaceChildren();
-    menu.setAttribute('aria-label', group.name);
-    for (const item of group.items) {
-      const choice = document.createElement('button');
-      choice.type = 'button';
-      choice.className = 'dk-model-sub-item';
-      choice.setAttribute('role', 'menuitem');
-      choice.dataset.label = item.label;
-      choice.setAttribute('aria-label', nativeLabels ? plannerText(item.label) : item.label);
-      const isSelected = item.label === currentSelected;
-      choice.setAttribute('aria-pressed', String(isSelected));
-      choice.disabled = pending !== null;
-      const text = document.createElement('span');
-      text.textContent = nativeLabels ? displayTier(item.tier) : item.tier;
-      choice.append(text);
-      if (isSelected) {
-        const chk = document.createElement('span');
-        chk.className = 'dk-mp-end';
-        chk.innerHTML = SVG_CHECK;
-        choice.append(chk);
-      }
-      menu.append(choice);
-    }
-  };
-  const showSubFor = (row, group) => {
-    cancelHideSub();
-    if (currentEffortCaption || !panel.matches(':popover-open') || !(group?.planners || group?.isMultiTier)) {
-      hideSub();
-      return false;
-    }
-    if (openSubRow === row) return true;
-    hideSub();
-    openSubRow = row;
-    markBranch(row, true);
-    if (!group.planners) renderTiers(sub, group);
-    else {
-      sub.replaceChildren();
-      sub.setAttribute('aria-label', group.name);
-      for (const planner of group.planners) {
-        const target = planner.items.find(item => item.label === currentSelected)
-          ?? planner.items.find(item => item.tier?.toLowerCase() === 'medium') ?? planner.items[0];
-        const choice = document.createElement('button');
-        choice.type = 'button';
-        choice.className = 'dk-model-sub-item';
-        choice.dataset.label = target.label;
-        choice.dataset.planner = planner.name;
-        choice.setAttribute('role', 'menuitem');
-        choice.setAttribute('aria-pressed', String(planner.items.some(item => item.label === currentSelected)));
-        choice.disabled = pending !== null;
-        if (planner.isMultiTier) {
-          choice.setAttribute('aria-haspopup', 'menu');
-          choice.setAttribute('aria-expanded', 'false');
-        }
-        const main = document.createElement('span');
-        main.className = 'dk-model-main';
-        const name = document.createElement('span');
-        name.className = 'dk-mp-name';
-        name.textContent = planner.name;
-        main.append(name);
-        if (target.tier && !currentHideDefaultEffort) {
-          const effort = document.createElement('span');
-          effort.className = 'dk-mp-effort';
-          effort.textContent = displayTier(target.tier);
-          main.append(effort);
-        }
-        choice.append(main);
-        const end = document.createElement('span');
-        end.className = 'dk-mp-end';
-        if (planner.isMultiTier) end.innerHTML = SVG_CHEV;
-        else if (target.label === currentSelected) end.innerHTML = SVG_CHECK;
-        choice.append(end);
-        sub.append(choice);
-      }
-    }
-    showBeside(sub, panel, row);
-    return true;
-  };
-  const showTiersFor = row => {
-    cancelHideSub();
-    const planner = renderedGroups.get(openSubRow?.dataset.family)?.planners?.find(p => p.name === row?.dataset.planner);
-    if (!planner?.isMultiTier) { hideTiers(); return false; }
-    if (openPlannerRow === row) return true;
-    hideTiers();
-    openPlannerRow = row;
-    markBranch(row, true);
-    renderTiers(tiers, planner, true);
-    showBeside(tiers, sub, row, sub.getBoundingClientRect().left < panel.getBoundingClientRect().left);
-    return true;
-  };
-
   const applyNativeMode = active => {
     if (!active) {
       close();
@@ -592,7 +369,6 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
   };
   const close = () => {
     hideTip();
-    hideSub();
     if (panel.matches(':popover-open')) panel.hidePopover();
   };
   const isCurrent = () => findFooterLeft(footer) === footer && trigger.isConnected &&
@@ -601,10 +377,10 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
   const tintEffort = (node, group, label) => {
     if (!node) return;
     let color = '';
-    if (currentEffortCaption && group?.isMultiTier) {
+    if (group?.isMultiTier) {
       const idx = group.items.findIndex(item => item.label === label);
       if (idx >= 0) color = effortEffects().valueColorFor(group.items[idx].tier, idx, group.items.length,
-        idx === group.items.length - 1, group.items[0].tier.toLowerCase() === 'off', false, group.name);
+        idx === group.items.length - 1, group.items[0].tier.toLowerCase() === 'off');
     }
     node.style.color = color;
     node.style.opacity = color ? '1' : '';
@@ -612,62 +388,20 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
   };
 
   applyNativeMode(true);
-  let lastTintTheme = effortEffects().readSettings(window).theme;
-  let lastEffortGroup = null;
-  let lastOrchestrator = state.orchestrator;
-  const retintAll = () => {
-    tintEffort(button.querySelector('.dk-mp-effort'), lastEffortGroup, currentSelected);
-    for (const row of options.querySelectorAll('button.dk-model-row')) {
-      const grp = renderedGroups.get(row.dataset.family);
-      tintEffort(row.querySelector('.dk-mp-effort'), grp, row.dataset.label);
-    }
-  };
-  const offEffortTheme = effortEffects().onSettingsChange(next => {
-    const nextOrchIcon = resolveOrchPillIcon(next.orchestratorIcon);
-    if (nextOrchIcon !== currentOrchIcon) {
-      currentOrchIcon = nextOrchIcon;
-      if (lastOrchestrator?.active && lastOrchestrator.current) {
-        button.dataset.orchIcon = currentOrchIcon;
-        setFormattedLabel(button, currentSelected, lastOrchestrator);
-        tintEffort(button.querySelector('.dk-mp-effort'), lastEffortGroup, currentSelected);
-      }
-    }
-    if (next.theme !== lastTintTheme) {
-      lastTintTheme = next.theme;
-      retintAll();
-    }
-  }, window);
 
-    let currentHoverOpen = hoverModelMenu;
-    let pinnedByClick = false;
-    let hoverOpenTimer = 0, hoverCloseTimer = 0;
-    const clearHoverTimers = () => { clearTimeout(hoverOpenTimer); clearTimeout(hoverCloseTimer); hoverOpenTimer = 0; hoverCloseTimer = 0; };
-    const picker = {
+  const picker = {
     trigger, id: state.conversationId,
-    setConfig(nextHidden, nextHideTags = false, nextHideDefaultEffort = false, nextEffortCaption = '', effortSettings = null, nextShowModelDots = true, nextHoverOpen = false) {
-      currentHidden = Array.isArray(nextHidden) ? [...nextHidden] : [];
-      currentHideTags = nextHideTags === true;
-      currentHideDefaultEffort = nextHideDefaultEffort === true;
-      currentShowModelDots = nextShowModelDots !== false;
-      currentHoverOpen = nextHoverOpen === true;
-      if (!currentHoverOpen) { clearHoverTimers(); pinnedByClick = false; }
-      currentEffortCaption = nextEffortCaption;
-      currentEffortOptions = effortSettings;
-      if (trigger.hasAttribute('data-deck-model-bubble')) applyNativeMode(true);
-    },
     setBubble(active) {
       applyNativeMode(active);
     },
     sync() {
       if (root._modelPicker !== picker) return;
       const next = isCurrent() ? read() : null;
-      if (next && next.conversationId === picker.id) picker.refresh(next, currentCaption, currentUnconfirmed);
+      if (next && next.conversationId === picker.id) picker.refresh(next, currentCaption, currentUnconfirmed, currentEffortCaption);
       else picker.dispose();
     },
     dispose() {
       clearTimeout(expiry);
-      clearHoverTimers();
-      offEffortTheme?.();
       close();
       orchestratorControl.dispose();
       effortBar?.setOpen(false);
@@ -678,12 +412,11 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
       root.style.marginLeft = '6px';
       delete root._modelPicker;
     },
-    refresh(next, caption, unconfirmed) {
+    refresh(next, caption, unconfirmed, effortLabel) {
       currentCaption = caption || currentCaption;
       currentUnconfirmed = unconfirmed || currentUnconfirmed;
-      currentSelected = next.selected;
-      lastOrchestrator = next.orchestrator;
-      const expectedOrchIcon = next.orchestrator?.active && next.orchestrator.current ? currentOrchIcon : '';
+      currentEffortCaption = effortLabel || currentEffortCaption;
+      const expectedOrchIcon = next.orchestrator?.active && next.orchestrator.current ? 'gravity' : '';
       if (button.dataset.label !== next.selected || (button.dataset.orchIcon || '') !== expectedOrchIcon) {
         button.dataset.label = next.selected;
         button.dataset.orchIcon = expectedOrchIcon;
@@ -695,20 +428,19 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
           ? 'Orchestrator ' + plannerText(next.orchestrator.current)
           : next.selected));
       panel.setAttribute('aria-label', currentCaption);
+      options.setAttribute('aria-label', currentCaption);
       if (pending && (next.selected === pending || (pending === 'Orchestrator' && next.orchestrator?.active))) {
         clearTimeout(expiry);
         pending = null;
         status.textContent = '';
-        if (!currentEffortCaption) close();
         const queued = queuedEffort;
         queuedEffort = null;
         if (queued && queued !== next.selected) queueMicrotask(() => void commitSelection(queued, 'effort'));
       }
       const agentKey = next.agents ? [next.agents.items.map(item => [item.name, item.description]), next.agents.selected, currentCaption] : null;
-      const key = JSON.stringify([next.items || next.labels, next.selected, next.orchestrator, pending, currentHidden, currentHideTags, currentHideDefaultEffort, currentShowModelDots, currentEffortCaption, currentEffortOptions?.title, agentKey]);
+      const key = JSON.stringify([next.items || next.labels, next.selected, next.orchestrator, pending, currentEffortCaption, agentKey]);
       if (key === signature) return;
       signature = key;
-      hideSub();
 
       // The custom-agent entry sits above the model list and only exists when the host offers custom agents.
       // Follow the plugin's own UI language (the caption is localized), not the host page's.
@@ -765,24 +497,14 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
 
       const activePlanner = next.orchestrator?.active && groups.find(group => group.planners)
         ?.planners.find(planner => planner.items.some(item => item.label === next.selected));
-      const selectedInList = currentEffortCaption && next.orchestrator?.active ? next.orchestrator.standalone : next.selected;
-      const effortGroup = currentEffortCaption && (activePlanner || groups.find(group => group.items.some(item => item.label === next.selected)));
+      const selectedInList = next.orchestrator?.active ? next.orchestrator.standalone : next.selected;
+      const effortGroup = activePlanner || groups.find(group => group.items.some(item => item.label === next.selected));
       lastEffortGroup = effortGroup || null;
       if (selectedInList && effortGroup?.isMultiTier) rememberedEffort.set(effortGroup.name, selectedInList);
       tintEffort(button.querySelector('.dk-mp-effort'), effortGroup, next.selected);
       currentEffortLabels = effortGroup ? effortGroup.items.map(item => item.label) : [];
-      panel.dataset.effortMode = String(!!currentEffortCaption);
-      panel.setAttribute('role', currentEffortCaption ? 'dialog' : 'menu');
-      if (currentEffortCaption) {
-        button.setAttribute('aria-haspopup', 'dialog');
-        options.setAttribute('role', 'menu');
-        options.setAttribute('aria-label', currentCaption);
-      } else {
-        button.removeAttribute('aria-haspopup');
-        options.removeAttribute('role');
-        options.removeAttribute('aria-label');
-      }
-      const showOrchestrator = Boolean(currentEffortCaption && next.orchestrator);
+
+      const showOrchestrator = Boolean(next.orchestrator);
       const orchDisabled = !switchTarget(next);
       orchestratorControl.setState({
         visible: showOrchestrator,
@@ -799,7 +521,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
           );
           orchestratorControl.element.after(effortBar.element);
         }
-        effortBar.refresh(effortGroup, next.selected, pending, currentEffortCaption, currentEffortOptions);
+        effortBar.refresh(effortGroup, next.selected, pending, currentEffortCaption);
         effortBar.setOpen(panel.matches(':popover-open'));
       } else if (effortBar) {
         effortBar.setOpen(false);
@@ -807,13 +529,10 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
         effortBar = null;
       }
 
-      const hiddenSet = new Set(currentHidden);
-      const modelGroups = !showOrchestrator ? groups : groups.filter(group => !group.planners);
-      const filtered = modelGroups.filter(group => !hiddenSet.has(group.familyName));
-      const visibleGroups = filtered.length > 0 ? filtered : modelGroups;
+      const visibleGroups = !showOrchestrator ? groups : groups.filter(group => !group.planners);
 
       const appendBadge = (container, group) => {
-        if (currentHideTags || !group.tagTitle) return;
+        if (!group.tagTitle) return;
         const badge = document.createElement('span');
         badge.className = 'dk-mp-badge';
         const badgeText = document.createElement('span');
@@ -830,7 +549,6 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
       };
 
       const appendModelDot = (container, name) => {
-        if (!currentShowModelDots) return;
         const dot = document.createElement('span');
         dot.className = 'dk-mp-dot';
         dot.setAttribute('aria-hidden', 'true');
@@ -838,11 +556,9 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
         container.append(dot);
       };
 
-      renderedGroups = new Map();
-      const focusedFamily = currentEffortCaption && options.getRootNode().activeElement?.closest('button.dk-model-row')?.dataset.family;
+      const focusedFamily = options.getRootNode().activeElement?.closest('button.dk-model-row')?.dataset.family;
       options.replaceChildren();
       for (const group of visibleGroups) {
-        renderedGroups.set(group.familyName, group);
         if (group.disabled) {
           const row = document.createElement('div');
           row.className = 'dk-model-row dk-model-disabled';
@@ -865,8 +581,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
         row.className = 'dk-model-row';
         row.setAttribute('role', 'menuitem');
         const isActiveGroup = group.planners ? next.orchestrator.active : group.items.some(item => item.label === selectedInList);
-        const targetLabel = !group.isMultiTier ? group.items[0].label : !currentEffortCaption
-          ? resolveInheritedLabel(group.items, next.orchestrator?.active ? 'Orchestrator' : next.selected)
+        const targetLabel = !group.isMultiTier ? group.items[0].label
           : (group.items.find(item => item.label === selectedInList)
             || group.items.find(item => item.label === rememberedEffort.get(group.name))
             || group.items.find(item => item.tier.toLowerCase() === 'medium') || group.items[0]).label;
@@ -874,41 +589,33 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
         row.dataset.family = group.familyName;
         row.setAttribute('aria-label', group.planner ? group.name + ' ' + plannerText(group.planner) : targetLabel);
         row.setAttribute('aria-pressed', String(isActiveGroup));
-        if (group.planners || (group.isMultiTier && !currentEffortCaption)) {
-          row.setAttribute('aria-haspopup', 'menu');
-          row.setAttribute('aria-expanded', 'false');
-        }
-        if (currentEffortCaption) row.setAttribute('aria-disabled', String(pending !== null));
-        else row.disabled = pending !== null;
+        row.setAttribute('aria-disabled', String(pending !== null));
 
         const main = document.createElement('span');
         main.className = 'dk-model-main';
         if (!group.planners) appendModelDot(main, group.name);
         const nameEl = document.createElement('span');
         nameEl.className = 'dk-mp-name';
-        const singleMatch = !group.isMultiTier ? tierRe.exec(group.items[0].label) : null;
         main.append(nameEl);
         if (group.planner) {
           nameEl.textContent = group.name;
           nameEl.classList.add('dk-mp-orchestrator');
           const planner = document.createElement('span');
           planner.className = 'dk-mp-name dk-mp-effort dk-mp-planner';
-          planner.textContent = plannerText(group.planner, !currentHideDefaultEffort);
+          planner.textContent = plannerText(group.planner);
           main.append(planner);
         } else if (group.isMultiTier) {
           nameEl.textContent = group.name;
-        } else if (currentHideDefaultEffort && singleMatch) {
-          nameEl.textContent = singleMatch[1].trim();
         } else {
           nameEl.textContent = group.items[0].label;
         }
         if (group.isMultiTier) {
-          const displayTier = group.items.find(item => item.label === targetLabel)?.tier || '';
-          if (displayTier && !currentHideDefaultEffort) {
+          const displayTierName = group.items.find(item => item.label === targetLabel)?.tier || '';
+          if (displayTierName) {
             const eff = document.createElement('span');
             eff.className = 'dk-mp-effort dk-mp-tier';
             const value = document.createElement('span');
-            value.textContent = displayTier;
+            value.textContent = displayTierName;
             eff.append(value);
             // Reserve the widest tier even when a different tier is selected.
             for (const { tier } of group.items) {
@@ -927,7 +634,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
         const end = document.createElement('span');
         end.className = 'dk-mp-end';
         if (isActiveGroup) end.innerHTML = SVG_CHECK;
-        else if (group.planners || (group.isMultiTier && !currentEffortCaption)) end.innerHTML = SVG_CHEV;
+        else if (group.planners) end.innerHTML = SVG_CHEV;
         row.append(main, end);
         options.append(row);
         if (group.familyName === focusedFamily) row.focus({ preventScroll: true });
@@ -940,7 +647,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
   const commitSelection = async (label, source = 'model') => {
     if (!isCurrent()) return;
     const fromEffort = source === 'effort';
-    if (fromEffort && (!currentEffortCaption || !currentEffortLabels.includes(label))) return;
+    if (fromEffort && !currentEffortLabels.includes(label)) return;
     if (pending) {
       // Keep only the newest effort choice while the host confirms the previous one.
       if (fromEffort && currentEffortLabels.includes(pending)) queuedEffort = label === pending ? null : label;
@@ -952,9 +659,9 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
       return;
     }
     if (source === 'switch') {
-      label = currentEffortCaption && switchTarget(current);
+      label = switchTarget(current);
       if (!label) return;
-    } else if (source === 'model' && currentEffortCaption && current.orchestrator?.active) {
+    } else if (source === 'model' && current.orchestrator?.active) {
       // Keep routing through Orchestrator only when the chosen model and tier are supported.
       label = current.orchestrator.targets[label] ?? label;
     }
@@ -963,26 +670,25 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
       return;
     }
     if (label === current.selected || (label === 'Orchestrator' && current.orchestrator?.active)) {
-      if (!currentEffortCaption) close();
       return;
     }
     pending = label;
     status.textContent = '';
-    picker.refresh(current, currentCaption, currentUnconfirmed);
+    picker.refresh(current, currentCaption, currentUnconfirmed, currentEffortCaption);
     const fail = () => {
       if (root._modelPicker !== picker || pending !== label) return;
       pending = null;
       queuedEffort = null;
       status.textContent = currentUnconfirmed;
       const next = read();
-      if (next && next.conversationId === picker.id) picker.refresh(next, currentCaption, currentUnconfirmed);
+      if (next && next.conversationId === picker.id) picker.refresh(next, currentCaption, currentUnconfirmed, currentEffortCaption);
       else picker.dispose();
     };
     expiry = setTimeout(fail, 3000);
     const check = () => {
       if (root._modelPicker !== picker) return;
       const next = read();
-      if (isCurrent() && next?.conversationId === picker.id) picker.refresh(next, currentCaption, currentUnconfirmed);
+      if (isCurrent() && next?.conversationId === picker.id) picker.refresh(next, currentCaption, currentUnconfirmed, currentEffortCaption);
       else picker.dispose();
     };
     try {
@@ -998,7 +704,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     const measured = panel.matches(':popover-open') ? panel.getBoundingClientRect().width : 0;
     if (measured > 0) lastPanelWidth = measured;
     const maxWidth = Math.max(0, innerWidth - 12);
-    const panelWidth = Math.min(measured || lastPanelWidth || (panel.dataset.effortMode === 'true' ? 228 : 200), maxWidth);
+    const panelWidth = Math.min(measured || lastPanelWidth || 228, maxWidth);
     const centeredLeft = rect.left + (rect.width - panelWidth) / 2;
     panel.style.left = Math.round(Math.max(6, Math.min(centeredLeft, innerWidth - panelWidth - 6))) + 'px';
     panel.style.bottom = Math.round(Math.max(6, innerHeight - rect.top + 6)) + 'px';
@@ -1006,7 +712,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
   }
 
   panel.addEventListener('beforetoggle', event => {
-    if (event.newState !== 'open') { hideTip(); hideSub(); orchestratorControl.setOpen(false); effortBar?.setOpen(false); return; }
+    if (event.newState !== 'open') { hideTip(); orchestratorControl.setOpen(false); effortBar?.setOpen(false); return; }
     picker.sync();
     if (root._modelPicker !== picker) return;
     positionPanel();
@@ -1014,7 +720,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     effortBar?.setOpen(true);
   });
   panel.addEventListener('toggle', event => {
-    if (event.newState !== 'open') { pinnedByClick = false; hideTip(); hideSub(); orchestratorControl.setOpen(false); }
+    if (event.newState !== 'open') { hideTip(); orchestratorControl.setOpen(false); }
     else {
       positionPanel();
       orchestratorControl.setOpen(true);
@@ -1025,107 +731,26 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     if (info) showTipFor(info);
     else hideTip();
   });
-  options.addEventListener('pointermove', event => {
-    if (currentEffortCaption) return;
-    modelAim.update(event, event.target.closest('button.dk-model-row'), openSubRow,
-      row => showSubFor(row, renderedGroups.get(row?.dataset.family)));
-  });
   options.addEventListener('pointerout', event => {
     const info = event.target.closest('.dk-mp-info[data-tip]');
     if (info && !info.contains(event.relatedTarget)) hideTip();
   });
-  options.addEventListener('focusin', event => {
-    const row = event.target.closest('button.dk-model-row');
+  options.addEventListener('pointerleave', hideTip);
+  options.addEventListener('keydown', event => {
+    const row = event.target.closest('button');
     if (!row) return;
-    const group = renderedGroups.get(row.dataset.family);
-    if (group?.planners && openSubRow === row) hideTiers();
-    showSubFor(row, group);
-  });
-  options.addEventListener('pointerenter', cancelHideSub);
-  options.addEventListener('pointerleave', () => {
-    hideTip();
-    modelAim.reset();
-    scheduleHideSub();
-  });
-  sub.addEventListener('pointerenter', () => modelAim.reset());
-  sub.addEventListener('pointerleave', () => plannerAim.reset());
-  tiers.addEventListener('pointerenter', () => plannerAim.reset());
-  for (const menu of [sub, tiers]) {
-    menu.addEventListener('pointerenter', cancelHideSub);
-    menu.addEventListener('pointerleave', scheduleHideSub);
-    menu.addEventListener('click', event => {
-      const choice = event.target.closest('button[data-label]');
-      if (choice) void commitSelection(choice.dataset.label);
-    });
-  }
-  sub.addEventListener('pointermove', event => {
-    plannerAim.update(event, event.target.closest('button[data-planner]'), openPlannerRow, showTiersFor);
-  });
-  sub.addEventListener('focusin', event => showTiersFor(event.target.closest('button[data-planner]')));
-  const focusFirst = menu => menu.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
-  for (const menu of [options, sub, tiers]) {
-    menu.addEventListener('keydown', event => {
-      const row = event.target.closest('button');
-      if (!row) return;
-      if (event.key === 'ArrowRight') {
-        if (menu === options && showSubFor(row, renderedGroups.get(row.dataset.family))) focusFirst(sub);
-        else if (menu === sub && showTiersFor(row)) focusFirst(tiers);
-        else return;
-      } else if ((event.key === 'ArrowLeft' || event.key === 'Escape') && menu !== options) {
-        if (menu === tiers) {
-          const parent = openPlannerRow;
-          hideTiers();
-          parent?.focus({ preventScroll: true });
-          hideTiers();
-        } else {
-          const parent = openSubRow;
-          hideSub();
-          parent?.focus({ preventScroll: true });
-          hideSub();
-        }
-      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        const rows = [...menu.querySelectorAll('button:not(:disabled)')];
-        const step = event.key === 'ArrowDown' ? 1 : -1;
-        rows[(rows.indexOf(row) + step + rows.length) % rows.length]?.focus();
-      } else return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const rows = [...options.querySelectorAll('button:not(:disabled)')];
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      rows[(rows.indexOf(row) + step + rows.length) % rows.length]?.focus();
       event.preventDefault();
       event.stopPropagation();
-    });
-  }
+    }
+  });
   options.addEventListener('click', event => {
     const choice = event.target.closest('button[data-label]');
     if (choice) void commitSelection(choice.dataset.label);
   });
-  button.addEventListener('click', event => {
-    if (!currentHoverOpen) return;
-    clearHoverTimers();
-    if (panel.matches(':popover-open')) {
-      if (!pinnedByClick) {
-        event.preventDefault();
-        pinnedByClick = true;
-      } else {
-        pinnedByClick = false;
-      }
-    } else {
-      pinnedByClick = true;
-    }
-  });
-  button.addEventListener('mouseenter', () => {
-    clearTimeout(hoverCloseTimer);
-    if (!currentHoverOpen || panel.matches(':popover-open')) return;
-    pinnedByClick = false;
-    try { panel.showPopover(); } catch {}
-  });
-  for (const hoverEl of [button, panel, sub, tiers]) {
-    hoverEl.addEventListener('mouseenter', () => clearTimeout(hoverCloseTimer));
-    hoverEl.addEventListener('mouseleave', () => {
-      clearTimeout(hoverOpenTimer);
-      if (!currentHoverOpen || pinnedByClick) return;
-      hoverCloseTimer = setTimeout(() => {
-        if (!pinnedByClick && ![button, panel, sub, tiers].some(el => el.matches(':hover'))) close();
-      }, 180);
-    });
-  }
 
-  picker.refresh(state, currentCaption, currentUnconfirmed);
+  picker.refresh(state, currentCaption, currentUnconfirmed, currentEffortCaption);
 }

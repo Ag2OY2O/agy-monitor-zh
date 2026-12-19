@@ -1175,6 +1175,7 @@ await test('Model picker submits one host option and releases the native trigger
   });
   await page.evaluate(buildRuntimeBundle(owner).code);
   const data = snapshot();
+  data.prefs.modelEffortPicker = false;
   await apply(page, data);
   const picker = page.locator('[data-el="modelPicker"]');
   assert.equal(await picker.count(), 0);
@@ -1184,22 +1185,22 @@ await test('Model picker submits one host option and releases the native trigger
   assert.equal(await trigger.evaluate(el => el.getBoundingClientRect().width), 0);
   await picker.click();
   assert.equal(await page.getByRole('menuitem', { name: 'Disabled', exact: true }).count(), 0);
-  await page.getByRole('menuitem', { name: 'Argon (Low)', exact: true }).hover();
-  await page.getByRole('menuitem', { name: 'Argon (High)', exact: true }).click();
-  assert.deepEqual(await page.evaluate(() => window.calls), [['Argon (High)', 'fixture', false]]);
+  await page.locator('button.dk-model-row[data-family="Argon"]').click();
+  assert.deepEqual(await page.evaluate(() => window.calls), [['Argon (Low)', 'fixture', false]]);
+  await page.getByRole('slider', { name: 'Effort level' }).press('End');
+  assert.deepEqual(await page.evaluate(() => window.calls), [['Argon (Low)', 'fixture', false], ['Argon (High)', 'fixture', false]]);
   assert.equal(await picker.textContent(), 'Argon High');
   assert.equal(await page.locator('textarea').inputValue(), 'draft');
-  await picker.click();
   await trigger.evaluate(button => { button.__reactFiber$fixture.memoizedProps.conversationId = 'other'; });
   await page.getByRole('menuitem', { name: 'Fixed', exact: true }).click();
-  assert.equal(await page.evaluate(() => window.calls.length), 1);
+  assert.equal(await page.evaluate(() => window.calls.length), 2);
   data.prefs.modelEffortPicker = false;
   await apply(page, data);
   assert.equal(await picker.count(), 0);
   assert.equal(await trigger.getAttribute('data-deck-model-bubble'), null);
 });
 
-await test('2.33 model picker shows the inherited effort, can hide previews, and restores the native button', async t => {
+await test('2.33 model picker shows the inherited effort and restores the native button', async t => {
   const browser = await chromium.launch(launch);
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -1232,15 +1233,7 @@ await test('2.33 model picker shows the inherited effort, can hide previews, and
   assert.equal(await argon.locator('.dk-mp-effort').textContent(), 'Low');
   await argon.click();
   assert.deepEqual(await page.evaluate(() => window.calls), [{ label: 'Argon (Low)', exact: true }]);
-
-  data.prefs.hideDefaultEffort = true;
-  await apply(page, data);
   assert.equal(await picker.textContent(), 'Argon Low');
-  await picker.click();
-  assert.equal(await argon.locator('.dk-mp-effort').count(), 0);
-  assert.equal(await page.getByRole('menuitem', { name: 'Fixed (High)', exact: true }).textContent(), 'Fixed');
-  await argon.hover();
-  assert.equal(await page.getByRole('menuitem', { name: 'Argon (High)', exact: true }).isVisible(), true);
 
   data.prefs.modelEffortPicker = false;
   await apply(page, data);
@@ -1248,7 +1241,7 @@ await test('2.33 model picker shows the inherited effort, can hide previews, and
   assert.equal(await trigger.getAttribute('data-deck-model-bubble'), null);
 });
 
-await test('Orchestrator inherits the main model color and the picker keeps its widest row width', async t => {
+await test('Orchestrator uses dock mode with gravity icon, inherits main model color, and keeps widest row width', async t => {
   const browser = await chromium.launch(launch);
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 900, height: 620 }, colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -1275,7 +1268,7 @@ await test('Orchestrator inherits the main model color and the picker keeps its 
   });
   await page.evaluate(buildRuntimeBundle(owner).code);
   const data = snapshot();
-  Object.assign(data.prefs, { modelEffortPicker: true, showEffortBar: true });
+  Object.assign(data.prefs, { modelEffortPicker: true });
   await apply(page, data);
   await page.locator('[data-el="modelPicker"]').click();
   const panel = page.locator('.dk-model-options');
@@ -1283,7 +1276,7 @@ await test('Orchestrator inherits the main model color and the picker keeps its 
   const width = () => panel.evaluate(el => el.getBoundingClientRect().width);
   const initialWidth = await width();
   const foreground = () => orch.evaluate(async el => {
-    const label = el.querySelector('.dk-orch-label, .dk-orch-inner');
+    const label = el.querySelector('.dk-orch-label');
     getComputedStyle(label).color;
     await Promise.all(label.getAnimations().map(animation => animation.finished));
     const sample = document.createElement('canvas').getContext('2d');
@@ -1291,53 +1284,25 @@ await test('Orchestrator inherits the main model color and the picker keeps its 
     sample.fillRect(0, 0, 1, 1);
     return [...sample.getImageData(0, 0, 1, 1).data.slice(0, 3)];
   });
-  for (const [orchestratorMode, orchestrator3dStyle, engine] of [
-    ['follow', 'helix', 'chamber'], ['dock', 'helix', 'dock'],
-    ...['chamber', 'helix', 'orbital', 'c-matrix', 'c-louver', 'c-spark', 'nebula', 'beam', 'orb']
-      .map(style => ['custom3d', style, style]),
-  ]) {
-    Object.assign(data.prefs, { orchestratorMode, orchestrator3dStyle });
-    await apply(page, data);
-    assert.equal(await orch.getAttribute('data-engine'), engine);
-    const [r, , b] = await foreground();
-    assert.ok(r > b, engine + ' OFF must use Neon red, not purple (' + [r, b] + ')');
-    await orch.click();
-    assert.equal(await orch.getAttribute('aria-checked'), 'true');
-    if (engine === 'beam') assert.deepEqual(await foreground(), [225, 77, 103], 'Beam ON uses the main model accent');
-    await orch.click();
-    assert.equal(await orch.getAttribute('aria-checked'), 'false');
-    assert.equal(await width(), initialWidth, engine + ' must not affect menu width');
-  }
+  assert.equal(await orch.getAttribute('data-engine'), 'dock');
+  assert.equal(await orch.getAttribute('data-icon'), 'gravity');
+  const [r, , b] = await foreground();
+  assert.ok(r > b, 'dock OFF must use Neon red, not purple (' + [r, b] + ')');
   const pickerBtn = page.locator('[data-el="modelPicker"]');
   await orch.click();
   assert.equal(await orch.getAttribute('aria-checked'), 'true');
   assert.equal(await pickerBtn.locator('.dk-mp-text').textContent(), 'Gemini 4 Neon High');
   assert.match(await pickerBtn.getAttribute('aria-label'), /Orchestrator Gemini 4 Neon High$/);
-  assert.equal(await pickerBtn.locator('.dk-mp-orch-ico').getAttribute('data-orch-icon'), 'prism');
+  assert.equal(await pickerBtn.locator('.dk-mp-orch-ico').getAttribute('data-orch-icon'), 'gravity');
   assert.equal(await pickerBtn.locator('.dk-mp-text').evaluate(el => el.scrollWidth <= el.clientWidth), true, 'Gemini 4 Neon High fits without clipping under 18em');
-  for (const [prefIcon, expectedIcon] of [['gravity', 'gravity'], ['semicircle', 'semicircle'], ['none', 'prism'], ['prism', 'prism']]) {
-    Object.assign(data.prefs, { orchestratorIcon: prefIcon });
-    await apply(page, data);
-    assert.equal(await pickerBtn.locator('.dk-mp-orch-ico').getAttribute('data-orch-icon'), expectedIcon, `orchestratorIcon=${prefIcon} renders ${expectedIcon} on the pill`);
-  }
   await orch.click();
+  assert.equal(await orch.getAttribute('aria-checked'), 'false');
   assert.equal(await pickerBtn.locator('.dk-mp-orch-ico').count(), 0, 'turning Orchestrator off removes the leading icon');
-  Object.assign(data.prefs, { orchestrator3dStyle: 'orbital', effortTheme: 'claude' });
-  await apply(page, data);
+  assert.equal(await width(), initialWidth, 'toggling Orchestrator must not affect menu width');
   await page.locator('[data-family="Gemini 4 Hydrogen Extended"]').click();
   assert.equal(await width(), initialWidth, 'selecting the longest row does not grow the popup');
   const hydrogen = await foreground();
-  assert.ok(hydrogen[2] > hydrogen[0], 'the model color wins over the forced Claude style');
-  const pins = await orch.locator('canvas').evaluate(canvas => {
-    const ctx = canvas.getContext('2d');
-    const ratio = canvas.height / 28;
-    const y = Math.round(14 * ratio);
-    return [Math.round(14 * ratio), canvas.width - Math.round(14 * ratio)].map(x => {
-      const [r, g, b] = ctx.getImageData(x, y - Math.round(2.5 * ratio), 1, 1).data;
-      return b > g && g > r;
-    });
-  });
-  assert.ok(pins.every(Boolean), 'both 3D pins use related Hydrogen tones');
+  assert.ok(hydrogen[2] > hydrogen[0], 'dock inherits Hydrogen blue tone');
   await page.getByRole('slider', { name: 'Effort level' }).press('Home');
   assert.equal(await width(), initialWidth, 'a shorter effort label does not shrink the popup');
   await page.locator('[data-family="Claude Opus"]').click();
@@ -1346,12 +1311,11 @@ await test('Orchestrator inherits the main model color and the picker keeps its 
   assert.equal(await width(), initialWidth);
 });
 
-await test('Models tab reverts to native without resetting options and expands the customized model list', async t => {
+await test('Settings tab toggles modelEffortPicker with positive semantics and no Models tab', async t => {
   const browser = await chromium.launch(launch);
   t.after(() => browser.close());
   const sidebar = await browser.newPage({ viewport: { width: 360, height: 760 } });
   const data = snapshot();
-  data.availableModels = ['Gemini Titanium', 'Claude Silver'];
   const patches = [];
   await sidebar.route('http://agy.test/**', route => {
     const path = new URL(route.request().url()).pathname;
@@ -1365,47 +1329,18 @@ await test('Models tab reverts to native without resetting options and expands t
     return route.fulfill(path === '/preload.js' ? { body: '' } : { contentType: 'text/html', body: UI_HTML });
   });
   await sidebar.goto('http://agy.test/?token=fixture');
-  await sidebar.getByRole('tab', { name: '模型', exact: true }).click();
-  const nativeCapsule = sidebar.getByRole('checkbox', { name: '退回原生模型胶囊' });
-  const toggle = sidebar.getByRole('checkbox', { name: '思考强度滑条和Orchestrator胶囊' });
-  assert.equal(await nativeCapsule.isChecked(), true);
-  assert.equal(await toggle.isDisabled(), true);
-  await nativeCapsule.hover();
-  const nativeTip = sidebar.getByRole('tooltip', { name: '退回后本页所有功能均暂时失效' });
-  await nativeTip.waitFor({ state: 'visible' });
-  await sidebar.keyboard.press('Escape');
-  await nativeTip.waitFor({ state: 'hidden' });
-  await nativeCapsule.uncheck();
-  const modelList = sidebar.locator('#setting-model-list');
-  const customize = sidebar.getByRole('checkbox', { name: '定制模型列表' });
-  assert.equal(await modelList.isVisible(), false);
-  await customize.check();
-  const titanium = modelList.getByRole('button', { name: 'Titanium' });
-  await titanium.click();
-  assert.equal(await titanium.getAttribute('aria-pressed'), 'false');
-  await customize.uncheck();
-  await modelList.waitFor({ state: 'hidden' });
-  await customize.check();
-  await modelList.waitFor({ state: 'visible' });
+  assert.equal(await sidebar.getByRole('tab', { name: '模型', exact: true }).count(), 0);
+  await sidebar.getByRole('tab', { name: '设置', exact: true }).click();
+  const toggle = sidebar.getByRole('checkbox', { name: '优化模型胶囊' });
+  assert.equal(await toggle.isChecked(), true);
+  await toggle.uncheck();
+  await sidebar.waitForFunction(() => !document.getElementById('setting-model-effort-picker').disabled);
   await toggle.check();
-  await nativeCapsule.check();
-  await sidebar.waitForFunction(() => !document.getElementById('setting-native-model-capsule').disabled);
-  const theme = sidebar.locator('button[data-pick-setting="effortTheme"][data-pick-value="auto"]');
-  assert.equal(await theme.isDisabled(), true);
-  assert.equal(await titanium.isDisabled(), true);
-  assert.equal(await toggle.isDisabled(), true);
-  assert.equal(await toggle.isChecked(), true);
-  assert.equal(await sidebar.locator('.setting-model-card').evaluate(el => getComputedStyle(el).opacity), '0.45');
-  assert.equal(await sidebar.locator('.fx-preview-card').evaluate(el => el.inert), true);
-  await nativeCapsule.uncheck();
-  await sidebar.waitForFunction(() => !document.querySelector('input[name="showEffortBar"]').disabled);
-  assert.equal(await theme.isEnabled(), true);
-  assert.equal(await toggle.isChecked(), true);
-  assert.equal(await titanium.getAttribute('aria-pressed'), 'false');
+  await sidebar.waitForFunction(() => !document.getElementById('setting-model-effort-picker').disabled);
   assert.deepEqual(patches.slice(-2), [{ modelEffortPicker: false }, { modelEffortPicker: true }]);
 });
 
-await test('Opt-in effort bar animates and switches models in place; default picker still uses submenus', async t => {
+await test('Simplified Codex effort slider animates and switches models in place', async t => {
   const browser = await chromium.launch(launch);
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 900, height: 600 }, colorScheme: 'dark' });
@@ -1421,10 +1356,8 @@ await test('Opt-in effort bar animates and switches models in place; default pic
     return route.fulfill(path === '/preload.js' ? { body: '' } : { contentType: 'text/html', body: UI_HTML });
   });
   await sidebar.goto('http://agy.test/?token=fixture');
-  await sidebar.getByRole('tab', { name: '模型', exact: true }).click();
-  const toggle = sidebar.getByRole('checkbox', { name: '思考强度滑条和Orchestrator胶囊' });
-  assert.equal(await toggle.isDisabled(), true);
-  await sidebar.getByRole('checkbox', { name: '退回原生模型胶囊' }).uncheck();
+  await sidebar.getByRole('tab', { name: '设置', exact: true }).click();
+  const toggle = sidebar.getByRole('checkbox', { name: '优化模型胶囊' });
 
   await page.route('http://effort.test/', route => route.fulfill({ contentType: 'text/html', body:
     `<style>:root{color-scheme:dark;--foreground:#f1f1f1;--card:#1c1c20}body{background:#121214}</style>
@@ -1451,20 +1384,11 @@ await test('Opt-in effort bar animates and switches models in place; default pic
   const bar = page.locator('.agy-effort');
   const range = page.getByRole('slider', { name: 'Effort level' });
   const panel = page.locator('.dk-model-options');
-  const flyout = page.locator('.dk-model-sub');
   const gemini = page.locator('button.dk-model-row[data-family="Gemini 4 Argon"]');
   const claude = page.locator('button.dk-model-row[data-family="Claude Sonnet"]');
   await picker.click();
-  assert.equal(await bar.count(), 0);
-
-  await toggle.check();
-  await sidebar.locator('.pv-effort-bar').waitFor({ state: 'visible' });
-  assert.match(await sidebar.locator('#help-effort-bar').textContent(), /LLYSH-HANNARI\/antigravity-Codex-Claude-effort-slider/);
-  assert.equal(data.prefs.showEffortBar, true);
-  await apply(page, data);
+  assert.equal(await bar.count(), 1);
   assert.equal(await range.getAttribute('aria-valuetext'), 'Low');
-  await claude.hover();
-  assert.equal(await flyout.isVisible(), false);
   const box = await range.locator('.ces-track').boundingBox();
   const y = box.y + box.height / 2;
   await page.mouse.move(box.x + 14, y);
@@ -1475,59 +1399,14 @@ await test('Opt-in effort bar animates and switches models in place; default pic
   await page.mouse.up();
   assert.deepEqual(await page.evaluate(() => window.effortCalls), ['Gemini 4 Argon (High)'], 'only the release tier is committed');
   assert.equal(await range.getAttribute('aria-valuetext'), 'High', 'the menu stays open');
-  assert.equal(await range.getAttribute('data-theme'), 'gemini');
-  assert.equal(await range.getAttribute('data-element'), 'argon');
-  const geminiCanvas = range.locator('canvas');
-  const firstGeminiFrame = await geminiCanvas.evaluate(el => el.toDataURL());
-  await page.waitForFunction(frame => {
-    const canvas = document.getElementById('agy-monitor-zh-host').shadowRoot.querySelector('.ces-claude-canvas');
-    return canvas && canvas.width > 0 && canvas.toDataURL() !== frame;
-  }, firstGeminiFrame);
+  assert.equal(await range.getAttribute('data-theme'), 'codex');
+  assert.equal(await range.getAttribute('data-motion'), 'fast');
 
   await claude.click();
   assert.equal(await panel.isVisible(), true, 'selecting a different model keeps the menu open');
-  assert.equal(await range.getAttribute('data-theme'), 'claude');
+  assert.equal(await range.getAttribute('data-theme'), 'codex');
   assert.equal(await range.getAttribute('aria-valuetext'), 'Low', 'a model without a remembered tier starts at its own default');
   await range.press('End');
-  const canvas = range.locator('canvas');
-  const firstFrame = await canvas.evaluate(el => el.toDataURL());
-  await page.waitForFunction(frame => {
-    const canvas = document.getElementById('agy-monitor-zh-host').shadowRoot.querySelector('.ces-claude-canvas');
-    return canvas.width < 560 && canvas.toDataURL() !== frame;
-  }, firstFrame);
-  await range.click({ button: 'right' });
-  const controls = page.getByRole('dialog', { name: '思考强度滑条', exact: true });
-  assert.equal(await controls.getByText('思考强度滑条', { exact: true }).count(), 0);
-  assert.equal(await controls.getByRole('tab', { name: '滑条', exact: true }).getAttribute('aria-selected'), 'true');
-  await controls.getByRole('button', { name: '慢速' }).click();
-  await controls.getByRole('button', { name: '隐藏' }).click();
-  await controls.getByRole('button', { name: 'Codex' }).click();
-  assert.equal(await range.getAttribute('data-theme'), 'codex');
-  assert.equal(await range.locator('.ces-ticks').isVisible(), false);
-  await controls.getByRole('tab', { name: 'Orchestrator', exact: true }).click();
-  await controls.getByRole('button', { name: '指定样式' }).click();
-  await controls.getByRole('button', { name: '液态流珠' }).click();
-  await controls.getByRole('button', { name: '扇形声部' }).click();
-  await page.keyboard.press('Escape');
-  assert.equal(await controls.count(), 0);
-  assert.equal(await panel.isVisible(), true);
-  await range.press('Shift+F10');
-  assert.equal(await controls.getByRole('button', { name: '慢速' }).getAttribute('aria-pressed'), 'true');
-  await controls.getByRole('button', { name: '全部同色' }).click();
-  assert.equal(await range.locator('.ces-tick.is-dim').count(), 2);
-  await controls.getByRole('button', { name: '跟随模型' }).click();
-  assert.equal(await range.getAttribute('data-theme'), 'claude');
-  await controls.getByRole('tab', { name: 'Orchestrator', exact: true }).click();
-  assert.equal(await controls.getByRole('button', { name: '液态流珠' }).getAttribute('aria-pressed'), 'true');
-  assert.equal(await controls.getByRole('button', { name: '扇形声部' }).getAttribute('aria-pressed'), 'true');
-  await controls.getByRole('button', { name: '跟随主题' }).click();
-  await controls.getByRole('button', { name: '棱镜分流' }).click();
-  await page.mouse.click(700, 100);
-  assert.equal(await controls.count(), 0);
-  await picker.click();
-
-  await range.press('Home');
-  assert.equal(await picker.textContent(), 'Claude Sonnet Low');
   await page.locator('button.dk-model-row[data-family="Fixed (High)"]').click();
   assert.equal(await range.getAttribute('aria-disabled'), 'true');
   assert.equal(await range.getAttribute('aria-valuetext'), 'High');
@@ -1541,14 +1420,10 @@ await test('Opt-in effort bar animates and switches models in place; default pic
     const slider = document.getElementById('agy-monitor-zh-host').shadowRoot.querySelector('.ces-root');
     return slider.getAttribute('aria-valuetext') === 'XHigh' && slider.style.getPropertyValue('--ces-energy') === '1';
   });
-  for (const [model, expectedTheme, expectedElement] of [
-    ['Orchestrator (Argon)', 'gemini', 'argon'],
-    ['Orchestrator (Neon)', 'gemini', 'neon'],
-    ['Custom', 'codex', 'codex'],
-  ]) {
+  for (const model of ['Orchestrator (Argon)', 'Orchestrator (Neon)', 'Custom']) {
     await page.getByRole('menuitem', { name: model, exact: true }).click();
-    assert.equal(await range.getAttribute('data-theme'), expectedTheme);
-    assert.equal(await range.getAttribute('data-element'), expectedElement);
+    assert.equal(await range.getAttribute('data-theme'), 'codex');
+    assert.equal(await range.getAttribute('data-element'), 'codex');
     assert.equal(await range.evaluate(el => el.style.getPropertyValue('--ces-energy')), '1', 'a model without a known effort tier runs at full energy');
     assert.equal(await range.getAttribute('aria-disabled'), 'true');
     assert.equal(await range.getAttribute('aria-valuemax'), '0');
@@ -1557,14 +1432,8 @@ await test('Opt-in effort bar animates and switches models in place; default pic
   }
 
   await toggle.uncheck();
-  await sidebar.locator('.pv-effort-bar').waitFor({ state: 'hidden' });
   await apply(page, data);
-  assert.equal(await bar.count(), 0);
-  assert.equal(await page.getByRole('menuitem', { name: 'Fixed (High)', exact: true }).isVisible(), true);
-  await claude.hover();
-  assert.equal(await flyout.isVisible(), true);
-  await claude.click();
-  assert.equal(await panel.isVisible(), false, 'the default picker still closes after selecting a model');
+  assert.equal(await picker.count(), 0);
 });
 
 await test('IDE composer shows real quota windows and only shows the third capsule for alerts', async t => {

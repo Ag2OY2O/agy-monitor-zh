@@ -538,7 +538,7 @@ function readUsageData() {
 }
 
 const UI_HTML = createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEASES_URL, versionRoute: VERSION_ROUTE,
-  updateRoute: UPDATE_ROUTE, diagnosticSystem, desktopPet: false });
+  updateRoute: UPDATE_ROUTE, diagnosticSystem });
 
 const rememberCloudTelemetry = cloudTelemetryStore.set;
 export { inspectConversation, inspectUsage, UI_HTML, parseGenRow, parseUsageRow, readConversationSnapshot, readConversationTimeline, readConversationUsage, rememberCloudTelemetry };
