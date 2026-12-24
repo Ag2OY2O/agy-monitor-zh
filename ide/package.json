@@ -5,7 +5,7 @@
   "publisher": "lumidarin",
   "version": "0.2.5",
   "icon": "ide/logo.png",
-  "license": "MIT",
+  "license": "LicenseRef-MAL-1.0",
   "repository": "https://github.com/Ag2OY2O/agy-monitor-zh",
   "engines": {
     "vscode": "^1.107.0"

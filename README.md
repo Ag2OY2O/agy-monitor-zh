@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-面向 **Google Antigravity** 的轻量纯功能监控与零侵入中文汉化插件（MIT 协议，不修改安装目录 ASAR 文件，仅通过 `--remote-debugging-port` + 本地 sidecar 运行）。
+面向 **Google Antigravity** 的轻量纯功能监控与零侵入中文汉化插件（[MAL-1.0](LICENSE) 协议，不修改安装目录 ASAR 文件，仅通过 `--remote-debugging-port` + 本地 sidecar 运行）。
 
 ## 核心功能
 
@@ -53,7 +53,9 @@ cd agy-monitor-zh
 node --test test/*.test.mjs
 ```
 
-## 开源致谢（全链路 MIT）
+## 许可证与上游开源致谢
+
+本项目采用 [MisAnthropic License 1.0 (MAL-1.0)](LICENSE) 开源（第三方组件原 MIT 版权声明保留于 [`agy-monitor-zh/THIRD-PARTY-NOTICES.md`](agy-monitor-zh/THIRD-PARTY-NOTICES.md)）。
 
 本项目基于以下 MIT 开源项目整合与精简重构：
 

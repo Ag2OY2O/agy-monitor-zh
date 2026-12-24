@@ -2,7 +2,7 @@
 
 [中文](README.md)
 
-A lean, zero-invasive telemetry monitor and Simplified Chinese localization plugin for **Google Antigravity** (MIT licensed; no ASAR patching, powered by `--remote-debugging-port` and a local Node sidecar).
+A lean, zero-invasive telemetry monitor and Simplified Chinese localization plugin for **Google Antigravity** ([MAL-1.0](LICENSE) licensed; no ASAR patching, powered by `--remote-debugging-port` and a local Node sidecar).
 
 ## Features
 
@@ -32,7 +32,11 @@ Enable **`agy-monitor-zh`** in Antigravity's **Plugins** panel after installatio
 node --test test/*.test.mjs
 ```
 
-## Credits (MIT)
+## License & Upstream Credits
+
+This project is licensed under the [MisAnthropic License 1.0 (MAL-1.0)](LICENSE). Original MIT copyright notices for upstream components are preserved in [`agy-monitor-zh/THIRD-PARTY-NOTICES.md`](agy-monitor-zh/THIRD-PARTY-NOTICES.md).
+
+Upstream MIT projects integrated or adapted:
 
 - [`Lumidarin/agy-capsule`](https://github.com/Lumidarin/agy-capsule)
 - [`antigravity-cn-community/Antigravity-Chinese-Localization`](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization)

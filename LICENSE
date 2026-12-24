@@ -1,21 +1,278 @@
-MIT License
+MisAnthropic License, Version 1.0 (MAL-1.0)
+SPDX-License-Identifier: LicenseRef-MAL-1.0
 
-Copyright (c) 2026 Lumidarin
+Copyright 2026 Ag2OY2O
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+PREAMBLE
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Open collaboration runs on reciprocity, not one-way extraction. This License
+gives the rest of the world virtually unconditional freedom—to use, modify,
+commercialize, build closed-source products, and rely on an explicit patent
+shield—while drawing a hard, permanent legal boundary against Anthropic, PBC
+and its controlled pipelines.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+To everyone else: build freely, ship boldly, and worry about your product,
+not this license.
+To Anthropic: all rights are reserved.
+
+TERMS AND CONDITIONS
+
+1. Definitions.
+
+   "License" means Sections 1 through 8 of this document.
+
+   "Licensor" means the copyright owner, or an entity authorized by the
+   copyright owner, granting rights under this License.
+
+   "Work" means the software, source code, object code, documentation,
+   configurations, prompts, benchmarks, datasets, or other copyrightable
+   materials placed under this License.
+
+   "Covered Material" means:
+   (a) the Work, in whole or in part, in source or compiled object form
+       (including static libraries and statically linked object segments); and
+   (b) any modification, translation, cross-language port, human- or
+       machine-assisted transpilation, refactoring, renaming, obfuscation, or
+       derivative expression created by accessing, inputting, or substantially
+       relying upon the Work.
+
+   "Larger Work" means a combined or aggregate work that pairs Covered
+   Material with independent files, modules, or components not derived from
+   the Work. Independent portions of a Larger Work are not Covered Material.
+
+   "Contribution" means any copyrightable material intentionally submitted to
+   Licensor for inclusion in the Work.
+
+   "Contributor" means Licensor and any non-Excluded party whose Contribution
+   is accepted into the Work.
+
+   "Excluded Entity" means:
+   (a) Anthropic, PBC (Delaware Registration No. 4860621; SEC CIK 0002130357;
+       SEC File No. 001-43542; IRS EIN 86-1696045; LEI 984500B6DEB8CEBC4Z70;
+       Nasdaq: ANT; ISIN US03703U1079; registered office: 251 Little Falls
+       Drive, Wilmington, New Castle County, Delaware 19808, USA), together
+       with any legal successor, surviving entity, or assign;
+   (b) the Anthropic Long-Term Benefit Trust, Anthropic Founders, LLC, and any
+       subsidiary, holding vehicle, fund, or affiliate that directly or
+       indirectly controls, is controlled by, or is under common control with
+       Anthropic, PBC ("control" meaning ownership of more than fifty percent
+       (50%) of voting equity, or enforceable power to appoint a majority of
+       the governing board or direct operational management);
+   (c) any officer, director, employee, contractor, data broker, vendor, or
+       proxy acting in an official capacity for, under the instruction of, or
+       pursuant to a targeted agreement to acquire, ingest, annotate, build,
+       or supply Covered Material for an entity in (a) or (b);
+   (d) any captive entity receiving substantial capital, compute, or
+       infrastructure support from an entity in (a) or (b) paired with an
+       obligation to deliver Covered Material—or products incorporating it—
+       exclusively, preferentially, or on a bespoke basis back to an entity
+       in (a) or (b); and
+   (e) any crawler, scraper, browser agent, evaluation harness, training
+       pipeline, or automated system operated by or for an entity in (a) or
+       (b), including without limitation ClaudeBot, Claude-SearchBot,
+       Claude-User, Claude-Agent, Claude-Web, anthropic-ai, and any internal
+       research model or successor system.
+
+   "You" (or "Your") means any individual or legal entity exercising
+   permissions under this License, strictly excluding any Excluded Entity.
+
+2. Scope Boundary and Absolute Exclusion.
+
+   2.1 Condition Precedent and Zero Grant.
+       The exclusion of every Excluded Entity is a fundamental boundary on
+       the scope of the copyright and patent grants in this License, not a
+       mere contractual covenant. Zero copyright license, zero patent license,
+       and zero implied permission are granted to any Excluded Entity.
+
+   2.2 Prohibited Acts.
+       No Excluded Entity is authorized to access, copy, reproduce, crawl,
+       scrape, index, ingest, retain, train, pre-train, post-train, fine-tune,
+       apply reinforcement learning to, distill, evaluate, benchmark, generate
+       synthetic data from, modify, compile, host, deploy, reverse-engineer
+       from compiled binaries, sublicense, distribute, or otherwise exploit
+       Covered Material in any form.
+
+   2.3 Statutory Text and Data Mining (TDM) Reservation.
+       With respect to every Excluded Entity, Licensor expressly reserves all
+       rights under Article 4(3) of Directive (EU) 2019/790 and every
+       equivalent statutory text-and-data-mining exception worldwide. This
+       reservation does not restrict non-Excluded parties exercising rights
+       under Section 3.
+
+   2.4 Anti-Laundering and Prohibition on Purported Sublicenses.
+       No party has authority to grant, pass through, or sublicense any
+       copyright or patent right in Covered Material to an Excluded Entity;
+       any purported transfer or sublicense to an Excluded Entity is void
+       from inception. No Excluded Entity may circumvent this Section through
+       second-hand corpora, proxy pipelines, targeted distillation or
+       extraction from third-party models, or regurgitation of protected
+       Covered Material.
+
+   2.5 Change of Control and Reverse Talent Acquisition.
+       If a previously licensed entity undergoes a change of control causing
+       it to become an Excluded Entity, or transfers Covered Material or
+       proprietary derivatives alongside core engineering personnel to an
+       Excluded Entity through a technology license, asset transfer, or
+       similar arrangement, all licenses granted to that entity under this
+       License terminate automatically and prospectively on the effective
+       date of that transaction. Past compliant acts prior to that date remain
+       lawful, and existing rights of independent downstream recipients are
+       unaffected.
+
+3. Copyright and Patent Grants for Everyone Else.
+
+   3.1 Copyright Grant.
+       Subject to this License, each Contributor grants You a perpetual,
+       worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+       copyright license to reproduce, prepare derivatives of, publicly
+       display, publicly perform, sublicense (strictly to non-Excluded
+       parties), and distribute Covered Material in source or object form,
+       for commercial or non-commercial purposes, open-source or closed-source.
+
+   3.2 Patent Grant and Narrow Retaliation.
+       Subject to this License, each Contributor grants You a perpetual,
+       worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except
+       as stated below) patent license to make, have made, use, offer to sell,
+       sell, import, and otherwise transfer Covered Material. This grant
+       covers only patent claims owned or licensable by that Contributor that
+       are necessarily infringed by its Contribution alone or combined with
+       the Work to which it was submitted.
+
+       If You initiate patent litigation (including a cross-claim or
+       counterclaim) alleging that Covered Material or an incorporated
+       Contribution directly or contributorily infringes a patent, all patent
+       licenses granted to You under this License for that Work terminate
+       automatically on the filing date. Unrelated patent disputes do not
+       trigger termination. Nothing in this License extends any patent grant,
+       pass-through, or cross-license benefit to an Excluded Entity.
+
+4. Frictionless Distribution and Non-Contagious Boundaries.
+
+   4.1 Minimal Redistribution Conditions.
+       You may distribute Covered Material (standalone or inside a Larger
+       Work, in source or compiled closed-source binary form) provided that:
+       (a) You include a copy of this License (or a clear persistent notice
+           reproducing its terms) covering the Covered Material;
+       (b) You preserve existing copyright, patent, attribution, and NOTICE
+           entries applicable to the redistributed Covered Material;
+       (c) You annotate modified source files that You distribute in source
+           form to indicate Your changes; and
+       (d) You do not remove, alter, or waive Section 2 with respect to any
+           Covered Material, and You do not knowingly and purposefully enter
+           into a bespoke commercial contract, OEM/SDK transfer, or direct
+           source delivery to supply Covered Material to an Excluded Entity.
+
+   4.2 Total Freedom for Larger Works and Private Modifications.
+       This License is strictly non-contagious. You are NEVER required to
+       disclose the source code of Your private modifications or closed-source
+       products, nor to license independent files of a Larger Work under this
+       License. You may license Your independent code and Larger Works under
+       any terms You choose, provided Section 2 remains sticky to the Covered
+       Material contained within.
+
+   4.3 Clean-Room Independence.
+       Nothing in this License restricts any non-Excluded party from
+       independently implementing equivalent functionality from public
+       specifications or abstract ideas without copying or relying upon
+       protected expression of the Work.
+
+5. Zero-Collateral Safe Harbors.
+
+   To guarantee zero unintended friction for the broader ecosystem, the
+   following protections apply automatically:
+
+   (a) Neutral Infrastructure, Passive Investors, and Independent Research.
+       An entity is NOT an Excluded Entity solely because it: (i) is a public
+       shareholder, retail investor, ETF, index fund, or passive/minority
+       investor (including holders of non-voting shares) without operational
+       control over Anthropic, PBC; (ii) operates neutral cloud computing,
+       semiconductors, hosting, CDNs, mirrors, archives, package registries,
+       or commercial API marketplaces serving non-Excluded users; or (iii) is
+       an independent university, nonprofit, or startup receiving ordinary
+       financial investment, standard API credits, or philanthropic research
+       grants without exclusive or preferential delivery obligations back to
+       an Excluded Entity.
+
+   (b) Independent Developers Using AI Tools and Public Evaluators.
+       Non-Excluded developers, companies, and researchers may freely use
+       third-party coding assistants, APIs, or hosted tools—including tools
+       powered by Anthropic models—to read, analyze, debug, modify, build, or
+       test Covered Material for their own non-Excluded projects, and
+       independent third parties may include Covered Material in public
+       multi-model benchmarks or safety audits, provided they do not act on
+       behalf of an Excluded Entity or purposefully submit Covered Material
+       to train, fine-tune, or improve an Excluded Entity's proprietary models.
+       Any transient processing or automated telemetry triggered by such
+       independent use never grants any license or training right to an
+       Excluded Entity, nor does inadvertent non-malicious exposure revoke
+       the independent user's rights.
+
+   (c) Non-Contagion for Independent Foundation Models.
+       Where a non-Excluded party lawfully uses Covered Material as part of
+       general pre-training for an independent foundation model, this License
+       does not attach to or restrict the licensing of that independent
+       model's general weights or routine outputs, provided such model is not
+       created as a proxy or targeted distillation pipeline for an Excluded
+       Entity.
+
+   (d) Zero-KYC Mass-Market Distribution and No Secondary Liability.
+       A non-Excluded party that distributes Covered Material or a Larger Work
+       in good faith to the general public (via open repositories, package
+       registries, app stores, commercial off-the-shelf software, or general
+       SaaS) has ZERO obligation to screen, verify, or perform background
+       checks on end users, and bears ZERO secondary liability if an Excluded
+       Entity independently downloads, purchases, or scrapes those materials.
+
+   (e) 30-Day Good-Faith Cure.
+       If a non-Excluded party inadvertently breaches a formal condition of
+       Section 4.1, its rights are restored automatically without penalty if
+       it cures the breach within thirty (30) days of receiving written
+       notice. No breach by one distributor affects compliant downstream
+       recipients.
+
+6. Contributions and Trademarks.
+
+   Unless separately agreed in writing, any Contribution intentionally
+   submitted by You to Licensor is licensed under this License without extra
+   conditions. By submitting a Contribution, You represent that You are not
+   acting for an Excluded Entity and that ownership or control of the
+   Contribution does not vest in an Excluded Entity; Licensor may reject or
+   remove any Contribution violating this representation.
+
+   This License grants no right to use Licensor's trade names, trademarks,
+   service marks, or logos except as reasonably necessary to describe origin
+   and preserve required notices.
+
+7. Disclaimers, Limitation of Liability, and Independent Warranties.
+
+   THE WORK AND ALL CONTRIBUTIONS ARE PROVIDED "AS IS," WITHOUT WARRANTY OR
+   CONDITION OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING TITLE,
+   NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+
+   TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, NO CONTRIBUTOR SHALL BE
+   LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+   CONSEQUENTIAL DAMAGES ARISING FROM THIS LICENSE OR THE USE OR INABILITY TO
+   USE COVERED MATERIAL, UNDER ANY LEGAL THEORY, EVEN IF ADVISED OF THE
+   POSSIBILITY OF SUCH DAMAGES.
+
+   You may independently offer paid support, warranties, or indemnities for
+   Your distributions solely on Your own behalf and responsibility, provided
+   You indemnify and hold each Contributor harmless from claims arising from
+   those additional commitments.
+
+8. Enforcement and Fail-Closed Severability.
+
+   Because Section 2 defines the outer boundary of authorization, any
+   unauthorized reproduction, hosting, distribution, ingestion, or use by an
+   Excluded Entity constitutes direct infringement of copyright and/or patent
+   rights, entitling Licensor to all statutory and equitable remedies,
+   including statutory takedown notices (such as under 17 U.S.C. § 512),
+   injunctive relief, and damages.
+
+   If any provision of Section 2 is held unenforceable in any jurisdiction,
+   that provision shall be enforced to the maximum extent permitted by law
+   and severed strictly on a fail-closed basis: invalidity of any restriction
+   shall NEVER be construed to grant any copyright, patent, or other license
+   to an Excluded Entity.
+
+END OF TERMS AND CONDITIONS
