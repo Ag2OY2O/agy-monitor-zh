@@ -25,7 +25,6 @@ import { classifyQuotaFailure, createQuotaScheduler } from './quota_scheduler.mj
 import { createQuotaExporter } from './quota_export.mjs';
 import { createSshCdpBridge } from './ssh_cdp_bridge.mjs';
 import { createThinkingTranslator } from './thought_translate/translator.mjs';
-import { buildHostI18nPayload, getHostI18nRuntimeScript } from './host_i18n.mjs';
 import {
   applyPulseSwitch,
   getPulseOverview,
@@ -663,8 +662,6 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
     readUpdateState,
     onUpdateAction: handleUpdateAction,
     translateThoughts,
-    readHostI18n: () => buildHostI18nPayload(settingsStore.read()),
-    getHostI18nRuntime: getHostI18nRuntimeScript,
   });
   const startupPrefs = settingsStore.read();
   if (!startupPrefs.exportQuotaJson) quotaExporter.clear();
