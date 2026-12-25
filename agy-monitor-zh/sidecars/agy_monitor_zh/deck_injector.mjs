@@ -17,101 +17,6 @@ import { classifyQuotaFailure, createQuotaScheduler } from './quota_scheduler.mj
 import { createPresentation, getPresentationScript } from './ui.mjs';
 import { createUsagePresentation } from './usage_ui.mjs';
 
-function createThoughtTranslateRuntime() {
-  const MAX_BATCH = 4;
-  let enabled = false;
-  let targetLang = 'zh-CN';
-  let seq = 0;
-  const inflight = new Set();
-  const nodesById = new Map();
-  const pendingQueue = [];
-  function ensureStyle() {
-    if (document.getElementById('agy-thought-zh-style')) return;
-    const style = document.createElement('style');
-    style.id = 'agy-thought-zh-style';
-    style.textContent = '.agy-thought-zh{margin-top:6px;padding:6px 10px;border-left:2px solid var(--border,rgba(127,127,127,.35));font-size:12px;line-height:1.5;opacity:.92;white-space:pre-wrap;}';
-    (document.head || document.documentElement).appendChild(style);
-  }
-  function findBody(trigger) {
-    const parent = trigger?.parentElement;
-    if (!parent) return null;
-    for (const child of parent.children) {
-      if (child !== trigger && !child.classList?.contains('agy-thought-zh')) return child;
-    }
-    return null;
-  }
-  function scan() {
-    if (!enabled) return;
-    const triggers = document.querySelectorAll('[data-testid="thinking-collapsible-trigger"]');
-    for (const trigger of triggers) {
-      const body = findBody(trigger);
-      if (!body) continue;
-      const raw = (body.textContent || '').trim();
-      if (!raw || raw.length < 8 || /\bThinking\b|正在思考|思考中/i.test(raw)) continue;
-      if (body.dataset.agyThoughtSrc === raw) continue;
-      if (body.dataset.agyThoughtPending === raw) continue;
-      body.dataset.agyThoughtPending = raw;
-      const id = 't' + (++seq);
-      nodesById.set(id, { body, raw });
-      if (!inflight.has(id) && pendingQueue.length < MAX_BATCH) {
-        inflight.add(id);
-        pendingQueue.push({ id, text: raw, targetLang });
-      }
-    }
-  }
-  return {
-    sync(prefs) {
-      const nextEnabled = prefs?.thoughtTranslate === true;
-      const nextLang = prefs?.language === 'zh-TW' ? 'zh-TW' : 'zh-CN';
-      if (!nextEnabled) {
-        if (enabled) this.dispose();
-        enabled = false;
-        return;
-      }
-      enabled = true;
-      targetLang = nextLang;
-      ensureStyle();
-      scan();
-    },
-    pending() {
-      if (!enabled || !pendingQueue.length) return [];
-      return pendingQueue.splice(0, MAX_BATCH);
-    },
-    apply(results) {
-      if (!enabled || !Array.isArray(results)) return;
-      for (const item of results) {
-        if (!item || typeof item.id !== 'string') continue;
-        inflight.delete(item.id);
-        const rec = nodesById.get(item.id);
-        nodesById.delete(item.id);
-        if (!rec?.body?.isConnected) continue;
-        delete rec.body.dataset.agyThoughtPending;
-        if (!item.ok || !item.text || item.skipped) continue;
-        rec.body.dataset.agyThoughtSrc = rec.raw;
-        let box = rec.body.parentElement?.querySelector(':scope > .agy-thought-zh');
-        if (!box) {
-          box = document.createElement('div');
-          box.className = 'agy-thought-zh';
-          rec.body.parentElement?.appendChild(box);
-        }
-        box.textContent = item.text;
-      }
-    },
-    dispose() {
-      enabled = false;
-      pendingQueue.length = 0;
-      inflight.clear();
-      nodesById.clear();
-      for (const el of document.querySelectorAll('.agy-thought-zh')) el.remove();
-      for (const el of document.querySelectorAll('[data-agy-thought-src],[data-agy-thought-pending]')) {
-        delete el.dataset.agyThoughtSrc;
-        delete el.dataset.agyThoughtPending;
-      }
-      document.getElementById('agy-thought-zh-style')?.remove();
-    },
-  };
-}
-
 const isConversationId = value => typeof value === 'string' &&
   /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(value);
 
@@ -2765,7 +2670,6 @@ function installRuntime(owner, hash) {
   window.__agyMonitorZhUpdateAction = dispatchUpdateAction;
   const bubbleColors = createBubbleColorRuntime(BUBBLE_COLOR_PRESETS, BUBBLE_COLOR_CSS);
   const timeline = createTimelineRuntime(TIMELINE_CSS);
-  const thoughtTranslate = createThoughtTranslateRuntime();
   const children = new Map();
   const childHosts = new Map();
   const removeMain = (footer, entry) => {
@@ -2903,7 +2807,6 @@ function installRuntime(owner, hash) {
     const sideIds = [...anchors].filter(([el]) => el.matches('[data-testid="side-question-tab-composer"]')).map(([, id]) => id);
     if (render) bubbleColors.sync();
     if (render) { try { timeline.sync(); } catch {} }
-    if (render) { try { thoughtTranslate.sync(primaryEntry?.data?.prefs); } catch {} }
     return { primaryEntry, panes: [...mainHosts.values()], ids, sideIds, hasKnownChildAnchor: [...anchors.keys()].some(el => el.matches('[data-testid="subagent-tab-composer"], [data-testid="side-question-tab-composer"]')) };
   };
   const readPaneMeta = entry => {
@@ -2951,7 +2854,6 @@ function installRuntime(owner, hash) {
         bubbleColorSync,
         usage: { sig: usageCapsuleState.sig },
         update: { sig: updateCapsuleState.sig },
-        thoughtQueue: thoughtTranslate.pending(),
         updateAction: pendingUpdateAction ? { rev: pendingUpdateActionRev, action: pendingUpdateAction } : null,
         contextEstimate: primaryMeta.contextEstimate,
         ...(opts?.includeQuota && { quotaSnapshot: quotas.read() }),
@@ -2996,12 +2898,6 @@ function installRuntime(owner, hash) {
       if (caller !== owner || disposed) return false;
       updateCapsuleState = { state: nextState && typeof nextState === 'object' ? nextState : null, sig: String(sig || '') };
       sync(true);
-      return true;
-    },
-    applyThoughtTranslations(items, caller) {
-      if (caller < owner) return 'superseded';
-      if (caller !== owner || disposed) return false;
-      try { thoughtTranslate.apply(items); } catch {}
       return true;
     },
     readCloudTelemetry(caller, path, convId) {
@@ -3052,7 +2948,6 @@ function installRuntime(owner, hash) {
       }
       bubbleColors.dispose();
       timeline.dispose();
-      thoughtTranslate.dispose();
       for (const prop of ['--agy-panel-bg', '--agy-panel-bg-solid', '--agy-panel-bg-menu', '--agy-panel-blur', '--agy-panel-fg']) document.documentElement?.style?.removeProperty(prop);
       for (const [footer, entry] of [...mainHosts]) removeMain(footer, entry);
       for (const [anchor, entry] of [...childHosts]) removeChild(anchor, entry);
@@ -3068,7 +2963,7 @@ function installRuntime(owner, hash) {
 }
 
 export function buildRuntimeBundle(owner = INSTANCE_TS, readBilling) {
-  const functions = [toView, createUsagePresentation, findMainFooters, findFooterLeft, conversationIdOf, readCompactionEstimate, findSubagentAnchors, resolveInheritedLabel, readPickerState, readAgentState, renderAgentEntry, createMotionThemes, motionThemes, createUpstreamEffort, effortEffects, mountEffortBar, mountOrchestratorSwitch, createBubbleColorRuntime, createTimelineRuntime, createThoughtTranslateRuntime, syncModelPicker, readCloudTrajectory, classifyQuotaFailure, createQuotaScheduler, createQuotaSnapshot, readComposerQuota, pageMount, installRuntime].map(fn => fn.toString()).join('\n');
+  const functions = [toView, createUsagePresentation, findMainFooters, findFooterLeft, conversationIdOf, readCompactionEstimate, findSubagentAnchors, resolveInheritedLabel, readPickerState, readAgentState, renderAgentEntry, createMotionThemes, motionThemes, createUpstreamEffort, effortEffects, mountEffortBar, mountOrchestratorSwitch, createBubbleColorRuntime, createTimelineRuntime, syncModelPicker, readCloudTrajectory, classifyQuotaFailure, createQuotaScheduler, createQuotaSnapshot, readComposerQuota, pageMount, installRuntime].map(fn => fn.toString()).join('\n');
   const effortBar = `const EFFORT_BAR_CSS=${JSON.stringify(EFFORT_BAR_CSS)};const AGENT_ENTRY_CSS=${JSON.stringify(AGENT_ENTRY_CSS)};const BUBBLE_COLOR_CSS=${JSON.stringify(BUBBLE_COLOR_CSS)};const BUBBLE_COLOR_PRESETS=${JSON.stringify(BUBBLE_COLOR_PRESETS)};const TIMELINE_CSS=${JSON.stringify(TIMELINE_CSS)};`;
   const source = getPresentationScript() + '\n' + effortBar + '\nconst readBillingMode=' + (readBilling?.toString() || 'null') + ';\n' + functions;
   const hash = createHash('sha256').update(source).digest('hex').slice(0, 16);
@@ -3479,14 +3374,6 @@ export function startDeckInjector(inspect, options = {}) {
             const sig = upd?.sig || '';
             if ((state.update?.sig || '') !== sig) {
               const applied = await run(`globalThis.__agyMonitorZhDeck?.applyUpdateState(${JSON.stringify(upd?.state ?? null)},${JSON.stringify(sig)},${owner})??false`);
-              if (applied === 'superseded') return await supersede();
-            }
-          }
-          if (Array.isArray(state.thoughtQueue) && state.thoughtQueue.length && options.translateThoughts) {
-            const translated = await Promise.resolve().then(() => options.translateThoughts(state.thoughtQueue)).catch(() => []);
-            if (stopped) break;
-            if (Array.isArray(translated) && translated.length) {
-              const applied = await run(`globalThis.__agyMonitorZhDeck?.applyThoughtTranslations(${JSON.stringify(translated)},${owner})??false`);
               if (applied === 'superseded') return await supersede();
             }
           }

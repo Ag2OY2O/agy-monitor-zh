@@ -1584,7 +1584,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     ${renderCheckCard({ id: 'setting-model-effort-picker', key: 'modelEffortPicker', checked: DEFAULT_SETTINGS.modelEffortPicker })}
     ${renderCheckCard({ id: 'setting-side-chat-capsules', helpId: 'side-chat-capsules', key: 'showSideChatCapsules', tip: 'sideChatCapsulesTip', checked: DEFAULT_SETTINGS.showSideChatCapsules })}
     ${renderCheckCard({ id: 'setting-timeline', helpId: 'timeline', key: 'showTimeline', tip: 'showTimelineTip', checked: DEFAULT_SETTINGS.showTimeline })}
-    ${renderCheckCard({ id: 'setting-thought-translate', helpId: 'thought-translate', key: 'thoughtTranslate', tip: 'thoughtTranslateTip', checked: DEFAULT_SETTINGS.thoughtTranslate })}
     <div class="setting-card pv-bubble-card metric-setting" data-setting-card="customBubbleColorEnabled" data-checked="${DEFAULT_SETTINGS.customBubbleColorEnabled}">
       <div class="setting-head">
         <div class="pv-bubble-left">

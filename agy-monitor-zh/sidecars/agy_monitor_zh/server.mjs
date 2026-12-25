@@ -24,7 +24,6 @@ import { createPluginUpdater, UPDATE_ROUTE } from './version_update.mjs';
 import { classifyQuotaFailure, createQuotaScheduler } from './quota_scheduler.mjs';
 import { createQuotaExporter } from './quota_export.mjs';
 import { createSshCdpBridge } from './ssh_cdp_bridge.mjs';
-import { createThinkingTranslator } from './thought_translate/translator.mjs';
 import {
   applyPulseSwitch,
   getPulseOverview,
@@ -33,36 +32,6 @@ import {
 } from './pulse/control_center_bridge.mjs';
 
 const SIDECAR_STARTED_AT = Date.now();
-let thinkingTranslator = null;
-function getThinkingTranslator() {
-  if (!thinkingTranslator) {
-    thinkingTranslator = createThinkingTranslator({
-      cachePath: join(homedir(), '.gemini', 'config', 'agy-monitor-zh', 'thought-translate-cache.json'),
-    });
-  }
-  return thinkingTranslator;
-}
-async function translateThoughts(items) {
-  const prefs = settingsStore.read();
-  if (prefs.thoughtTranslate !== true || !Array.isArray(items) || !items.length) return [];
-  const translator = getThinkingTranslator();
-  const results = [];
-  for (const item of items) {
-    if (!item || typeof item.id !== 'string' || typeof item.text !== 'string') continue;
-    try {
-      const res = await translator.translate({
-        text: item.text,
-        targetLang: item.targetLang || (prefs.language === 'zh-TW' ? 'zh-TW' : 'zh-CN'),
-        engine: 'free',
-        useCache: true,
-      });
-      results.push({ id: item.id, ok: res?.ok !== false, text: res?.text || '', skipped: Boolean(res?.skipped) });
-    } catch {
-      results.push({ id: item.id, ok: false, text: '' });
-    }
-  }
-  return results;
-}
 const settingsStore = createSettingsStore();
 const quotaExporter = createQuotaExporter();
 const bubbleColorStore = createBubbleColorStore();
@@ -661,7 +630,6 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
     readUsageData,
     readUpdateState,
     onUpdateAction: handleUpdateAction,
-    translateThoughts,
   });
   const startupPrefs = settingsStore.read();
   if (!startupPrefs.exportQuotaJson) quotaExporter.clear();
